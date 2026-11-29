@@ -26,6 +26,9 @@ jobs:
         with:
           python-version: '3.x'
 
+      - name: Install pinned publication parser
+        run: python -m pip install beautifulsoup4==4.14.3
+
       - name: Start branch-local static server
         run: |
           python -m http.server 8000 --bind 127.0.0.1 >/tmp/wpa-http.log 2>&1 &

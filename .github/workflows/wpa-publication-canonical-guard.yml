@@ -1,0 +1,22 @@
+name: WPA Publication Canonical Guard
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  publication-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned parser
+        run: python -m pip install beautifulsoup4==4.14.3
+      - name: Require generated outputs and resolve all outstanding findings
+        run: python scripts/wpa_publication_guard.py --strict
+      - name: Require static English translation quality and language routing
+        run: python scripts/public_translation_quality_check.py
