@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 import argparse, json, shutil
 from pathlib import Path
+from datetime import datetime, timezone
+from wpa_news_release import SKOPJE, validate_pack, output_hashes, validate_web
 
 def cli():
     p=argparse.ArgumentParser()
     p.add_argument("--repo-root", default=".")
     p.add_argument("--input-dir", default="wpa-media-output")
     p.add_argument("--output-dir", default="media/news/production")
+    p.add_argument("--expected-date", help="Explicit fixture date for isolated self-tests only")
     return p.parse_args()
 
 def read_json(path):
@@ -31,6 +34,10 @@ def main():
         out=root/out
 
     pack=read_json(inp/"daily"/"latest.json")
+    expected_date = a.expected_date or datetime.now(timezone.utc).astimezone(SKOPJE).date().isoformat()
+    if a.expected_date and out.resolve() == (root / "media/news/production").resolve():
+        raise SystemExit("Historical fixture cannot be materialized into public production")
+    validate_pack(pack, expected_date)
     date=str(pack.get("product_date") or "").strip()
     if not date:
         raise SystemExit("WPA NEWS product_date missing")
@@ -125,7 +132,9 @@ def main():
             "external_platform_delivery_pending":True
         }
     }
+    status["integrity"] = {"algorithm": "sha256", "files": output_hashes(out)}
     jwrite(out/"status.json", status)
+    validate_web(out, expected_date)
     print(f"WPA NEWS WEB PACK MATERIALIZED: {date} · {len(seen)} sources · Human Gate pending")
 
 if __name__=="__main__":

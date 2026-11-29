@@ -286,6 +286,7 @@ def build_daily_pack(product, programmes, presenters, minutes, audio, now):
             "opening_target_seconds":(audio.get("opening") or {}).get("target_seconds"),
             "closing_target_seconds":(audio.get("closing") or {}).get("target_seconds")
         },
+        "source_items":[{key: item[key] for key in ("title", "source", "original_url", "published_at", "domain", "relevance_score", "source_confidence", "verification_status")} for item in selected],
         "script_lines":lines,
         "shorts":shorts,
         "boundaries":{
