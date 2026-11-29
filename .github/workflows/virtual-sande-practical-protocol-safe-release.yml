@@ -9,6 +9,7 @@ on:
       - 'scripts/pricing-loader.js'
       - 'index.html'
       - 'tests/virtual-sande-practical-protocol.test.mjs'
+      - 'tests/virtual-sande-live-verifier.test.mjs'
       - 'scripts/verify-virtual-sande-practical-live.mjs'
       - '.github/workflows/virtual-sande-practical-protocol-safe-release.yml'
   push:
@@ -22,7 +23,9 @@ on:
       - 'scripts/pricing-loader.js'
       - 'index.html'
       - 'tests/virtual-sande-practical-protocol.test.mjs'
+      - 'tests/virtual-sande-live-verifier.test.mjs'
       - 'scripts/verify-virtual-sande-practical-live.mjs'
+      - '.github/workflows/virtual-sande-practical-protocol-safe-release.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,8 +34,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
       - name: Syntax checks (no paid services)
@@ -46,8 +51,11 @@ jobs:
           node --check scripts/pricing-loader.js
           node --check tests/virtual-sande-practical-protocol.test.mjs
           node --check scripts/verify-virtual-sande-practical-live.mjs
+          node --check tests/virtual-sande-live-verifier.test.mjs
       - name: Practical protocol deterministic functional tests
-        run: node --test tests/virtual-sande-practical-protocol.test.mjs
+        run: node --test tests/virtual-sande-practical-protocol.test.mjs tests/virtual-sande-live-verifier.test.mjs
+      - name: Verify approved source plan
+        run: node --input-type=module -e "import { buildPlan } from './scripts/verify-virtual-sande-practical-live.mjs'; console.log('PASS: static source paths', buildPlan().length)"
       - name: Real Chrome DOM smoke for homepage and dedicated Virtual Sande Lab
         shell: bash
         run: |
@@ -81,9 +89,32 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 7
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
       - name: Verify exact live static content (read-only)
         run: node scripts/verify-virtual-sande-practical-live.mjs
+
+  live-base-diagnostic:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    needs: source-validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: approved-base
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Compare live site with approved PR base (read-only)
+        working-directory: approved-base
+        run: node ../scripts/verify-virtual-sande-practical-live.mjs
