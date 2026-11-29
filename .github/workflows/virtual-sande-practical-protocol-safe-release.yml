@@ -55,7 +55,8 @@ jobs:
       - name: Practical protocol deterministic functional tests
         run: node --test tests/virtual-sande-practical-protocol.test.mjs tests/virtual-sande-live-verifier.test.mjs
       - name: Verify approved source plan
-        run: node --input-type=module -e "import { buildPlan } from './scripts/verify-virtual-sande-practical-live.mjs'; console.log('PASS: static source paths', buildPlan().length)"
+        run: |
+          node --input-type=module -e "import { buildPlan } from './scripts/verify-virtual-sande-practical-live.mjs'; console.log('PASS: static source paths', buildPlan().length)"
       - name: Real Chrome DOM smoke for homepage and dedicated Virtual Sande Lab
         shell: bash
         run: |
