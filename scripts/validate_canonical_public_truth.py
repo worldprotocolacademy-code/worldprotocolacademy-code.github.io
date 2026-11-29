@@ -5,8 +5,10 @@ ROOT=Path(__file__).resolve().parents[1]; errors=[]
 def fail(m): errors.append(m)
 def text(r): return (ROOT/r).read_text(encoding="utf-8",errors="replace")
 metrics=json.loads(text("data/wpa-canonical-metrics-status.json")); ap=metrics.get("academic_publications",{}); zen=metrics.get("zenodo_doi_corpus",{})
-if (ap.get("total"),ap.get("monographs_and_handbooks"),ap.get("doctoral_dissertations"),ap.get("scientific_papers_and_contributions")) != (28,6,1,21): fail("Academic metrics must remain 28 = 6 + 1 + 21 unless canonically updated.")
-if (zen.get("total_records"),zen.get("working_papers"),zen.get("protocol_notes"),zen.get("global_strategic_plans")) != (26,16,9,1): fail("Zenodo metrics must reflect the author-approved WP-016 publication: 26 = 16 + 9 + 1.")
+from wpa_publication_guard import counts as publication_counts
+current=publication_counts(json.loads(text("data/bibliography-public.json")))
+if (ap.get("total"),ap.get("monographs_and_handbooks"),ap.get("doctoral_dissertations"),ap.get("scientific_papers_and_contributions")) != tuple(current[k] for k in ("academic","books","dissertation","papers")): fail("Academic metrics drift from public projection.")
+if (zen.get("total_records"),zen.get("working_papers"),zen.get("protocol_notes"),zen.get("global_strategic_plans")) != tuple(current[k] for k in ("total","wp","pn","sr")): fail("Zenodo metrics drift from public projection.")
 if zen.get("latest_addition",{}).get("id") != "WP-016":
     # WP-016 is documented in the canonical public-facts corpus, not the metrics corpus.
     facts=json.loads(text("data/wpa-canonical-public-facts.json"))
