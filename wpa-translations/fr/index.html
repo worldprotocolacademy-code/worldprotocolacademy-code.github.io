@@ -87,7 +87,7 @@
         footer a { color: var(--text-muted); text-decoration: none; font-size: 13px; transition: color 0.3s; }
         footer a:hover { color: var(--gold); }
         footer p { color: var(--text-muted); font-size: 12px; }
-        
+
         @media (max-width: 768px) {
             .hero-inner { grid-template-columns: 1fr; } .hero h1 { font-size: 28px; } .stats { grid-template-columns: repeat(2, 1fr); }
             .tiers { grid-template-columns: 1fr; } .program-grid { grid-template-columns: 1fr; } .pub-grid { grid-template-columns: 1fr; }

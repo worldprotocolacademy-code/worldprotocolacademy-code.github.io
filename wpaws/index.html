@@ -1241,13 +1241,13 @@ window.WPAWS_BROWSER_KEYS_DISABLED = true;
       <button class="btn bgh bsm" onclick="saveToMemory()" data-i18n="w_oa_mentor.2">💾 Зачувај</button>
     </div>
   </div>
-</div> 
+</div>
 
 <script>
 /* ============================================================
    WPAWS i18n SYSTEM v3.0 — PRODUCTION FINAL
    World Protocol Academy — Macedonian-first multilingual
-   
+
    INSERT THIS ENTIRE BLOCK before:
    window.WPA_API_BASE = 'https://...'
    ============================================================ */
@@ -4499,7 +4499,7 @@ function buildP(agent, action) {
         if (action === 'risks') return `[МЕНТОР-АРХИТЕКТ] Идентификувај ги ризиците:\n\n${input}\n\nРизици: протоколарни, академски, институционални.`;
         if (action === 'verdict') return `[МЕНТОР-АРХИТЕКТ] Дај финален вердикт:\n\n${input}\n\nВердикт: ОДОБРИ / ДОРАБОТИ / ОДБИЈ + образложение.`;
     }
-    
+
     // ARCHITECT
     if (agent === 'architect') {
         if (action === 'full') return `Направи комплетна академска анализа:\nТема: ${v('topic')}\nКонцепт: ${v('concept')}\nТип: ${v('docType')}\n\nВклучи: главна теза, 3 истражувачки прашања, методологија, предложена структура, очекувани придонеси.`;
@@ -4507,52 +4507,52 @@ function buildP(agent, action) {
         if (action === 'thesis') return `Генерирај 3 тези за:\nТема: ${v('topic')}\nКонцепт: ${v('concept')}`;
         if (action === 'keywords') return `Генерирај 10-15 клучни зборови за:\nТема: ${v('topic')}\nКонцепт: ${v('concept')}`;
     }
-    
+
     // STRUCTURE
     if (agent === 'structure') return `Генерирај академска структура за:\n"${v('stopic') || v('topic')}"\nВклучи: Вовед, 3-5 главни поглавја со потточки, Заклучок, Библиографија.`;
-    
+
     // PROTOCOL
     if (agent === 'protocol') return `Протоколарна анализа на:\n${v('protDet') || 'Опишете ја ситуацијата'}\n\nВклучи: 1. ГРЕШКАТА 2. ПРАВИЛНАТА ПОСТАПКА 3. ПОСЛЕДИЦАТА. Доктрина: "Преговарањето е опционално. Протоколот е апсолутен."`;
-    
+
     // STYLIST
     if (agent === 'stylist') return `[DOCUMENT-FIRST] Преработи го следниот текст во академски, Санде Смиљанов стил:\n\n${v('stText') || 'Залепи текст'}\n\nВрати ја само преработената верзија.`;
-    
+
     // REVIEWER
     if (agent === 'reviewer') return `[DOCUMENT-FIRST] Рецензирај го следниот труд:\n\n${v('revText') || 'Залепи труд'}\n\nСтруктура: 1.Оценка на темата 2.Теза 3.Структура 4.Аргументација 5.Методологија 6.Јазик 7.Силни страни 8.Слабости 9.Препораки 10.Вердикт.`;
-    
+
     // EDITOR
     if (agent === 'editor') return `[DOCUMENT-FIRST] Уреди го следниот текст:\n\n${v('edText') || 'Залепи текст'}\n\nПодобри структура, јазик и стил. Врати ја уредената верзија.`;
-    
+
     // PLAGIAT
     if (agent === 'plagiat') return `[DOCUMENT-FIRST] Провери го интегритетот на текстот:\n\n${v('plagText') || 'Залепи текст'}\n\nИдентификувај сомнителни фрази. Користи внимателен јазик.`;
-    
+
     // PRESS
     if (agent === 'press') return `Напиши медиумско соопштение за:\n${v('prContent') || 'Внеси тема'}\n\nФормат: наслов, водечки параграф (кој, што, кога, зошто), тело, заклучок. Макс 250 збора.`;
-    
+
     // SANDE AI
     if (agent === 'sandeai') return `Одговори како Доц. д-р Санде Смиљанов на прашањето:\n${v('saiq') || 'Внеси прашање'}\n\nКраток, директен, протоколарен одговор. Заврши со цитат од доктрината.`;
-    
+
     // BOOK
     if (agent === 'book') return `Напиши дел од книга:\nНаслов: ${v('bkTitle') || 'WPA книга'}\n\nВклучи: вовед, главна содржина, заклучок.`;
-    
+
     // ANALYSIS
     if (agent === 'analyze') return `Анализирај го следниот текст:\n${v('analyzeQ') || 'Внесете текст'}`;
-    
+
     // SEMANTIC
     if (agent === 'semantic') return `Семантичка анализа на:\n${v('semTopic') || 'Внесете текст'}\n\nИзвлечи главно значење, клучни поими и противречности.`;
-    
+
     // PPP
     if (agent === 'ppp') return `Генерирај презентација:\nНаслов: ${v('pppTitle') || 'WPA презентација'}\n\nНаправи 10-12 слајдови во формат: [СЛАЈД N: НАСЛОВ]\n• Точка 1\n• Точка 2`;
-    
+
     // DIPLOMACY
     if (agent === 'diplomacy') return `Дипломатска анализа на:\n${v('dipDet') || 'Опишете ја ситуацијата'}\n\nСтатус на односи, ризици, препораки.`;
-    
+
     // SECURITY
     if (agent === 'security') return `Безбедносна анализа на:\n${v('secDet') || 'Опишете ја ситуацијата'}\n\nРизици, веројатност, последици, мерки.`;
-    
+
     // CITATIONS
     if (agent === 'citations') return `Генерирај библиографија за темата:\n${v('ctTopic') || 'протокол и дипломатија'}\n\nВо APA формат, 10-15 записи.`;
-    
+
     return `Генерирај одговор за ${AGENT_NAMES[agent]}. Тема: ${v('topic') || '[тема]'}`;
 }
 
@@ -4560,21 +4560,21 @@ function buildP(agent, action) {
 async function cc(agent, action) {
     if (busy) { toast('⏳', ui('tGenerating')); return; }
     busy = true;
-    
+
     const rboxId = `r-${agent}`;
     const pbarId = `p-${agent}`;
     const rbox = $(rboxId);
     const pbar = $(pbarId);
-    
+
     if (!rbox) { busy = false; return; }
-    
+
     const mode = aiModes[agent] || 'claude';
     const sys = buildSys(agent);
     const prompt = buildP(agent, action);
-    
+
     rbox.innerHTML = `<div class="thinking">${mode === 'claude' ? '🔵' : mode === 'gpt' ? '🟢' : '⚡'} <strong>Генерирање...</strong><div class="dots"><span></span><span></span><span></span></div></div>`;
     if (pbar) pbar.style.width = '55%';
-    
+
     try {
         let result = null;
         if (mode === 'claude') result = await callClaude(sys, prompt, 2000);
@@ -4584,15 +4584,15 @@ async function cc(agent, action) {
             const enriched = await callGPT('Подобри го стилот и додај протоколарна прецизност.', result, 1000);
             if (enriched) result += '\n\n---\n⚡ Хибрид полирање:\n\n' + enriched;
         }
-        
+
         if (!result) result = (ui('demoTag')+' '+AGENT_NAMES[agent]+' – '+ui('demoEnterKey'));
-        
+
         rbox.innerHTML = fmt(result);
         if (pbar) pbar.style.width = '100%';
-        
+
         const oa = $(`oa-${agent}`);
         if (oa) oa.style.display = 'flex';
-        
+
         toast('✅', ui('tDone'));
         setTimeout(() => { if (pbar) pbar.style.width = '0%'; }, 1200);
     } catch (err) {

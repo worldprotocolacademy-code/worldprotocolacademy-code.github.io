@@ -575,7 +575,7 @@ table.radar td{border:1px solid var(--line);padding:8px 10px;background:#fff}
       </div>
     </section>
 
-    
+
 <section class="wpaws-bridge">
       <div class="shell">
         <article class="wpaws-card">
@@ -590,7 +590,7 @@ table.radar td{border:1px solid var(--line);padding:8px 10px;background:#fff}
     </section>
 
 
-    
+
 <div class="shell" style="padding:6px 0 24px"><a class="btn outline" href="/tools/product-factory-guide.html">📖 Отвори целосна официјална водилка</a></div>
 <!-- ================= VESSELS ================= -->
 <section class="section dark" id="vessels">

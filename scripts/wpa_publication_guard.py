@@ -2,7 +2,6 @@
 """Deterministic publication surface builder and fail-closed drift guard. No deployment."""
 import argparse, collections, hashlib, html, json, re, sys
 from pathlib import Path
-from bs4 import BeautifulSoup
 BASE='.github/wpa-publication-guard'
 PROJ='data/bibliography-public.json'
 BOOKS={'Monograph','Handbook','Textbook','Casebook'}
@@ -86,6 +85,7 @@ def generic_bib(r):
 # Curated titles are descriptive variants of same record; new/changed canonical title must be reviewed against source metadata.
 # Renumber academic display only; never change historical IDs or link targets.
 def bib_build(t, d):
+    from bs4 import BeautifulSoup
     soup = BeautifulSoup(t, 'html.parser')
     records = {r['id']: r for r in d['records']}
     orig = {e['data-wpa-record']: e for e in soup.select('[data-wpa-record]')}
@@ -117,6 +117,7 @@ def bib_build(t, d):
     return str(soup)
 # Existing record cards may be rendered by inline JS (working-papers); explicit roster marker is stored in template.
 def series_build(t, d, kind):
+    from bs4 import BeautifulSoup
     soup = BeautifulSoup(t, 'html.parser')
     records = [r for r in d['records'] if r['kind'] in kind]
     existing = set()
@@ -147,6 +148,7 @@ def series_build(t, d, kind):
 # Keep existing static source cards and the generic new-record cards; selector includes the full series.
 # Keep legacy structured metrics consumers compatible without separately authored counts.
 def generated_files(root, d):
+    from bs4 import BeautifulSoup
     m = counts(d)
     cfg = load(root / BASE / 'config.json')
     out = {}
