@@ -7,7 +7,7 @@ import {buildNewsHandoff,outputNames,skopjeDay} from './news-handoff.mjs';
 const read=p=>JSON.parse(fs.readFileSync(new URL('../../'+p,import.meta.url),'utf8'));
 const policy=read('data/social/network-policy.json'),matrix=channelMatrix(read('data/social/platform-registry.json'),read('data/wpa-social-network.json'),read('data/wpa-social-distribution-queue.json'),policy);
 const now=new Date('2026-11-30T08:00:00Z'),day=skopjeDay(now);
-const sha=b=>createHash('sha256').update(b).digest('hex'), opts={matrix,policy,now,hash:async b=>sha(b)};
+const sha=b=>createHash('sha256').update(b).digest('hex'), opts={matrix,policy,truthPolicy:read('data/wpa-bounded-algorithmic-learning.json'),now,hash:async b=>sha(b)};
 const fact='Во соопштението се наведува дека дипломатската средба е одржана за разгледување на вештачката интелигенција.',analysis='Од аспект на дипломатијата, институционалната одговорност треба јасно да се разграничи од технолошката способност.';
 const original='https://example.org/statement';
 function fixture(){
@@ -57,3 +57,5 @@ test('reject altered fact, analysis, source, consent boundary and unverified dis
  ]){const f=fixture();mutate(f);await assert.rejects(buildNewsHandoff(encode(f),opts),/HOLD/);}
 });
 test('Skopje date handles winter and summer offsets',()=>{assert.equal(skopjeDay(new Date('2026-11-30T23:30:00Z')),'2026-12-01');assert.equal(skopjeDay(new Date('2026-07-01T22:30:00Z')),'2026-07-02');});
+
+test('NEWS handoff validates P0 policy and never invents a Truth & Trust score',async()=>{const result=await buildNewsHandoff(encode(fixture()),opts);assert.equal(result.truth_trust.status,'UNASSESSED');assert.equal(result.truth_trust.score,null);assert.equal(result.truth_trust.release_authorised,false);await assert.rejects(buildNewsHandoff(encode(fixture()),{...opts,truthPolicy:null}),/HOLD/);});

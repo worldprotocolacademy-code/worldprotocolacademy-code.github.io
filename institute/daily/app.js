@@ -97,7 +97,8 @@
     return sport && !publicContext;
   }
 
-  function buildProduct(packet, now = new Date()) {
+  function buildProduct(packet, now, truthTrust) {
+    if (truthTrust?.status !== 'UNASSESSED' || truthTrust.release_authorised !== false) throw new Error('P0 quality policy missing');
     const packetTime = parseDate(packet?.generated_at);
     if (!packetTime) throw new Error('Journal Live packet нема валиден generated_at.');
     const packetAge = hoursBetween(now, packetTime);
@@ -208,6 +209,7 @@
       status: 'AUTO_GENERATED_READY_FOR_HUMAN_GATE',
       generated_at: now.toISOString(),
       timezone: 'Europe/Skopje',
+      truth_trust: truthTrust,
       canonical_input: {
         system: 'WPA Journal Live',
         endpoint: API_ROOT + '/api/v1/live',
@@ -259,7 +261,7 @@
       `**Status:** ${product.status}`,
       '',
       `Generated: ${skopjeTime(new Date(product.generated_at))} · Europe/Skopje`,
-      'Canonical input: WPA Journal Live · Original sources remain authoritative.',
+      'Canonical input: WPA Journal Live · Original sources remain authoritative. Truth & Trust: UNASSESSED; discovery score is not factual verification.',
       '',
       '## Executive snapshot',
       '',
@@ -273,7 +275,7 @@
     product.items.forEach((x, i) => {
       out.push(
         `### ${i+1}. ${x.title}`, '',
-        `**${LABELS[x.domain]}** · ${x.source} · R ${x.relevance_score} · C ${x.source_confidence} · Product score ${x.score}`, '',
+        `**${LABELS[x.domain]}** · ${x.source} · R ${x.relevance_score} · C ${x.source_confidence} · Candidate discovery score ${x.score}`, '',
         x.summary, '',
         `**WPA working angle:** ${x.wpa_working_angle}`, '',
         `**Recommended route:** ${x.recommended_route}`, '',
@@ -320,7 +322,7 @@
       <article class="item-card">
         <div class="domain">${esc(LABELS[x.domain])}</div>
         <h2>${i+1}. ${esc(x.title)}</h2>
-        <p class="meta">${esc(x.source)} · ${esc(skopjeTime(new Date(x.published_at)))} · R ${x.relevance_score} · C ${x.source_confidence} · Score ${x.score}</p>
+        <p class="meta">${esc(x.source)} · ${esc(skopjeTime(new Date(x.published_at)))} · R ${x.relevance_score} · C ${x.source_confidence} · Candidate discovery score ${x.score}</p>
         <p>${esc(x.summary)}</p>
         <div class="analysis"><strong>WPA working angle</strong><p>${esc(x.wpa_working_angle)}</p></div>
         <p class="route"><strong>Recommended route:</strong> ${esc(x.recommended_route)}</p>
@@ -360,7 +362,10 @@
       });
       if (!response.ok) throw new Error(`Journal Live API HTTP ${response.status}`);
       const packet = await response.json();
-      const product = buildProduct(packet, new Date());
+      const {pendingQuality, POLICY_PATH} = await import('/scripts/wpa-truth-trust.mjs');
+      const policyResponse = await fetch(POLICY_PATH, {cache:'no-store',credentials:'same-origin'});
+      if (!policyResponse.ok) throw new Error('P0 policy unavailable');
+      const product = buildProduct(packet, new Date(), pendingQuality(await policyResponse.json()));
       window.WPA_INSTITUTE_DAILY_PRODUCT = product;
       render(product);
     } catch (err) {

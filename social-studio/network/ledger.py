@@ -62,6 +62,8 @@ def validate(package, today):
     require(package.get('edition_key') == edition and isinstance(rev,str) and HASH.fullmatch(rev), 'Invalid edition/revision')
     require(package.get('human_gate') == 'PENDING' and package.get('state') == 'HUMAN_REVIEW_PENDING' and package.get('automatic_publication') is False and package.get('automatic_messaging') is False, 'Authority drift')
     require(package.get('source_verification') == 'REVIEWER_ATTESTED_NOT_MACHINE_VERIFIED', 'Invalid source review state')
+    quality = package.get('truth_trust')
+    require(isinstance(quality,dict) and quality.get('policy') == '/data/wpa-bounded-algorithmic-learning.json' and quality.get('version') == '1.0.0' and quality.get('status') == 'UNASSESSED' and quality.get('score') is None and quality.get('release_authorised') is False and quality.get('human_gate') == 'PENDING' and quality.get('independent_source_verification') is False and quality.get('reviewer_identity_verified') is False, 'P0 quality review boundary drift')
     hashes = package.get('verified_output_hashes')
     require(isinstance(hashes,dict) and set(hashes)==OUTPUTS and all(isinstance(h,str) and HASH.fullmatch(h) for h in hashes.values()) and hashes['latest.json']==rev, 'Integrity map drift')
     require(isinstance(package.get('editorial_report_sha256'),str) and HASH.fullmatch(package['editorial_report_sha256']), 'Report hash missing')

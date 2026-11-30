@@ -1,0 +1,55 @@
+name: WPA P0 Bounded Learning Health
+on:
+  pull_request:
+    paths:
+      - 'strategy/**'
+      - 'data/wpa-bounded-algorithmic-learning.json'
+      - 'data/wpa-continuous-institutional-learning-loop.json'
+      - 'data/wpa-institutional-operating-protocol.json'
+      - 'data/wpa-connected-vessels-system.json'
+      - 'media/data/growth-model.json'
+      - 'scripts/wpa-truth-trust*.mjs'
+      - 'scripts/wpa-bounded-learning-health.mjs'
+      - 'scripts/generate_wpa_institute_daily.py'
+      - 'institute/daily/**'
+      - 'social-studio/network/**'
+      - '.github/workflows/wpa-bounded-learning-health.yml'
+  schedule:
+    - cron: '37 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: wpa-p0-health-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  validate:
+    if: ${{ github.event_name == 'pull_request' || vars.WPA_BOUNDED_LEARNING_HEALTH_PAUSED != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: P0 policy and bounded learning checks
+        run: |
+          node --test scripts/wpa-truth-trust.test.mjs
+          node --check scripts/wpa-truth-trust-review.mjs
+          python3 scripts/generate_wpa_institute_daily.py --self-test
+          node --check institute/daily/app.js
+          node --test social-studio/network/engine.test.mjs social-studio/network/news-handoff.test.mjs
+          python3 -m unittest discover -s social-studio/network -p test_ledger.py -v
+      - name: Generate contract-only health evidence
+        run: node scripts/wpa-bounded-learning-health.mjs > "$RUNNER_TEMP/wpa-p0-health.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wpa-p0-health-${{ github.run_id }}
+          path: ${{ runner.temp }}/wpa-p0-health.json
+          if-no-files-found: error
+          retention-days: 14

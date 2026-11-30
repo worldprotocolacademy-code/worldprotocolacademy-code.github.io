@@ -16,6 +16,7 @@ def fixture(rev='a'*64):
       'human_gate':'PENDING','state':'HUMAN_REVIEW_PENDING','automatic_publication':False,'automatic_messaging':False,
       'source_verification':'REVIEWER_ATTESTED_NOT_MACHINE_VERIFIED','editorial_report_sha256':'d'*64,
       'verified_output_hashes':hashes,'language':'mk','programme_link':'https://worldprotocolacademy.mk/media/news/',
+      'truth_trust':{'policy':'/data/wpa-bounded-algorithmic-learning.json','version':'1.0.0','status':'UNASSESSED','score':None,'release_authorised':False,'human_gate':'PENDING','independent_source_verification':False,'reviewer_identity_verified':False},
       'stories':[{'id':'STORY-1'}],'channel_drafts':[{'channel':c,'delivery_key':EDITION+':'+c+':mk','revision_sha256':rev,'language':'mk',
        'state':'HUMAN_REVIEW_PENDING','length_and_media_review_required':True,'story_ids':['STORY-1'],
        'text_blocks':[{'story_id':'STORY-1','text':'Synthetic fixture; no real news.'}]} for c in ['linkedin','telegram']]}
@@ -48,7 +49,7 @@ class Ledger(unittest.TestCase):
         with self.assertRaises(ValueError):ingest(self.db,b,now=NOW)
         self.assertEqual(status(self.db)['events'],1)
     def test_stale_invalid_and_authority_drift_no_writes(self):
-        for patch in [{'automatic_publication':True},{'automatic_messaging':True},{'human_gate':'APPROVED'},{'product_date':'2026-11-29'},{'verified_output_hashes':{}},{'editorial_report_sha256':'invalid'}]:
+        for patch in [{'automatic_publication':True},{'automatic_messaging':True},{'human_gate':'APPROVED'},{'product_date':'2026-11-29'},{'verified_output_hashes':{}},{'editorial_report_sha256':'invalid'},{'truth_trust':None}]:
             with self.assertRaises(ValueError):ingest(self.db,{**fixture(),**patch},now=NOW)
         a=fixture();a['channel_drafts'].append(a['channel_drafts'][0])
         with self.assertRaises(ValueError):ingest(self.db,a,now=NOW)

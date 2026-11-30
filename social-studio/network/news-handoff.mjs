@@ -1,3 +1,4 @@
+import {pendingQuality} from '../../scripts/wpa-truth-trust.mjs';
 // WPA NEWS -> Global Media Network: data-only, deterministic editorial handoff.
 import {safeHttps,classify} from './engine.mjs';
 export const outputNames=['latest.json','teleprompter.md','transcript.md','captions.vtt','shorts.json','video-description.md','social-copy.md'];
@@ -30,8 +31,9 @@ const plans={
  viber:['OPT_IN_CHANNEL','Official channel update only; no unsolicited messages.'],
  signal:['MANUAL_GROUP','Manual governed group draft only; no automation.']
 };
-export async function buildNewsHandoff(files,{matrix,policy,now=new Date(),hash=webHash}){
+export async function buildNewsHandoff(files,{matrix,policy,truthPolicy,now=new Date(),hash=webHash}){
  const today=skopjeDay(now);
+ const truthTrust=pendingQuality(truthPolicy);
  require(policy?.mode==='draft_only'&&policy.automatic_publication===false&&policy.automatic_messaging===false,'Policy drift');
  require(files instanceof Map&&files.size===inputNames.length&&inputNames.every(n=>files.has(n)),'Exactly nine named input files required');
  for(const n of inputNames){const bytes=files.get(n);require(bytes instanceof Uint8Array&&bytes.byteLength>0&&bytes.byteLength<=2*1024*1024,'Invalid input size: '+n);}
@@ -87,7 +89,7 @@ export async function buildNewsHandoff(files,{matrix,policy,now=new Date(),hash=
      text_blocks:selected.map(s=>({story_id:s.id,text:blocks(s)})),programme_link:canonical,language:'mk',length_and_media_review_required:true};
  });
  return {schema:'wpa-news-social-handoff/0.2',version:'0.2.0',edition_key:'WPA-NEWS-DAILY-v1:'+today,product_date:today,manifest_sha256:revision,editorial_report_sha256:await hash(files.get('editorial-report.json')),verified_output_hashes:hashes,
-   state:'HUMAN_REVIEW_PENDING',source_verification:'REVIEWER_ATTESTED_NOT_MACHINE_VERIFIED',human_gate:'PENDING',automatic_publication:false,automatic_messaging:false,language:'mk',programme_link:canonical,stories,
+   state:'HUMAN_REVIEW_PENDING',source_verification:'REVIEWER_ATTESTED_NOT_MACHINE_VERIFIED',human_gate:'PENDING',automatic_publication:false,automatic_messaging:false,language:'mk',programme_link:canonical,truth_trust:truthTrust,stories,
    channel_drafts:drafts,unregistered_channels:matrix.filter(c=>!registered.includes(c)).map(c=>({id:c.id,state:'ACCOUNT_VERIFICATION_REQUIRED'})),
    limitations:['Input integrity and review record consistency only; not independent source verification or approval','Draft blocks are not native platform-ready posts, translations or rendered media','Stable delivery keys are not a persistent deduplication ledger; no external delivery','Current programme link is not a permanent edition URL','No personal profiles, tracking, unsolicited messaging or paid services']};
 }
