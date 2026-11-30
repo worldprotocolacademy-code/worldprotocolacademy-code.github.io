@@ -118,7 +118,14 @@
     "wiie_metrics_baseline": "/data/wpa-wiie-metrics-baseline.json",
     "strategic_prompt_router_production_version": "wpa-strategic-prompt-router-1.0.1",
     "strategic_prompt_router_production_state": "/config/wpa-strategic-prompt-router-current-state.json",
-    "wiie_public_runtime_status": "NOT_YET_VERIFIED_IN_CANONICAL_V35_1_1"
+    "wiie_public_runtime_status": "NOT_YET_VERIFIED_IN_CANONICAL_V35_1_1",
+    "media_coordination": {
+      "version": "wpa-media-coordination-0.1.0",
+      "module": "/tools/virtual-sande/wpa-media-coordination.mjs",
+      "status": "REPOSITORY_CANDIDATE_RUNTIME_UNVERIFIED",
+      "automatic_publication": false,
+      "creates_authority": false
+    }
   },
   "strategic_prompt_routing": {
     "framework_version": "1.2.0",
@@ -542,6 +549,24 @@
       "canonical_version": "1.0.0",
       "status": "BASELINE_NOT_YET_MEASURED",
       "numeric_claims_allowed": false
+    },
+    {
+      "id": "wpa_news",
+      "name": "WPA NEWS",
+      "path": "/media/news/",
+      "status": "LIMITED_PRODUCTION_CANDIDATE_HUMAN_GATE_REQUIRED"
+    },
+    {
+      "id": "global_media_network",
+      "name": "WPA Global Media Network",
+      "path": "/social-studio/network/",
+      "status": "DRAFT_ONLY_REPOSITORY_CANDIDATE"
+    },
+    {
+      "id": "social_studio",
+      "name": "WPA Social Command Centre",
+      "path": "/social-studio/",
+      "status": "GOVERNED_DRAFT_WORKBENCH"
     }
   ],
   "institutional_model": {
