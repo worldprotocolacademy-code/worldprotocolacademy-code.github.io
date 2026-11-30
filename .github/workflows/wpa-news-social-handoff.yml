@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   handoff:
-    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main' && (github.event.workflow_run.event == 'schedule' || github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch') && vars.WPA_NEWS_SOCIAL_HANDOFF_PAUSED != 'true' }}
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event == 'workflow_dispatch' && vars.WPA_NEWS_SOCIAL_HANDOFF_ENABLED == 'true' && vars.WPA_NEWS_SOCIAL_HANDOFF_PAUSED != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -36,7 +36,7 @@ jobs:
           set -euo pipefail
           [[ "$RUN_ID" =~ ^[0-9]+$ && "$RUN_NUMBER" =~ ^[0-9]+$ ]]
           result="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" --paginate --jq '.artifacts[] | select(.expired == false) | .name')"
-          matches="$(printf '%s\n' "$result" | grep -Ex "wpa-(media-(daily|all)|news-editorial-candidate)-$RUN_NUMBER" || true)"
+          matches="$(printf '%s\n' "$result" | grep -Ex "wpa-news-editorial-candidate-$RUN_NUMBER" || true)"
           if [[ -z "$matches" ]]; then
             echo 'No eligible daily artifact; skip without delivery.'
             exit 0
@@ -59,7 +59,7 @@ jobs:
           test -f scripts/wpa_news_editorial_qc.py
           test -f "$RUNNER_TEMP/news-source/web/latest.json"
           test -f "$RUNNER_TEMP/news-source/editorial-report.json"
-          python scripts/wpa_news_editorial_qc.py audit --web "$RUNNER_TEMP/news-source/web" --report "$RUNNER_TEMP/news-rechecked.json"
+          python scripts/verify_wpa_news_handoff.py --web "$RUNNER_TEMP/news-source/web" --report "$RUNNER_TEMP/news-source/editorial-report.json"
           node social-studio/network/news-handoff-cli.mjs "$RUNNER_TEMP/news-source/web" "$RUNNER_TEMP/news-source/editorial-report.json" "$RUNNER_TEMP/WPA_NEWS_SOCIAL_HANDOFF.json"
       - name: Archive review candidate only
         if: steps.select.outputs.name != ''

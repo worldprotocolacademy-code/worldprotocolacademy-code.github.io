@@ -1,0 +1,71 @@
+name: WPA P0 End-to-End Pipeline Acceptance
+on:
+  pull_request:
+    paths:
+      - 'scripts/generate_wpa_institute_daily.py'
+      - 'scripts/generate_wpa_media_programmes.py'
+      - 'scripts/materialize_wpa_news_web.py'
+      - 'scripts/wpa_news_*.py'
+      - 'scripts/verify_wpa_news_handoff.py'
+      - 'scripts/wpa-truth-trust.mjs'
+      - 'data/wpa-bounded-algorithmic-learning.json'
+      - 'data/social/**'
+      - 'social-studio/network/**'
+      - 'tests/wpa_p0_pipeline_acceptance.py'
+      - '.github/workflows/wpa-p0-pipeline-acceptance.yml'
+      - '.github/workflows/wpa-news-social-handoff.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/**'
+      - 'data/wpa-bounded-algorithmic-learning.json'
+      - 'data/social/**'
+      - 'social-studio/network/**'
+      - 'tests/wpa_p0_pipeline_acceptance.py'
+      - '.github/workflows/wpa-p0-pipeline-acceptance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic-acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Retrieve exact upstream NEWS candidate only for pre-merge PR acceptance
+        if: ${{ github.event_name == 'pull_request' && hashFiles('scripts/wpa_news_editorial_qc.py') == '' }}
+        uses: actions/checkout@v4
+        with:
+          repository: worldprotocolacademy-code/worldprotocolacademy-code.github.io
+          ref: ff66975072e16f5666e325da65a79a53da3033de
+          path: .wpa-upstream-news
+          sparse-checkout: scripts
+          persist-credentials: false
+      - name: Select canonical NEWS code or pinned paired candidate
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [[ ! -f scripts/wpa_news_editorial_qc.py ]]; then
+            [[ "$EVENT" == pull_request ]]
+            test "$(git -C .wpa-upstream-news rev-parse HEAD)" = "ff66975072e16f5666e325da65a79a53da3033de"
+            for f in generate_wpa_media_programmes.py materialize_wpa_news_web.py wpa_news_release.py wpa_news_editorial_qc.py wpa_news_captions.py; do
+              cp ".wpa-upstream-news/scripts/$f" "scripts/$f"
+            done
+            rm -rf .wpa-upstream-news
+            echo 'Paired PR acceptance only: upstream #773 exact pinned candidate.'
+          else
+            echo 'Testing NEWS code in this checkout.'
+          fi
+          for f in generate_wpa_media_programmes.py materialize_wpa_news_web.py wpa_news_release.py wpa_news_editorial_qc.py wpa_news_captions.py; do test -f "scripts/$f"; done
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Actual producer to private ledger, including tampered derivative rejection
+        run: python3 tests/wpa_p0_pipeline_acceptance.py
