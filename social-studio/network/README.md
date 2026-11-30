@@ -22,3 +22,13 @@ The read-only workflow on main runs after successful trusted-main WPA Media Prog
 
 ## Virtual Sande connected-vessels coordination
 The canonical module registry and V07 now reference the Global Media Network, Social Command Centre and NEWS. The central orchestration plan and v35.2 route resolver recognise media intents. Only the v35.2 connected-vessels **source candidate** exposes a fixed read-only GET /media-network/plan; no model invocation, external fetch, private data or publication authority is added. The protected v35.1 production and staging entrypoints are unchanged and byte-identical; any future Worker cutover requires its own staging acceptance and protected release. The existing /ask, symbols router and production deployment state are not changed. The Virtual Sande Lab has a local media coordination tab and a human-clicked compose-only question. Global Media Network links back to the Lab. Cloudflare deployment is a separate Human Gate; do not describe the Worker candidate as live until deployed and verified. No automatic social adapter connection or analytics is claimed.
+
+## Durable review ledger (private reference implementation)
+Run only in a private operator-controlled environment, outside any web root or public repository. No endpoint, external calls, platform credentials or authority to publish. A persistent SQLite file keeps immutable revision payloads and one pending draft per edition/channel/language. Replays are idempotent; superseding a revision requires the exact current revision hash and marks prior drafts SUPERSEDED in one transaction. Old replays never reactivate drafts. The ledger does not authenticate the input origin: import only a trusted, independently reviewed handoff produced by the validated NEWS pipeline. Do not place it in a public repository or expose it via the browser.
+```sh
+mkdir -m 700 /private/wpa-review
+python social-studio/network/ledger.py --db /private/wpa-review/media.sqlite ingest /private/verified-handoff.json
+python social-studio/network/ledger.py --db /private/wpa-review/media.sqlite status
+# Correction: add --supersedes EXACT_CURRENT_MANIFEST_SHA256 to ingest.
+```
+No scheduled persistence is implied by GitHub Actions artifact storage; a real authenticated persistent backend, transactional delivery claims and provider receipts must be separately deployed and verified. Local ledger tests cover restart, idempotency, concurrent duplicate ingestion, correction, tampering and authority boundaries. No real delivery claim, receipt, retry or analytics is recorded.

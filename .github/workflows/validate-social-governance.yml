@@ -31,3 +31,6 @@ jobs:
         run: node scripts/validate-social-governance.mjs
       - name: Test draft-only Global Media Network
         run: node --test social-studio/network/engine.test.mjs social-studio/network/news-handoff.test.mjs
+
+      - name: Verify durable private draft ledger
+        run: python3 -m unittest discover -s social-studio/network -p test_ledger.py -v
