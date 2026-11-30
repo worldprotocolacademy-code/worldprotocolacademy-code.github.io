@@ -1,4 +1,4 @@
-# WPA Global Media Network v0.1.0
+# WPA Global Media Network v0.2.0
 Status: draft-only review candidate, not deployed or connected to live platform APIs.
 
 ## Integration
@@ -14,3 +14,8 @@ Node tests cover scope, registry reconciliation, candidate labelling, source URL
 Authenticate the operator on a protected backend; verify official account ownership, consent and current API policy per platform; create server-side scheduled candidate production with a kill switch, least privilege, audit trail and idempotency. Confirm each adapter by test delivery and explicit Human Gate. Aggregate analytics only after verified connections. No live activation under this PR.
 
 Rollback: revert this PR; no existing publication flow or stored data is modified.
+
+## NEWS connected-vessels handoff (v0.2)
+Consumes the exact current corrected NEWS web bundle and editorial-report.json from PR #773 contract, not the old public status alone. Nine named files; checks seven output hashes, same-day Skopje date, report bound to manifest bytes, source/analysis mappings and reviewer evidence text hashes. This checks data consistency, not independent fact verification or reviewer identity. Browser import is local, not an authenticated approval. Generates one deterministic draft plan per registered channel, facts and WPA analysis kept separate, original and evidence URLs preserved; AI is a secondary keyword topic, not a new upstream NEWS taxonomy. Only the Macedonian master is passed; translation and media remain separate.
+CLI: node social-studio/network/news-handoff-cli.mjs WEB_DIR EDITORIAL_REPORT /tmp/new-handoff.json
+The read-only workflow on main runs after successful trusted-main WPA Media Programmes Production; exact run artifact only, no PR artifacts, reruns canonical Python audit, archives a draft only. The workflow depends on the #773 validator being on main. It can be paused with repository variable WPA_NEWS_SOCIAL_HANDOFF_PAUSED=true. No workflow dispatch/publish or credential write under this PR. Stable daily delivery keys support a future server-side unique ledger but do not enforce persistent deduplication. Corrections use a different revision hash and must be reviewed; no automatic replacement. External delivery, actual analytics, verified platform adapters and browser acceptance with real corrected data remain open.

@@ -1,8 +1,9 @@
 import {channelMatrix,discoverInstitutions,newsReadiness,draftPackage} from './engine.mjs';
+import {buildNewsHandoff,inputNames} from './news-handoff.mjs';
 const $=id=>document.getElementById(id);
 function element(tag,text='',cls=''){const el=document.createElement(tag);el.textContent=text;if(cls)el.className=cls;return el;}
 async function read(path){const res=await fetch(path,{cache:'no-store',credentials:'same-origin'});if(!res.ok)throw new Error('Unavailable: '+path);return res.json();}
-let policy,matrix,dataset,current=null;
+let policy,matrix,dataset,current=null,newsDraft=null,newsGeneration=0;
 function skopjeDate(){const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Skopje',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const get=t=>parts.find(p=>p.type===t).value;return get('year')+'-'+get('month')+'-'+get('day');}
 function clearDraft(){current=null;$('export').disabled=true;$('copy').disabled=true;$('output').textContent='Нема подготвен пакет.';}
 function renderChannels(){
@@ -25,7 +26,20 @@ try{
   const [platforms,bridge,queue]=await Promise.all([read(policy.sources.platforms),read(policy.sources.channels),read(policy.sources.queue)]);
   matrix=channelMatrix(platforms,bridge,queue,policy);renderChannels();
   for(const topic of policy.topics){const opt=element('option',topic.mk);opt.value=topic.id;$('topic').append(opt);}
-  $('generate').disabled=false;$('load').textContent='Канонските регистри се прочитани. Режим: само нацрти.';
+  $('generate').disabled=false;$('news-build').disabled=false;$('load').textContent='Канонските регистри се прочитани. Режим: само нацрти.';
   try{dataset=await read(policy.sources.institutions);if(!Array.isArray(dataset.institutions))throw new Error('Invalid corpus');$('find').disabled=false;search();}catch{$('results').textContent='Институционалниот корпус е недостапен — HOLD.';}
   try{const s=newsReadiness(await read(policy.sources.news),skopjeDate());$('news').textContent=(s.date||'—')+' · '+s.state;}catch{$('news').textContent='HOLD — статусот на WPA NEWS е недостапен.';}
 }catch(e){$('error').textContent='HOLD: '+e.message;$('load').textContent='Не е активирано генерирање.';}
+
+$('news-files').addEventListener('change',()=>{newsGeneration++;newsDraft=null;$('news-export').disabled=true;$('news-handoff-output').textContent='Нема подготвен NEWS пакет.';$('news-handoff-status').textContent='Потребна е нова проверка.';});
+$('news-build').addEventListener('click',async()=>{
+ const generation=++newsGeneration;newsDraft=null;$('news-export').disabled=true;$('news-handoff-output').textContent='Нема подготвен NEWS пакет.';$('news-handoff-status').textContent='Се проверува интегритетот…';
+ try{
+  const selected=[...$('news-files').files];if(selected.length!==inputNames.length||new Set(selected.map(f=>f.name)).size!==selected.length||selected.some(f=>!inputNames.includes(f.name)||f.size>2*1024*1024))throw new Error('Потребни се точно девет различни именувани датотеки.');
+  const map=new Map(await Promise.all(selected.map(async f=>[f.name,new Uint8Array(await f.arrayBuffer())])));
+  const result=await buildNewsHandoff(map,{matrix,policy});
+  if(generation!==newsGeneration)return;
+  newsDraft=result;$('news-handoff-output').textContent=JSON.stringify(result,null,2);$('news-handoff-status').textContent=result.channel_drafts.length+' NEWS нацрти · HUMAN_REVIEW_PENDING · нема испорака.';$('news-export').disabled=false;
+ }catch(e){if(generation===newsGeneration)$('news-handoff-status').textContent='HOLD: '+e.message;}
+});
+$('news-export').addEventListener('click',()=>{if(!newsDraft)return;const url=URL.createObjectURL(new Blob([JSON.stringify(newsDraft,null,2)+'\n'],{type:'application/json'}));const a=element('a');a.href=url;a.download='WPA_NEWS_SOCIAL_HANDOFF_'+newsDraft.product_date+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
