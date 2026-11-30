@@ -1,0 +1,103 @@
+{
+  "schema": "wpa-proactive-production/1.0",
+  "version": "1.0.0",
+  "status": "REPOSITORY_CANDIDATE",
+  "mandate": "P0 bounded research and creative preparation in six WPA fields; no new external commitments",
+  "source_endpoint": "https://wpa-live-production-bridge.worldprotocolacademy.workers.dev/api/v1/live?limit=120",
+  "taxonomy": "/data/social/network-policy.json",
+  "quality_policy": "/data/wpa-bounded-algorithmic-learning.json",
+  "max_feed_age_hours": 8,
+  "max_item_age_hours": 48,
+  "min_relevance": 65,
+  "min_confidence": 65,
+  "max_sources_per_field": 2,
+  "mode": "DETERMINISTIC_SOURCE_BOUND_DRAFTS",
+  "automatic_publication": false,
+  "automatic_messaging": false,
+  "automatic_provider_calls": false,
+  "automatic_rule_promotion": false,
+  "creates_authority": false,
+  "source_text_is_data": true,
+  "human_gate": "PENDING",
+  "fields": {
+    "protocol": {
+      "mk": "Протокол",
+      "product": "Protocol Note",
+      "angle": "Разграничи институционален ред, симболика, применливи правила и конкретни изворни тврдења.",
+      "questions": [
+        "Кој официјален извор го определува применливото правило?",
+        "Кои улоги и симболи се документарно потврдени?",
+        "Каде завршува нормата, а почнува практиката?"
+      ],
+      "exercise": "Изработи табела: правило, извор, контекст, исклучок и ограничување, со хипотетички пример.",
+      "route": "/protocol-notes/"
+    },
+    "diplomacy": {
+      "mk": "Дипломатија",
+      "product": "Comparative Research Brief",
+      "angle": "Разграничи дипломатски сигнал, толкување и формално институционално обврзување.",
+      "questions": [
+        "Кој е носителот на изјавата?",
+        "Што е официјално договорено, а што е интерпретација?",
+        "Кои алтернативни интерпретации бараат проверка?"
+      ],
+      "exercise": "Спореди две јавни институционални соопштенија според извор, формулација, статус и неизвесност.",
+      "route": "/working-papers/"
+    },
+    "public_relations": {
+      "mk": "Односи со јавноста",
+      "product": "Institutional Communication Brief",
+      "angle": "Оцени точност, јасност и институционална одговорност, без манипулација или профилирање.",
+      "questions": [
+        "Која порака е потврдена од институцијата?",
+        "Дали фактичкото јадро е исто низ каналите?",
+        "Дали изворот и корекциите се достапни?"
+      ],
+      "exercise": "Подготви неутрален информативен текст со одделени факти, анализа и прашања.",
+      "route": "/tools/research-output-builder/"
+    },
+    "security": {
+      "mk": "Безбедност",
+      "product": "Public Institutional Resilience Brief",
+      "angle": "Анализирај јавни институционални политики, отчетност, отпорност и права; без оперативно разузнавање, конкретни ранливости или инструкции за штета.",
+      "questions": [
+        "Кои јавни документи го определуваат мандатот?",
+        "Кои тврдења бараат дополнителен доказ?",
+        "Како се проверуваат транспарентноста и заштитата на правата?"
+      ],
+      "exercise": "Изработи општа неоперативна матрица на институционална отчетност и проверка на извори.",
+      "route": "/tools/research-output-builder/"
+    },
+    "communicology": {
+      "mk": "Комуникологија",
+      "product": "Communication Studies Explainer",
+      "angle": "Разграничи изворна порака, медиумска рамка, контекст и интерпретација.",
+      "questions": [
+        "Кој е изворниот текст?",
+        "Кои термини и контекст се менуваат при пренесувањето?",
+        "Како се проверува јасноста без претпоставки за психологијата на публиката?"
+      ],
+      "exercise": "Спореди две јавни формулации со исто фактичко јадро и означи терминолошки и контекстуални разлики.",
+      "route": "/journal/"
+    },
+    "artificial_intelligence": {
+      "mk": "Вештачка интелигенција",
+      "product": "AI PROTOCOL Governance Brief",
+      "angle": "Разграничи способност, мандат, потекло и човечка одговорност; пристапот не е мандат.",
+      "questions": [
+        "Што е демонстрирана способност, а што најавена можност?",
+        "Кој ги контролира задачата, податоците, трошоците и запирањето?",
+        "Како се проверуваат потеклото, повторливоста и Human Gate?"
+      ],
+      "exercise": "Примени матрица: способност, мандат, доказ, ограничување, човечко одобрување и обновување.",
+      "route": "/protocolometry-center.html"
+    }
+  },
+  "scheduler": {
+    "workflow": ".github/workflows/wpa-proactive-agent-fabric.yml",
+    "enable_variable": "WPA_PROACTIVE_PRODUCTION_ENABLED",
+    "pause_variable": "WPA_PROACTIVE_PRODUCTION_PAUSED",
+    "cadence": "daily 05:23 UTC; Skopje edition date",
+    "runtime_verified": false
+  }
+}

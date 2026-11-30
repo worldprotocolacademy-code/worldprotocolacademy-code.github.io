@@ -17,7 +17,11 @@
       "label": "Grok-Bot-Proactive Agent",
       "role": "horizon_scan_and_counter_signal",
       "mission": "Detect public signals, dissenting interpretations, emerging issues and counter-narratives for later verification.",
-      "required_env": ["WPA_GROK_API_KEY", "WPA_GROK_API_URL", "WPA_GROK_MODEL"],
+      "required_env": [
+        "WPA_GROK_API_KEY",
+        "WPA_GROK_API_URL",
+        "WPA_GROK_MODEL"
+      ],
       "human_gate_ceiling": "HG1"
     },
     {
@@ -25,7 +29,11 @@
       "label": "GPT Orchestrator",
       "role": "orchestration_synthesis_and_task_routing",
       "mission": "Build task plans, route evidence, synthesize bounded outputs and maintain handoff records.",
-      "required_env": ["WPA_GPT_API_KEY", "WPA_GPT_API_URL", "WPA_GPT_MODEL"],
+      "required_env": [
+        "WPA_GPT_API_KEY",
+        "WPA_GPT_API_URL",
+        "WPA_GPT_MODEL"
+      ],
       "human_gate_ceiling": "HG1"
     },
     {
@@ -33,7 +41,11 @@
       "label": "Claude Red-Team Agent",
       "role": "academic_red_team_and_consistency_review",
       "mission": "Challenge assumptions, identify contradictions, test evidence sufficiency and review academic/institutional quality.",
-      "required_env": ["WPA_CLAUDE_API_KEY", "WPA_CLAUDE_API_URL", "WPA_CLAUDE_MODEL"],
+      "required_env": [
+        "WPA_CLAUDE_API_KEY",
+        "WPA_CLAUDE_API_URL",
+        "WPA_CLAUDE_MODEL"
+      ],
       "human_gate_ceiling": "HG1"
     },
     {
@@ -41,7 +53,11 @@
       "label": "Kimi Long-Context Agent",
       "role": "long_context_and_multilingual_comparison",
       "mission": "Compare larger source packets, preserve cross-document context and produce multilingual comparison notes.",
-      "required_env": ["WPA_KIMI_API_KEY", "WPA_KIMI_API_URL", "WPA_KIMI_MODEL"],
+      "required_env": [
+        "WPA_KIMI_API_KEY",
+        "WPA_KIMI_API_URL",
+        "WPA_KIMI_MODEL"
+      ],
       "human_gate_ceiling": "HG1"
     },
     {
@@ -49,7 +65,11 @@
       "label": "Harvey Legal-Compliance Agent",
       "role": "legal_compliance_review",
       "mission": "Provide bounded legal/compliance issue spotting when an authorised Harvey-compatible server adapter is configured.",
-      "required_env": ["WPA_HARVEY_API_KEY", "WPA_HARVEY_API_URL", "WPA_HARVEY_MODEL"],
+      "required_env": [
+        "WPA_HARVEY_API_KEY",
+        "WPA_HARVEY_API_URL",
+        "WPA_HARVEY_MODEL"
+      ],
       "human_gate_ceiling": "HG1",
       "boundary": "No claim of Harvey API availability, partnership or legal authority is made by this manifest."
     }
@@ -87,5 +107,25 @@
     "This release candidate does not mean all five external providers are connected.",
     "A configured seat does not imply partnership, endorsement or provider participation.",
     "The system does not autonomously publish, bind WPA, change doctrine, issue credentials or make legal decisions."
-  ]
+  ],
+  "proactive_production": {
+    "policy": "/data/wpa-proactive-production-policy.json",
+    "runner": "/scripts/wpa_proactive_production.py",
+    "mode": "DETERMINISTIC_SOURCE_BOUND_DRAFTS",
+    "status": "REPOSITORY_CANDIDATE_DISABLED_UNTIL_OWNER_OPT_IN",
+    "fields": [
+      "protocol",
+      "diplomacy",
+      "public_relations",
+      "security",
+      "communicology",
+      "artificial_intelligence"
+    ],
+    "canonical_input": "WPA Journal Live",
+    "automatic_provider_calls": false,
+    "automatic_publication": false,
+    "human_gate": "PENDING",
+    "active_scheduler_verified": false,
+    "persistent_server_archive_verified": false
+  }
 }
