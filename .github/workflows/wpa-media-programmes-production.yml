@@ -14,6 +14,7 @@ on:
       - 'scripts/generate_wpa_media_programmes.py'
       - 'scripts/materialize_wpa_news_web.py'
       - 'scripts/wpa_news_release.py'
+      - 'scripts/wpa_news_editorial_qc.py'
       - 'scripts/publish_protected_main.sh'
       - 'media/news/app.js'
       - 'media/news/index.html'
@@ -29,14 +30,28 @@ on:
         required: true
         default: all
         type: choice
-        options: [daily, weekly, all]
+        options: [daily, weekly, all, editorial]
+      editorial_run_id:
+        description: Existing draft Actions run ID (editorial mode only)
+        required: false
+        type: string
+      editorial_artifact_name:
+        description: Exact draft artifact name (editorial mode only)
+        required: false
+        type: string
+      editorial_record_json:
+        description: Source-reviewed Macedonian KEEP/DROP JSON bound to the draft SHA-256
+        required: false
+        type: string
   pull_request:
     paths:
       - 'scripts/generate_wpa_media_programmes.py'
       - 'scripts/materialize_wpa_news_web.py'
       - 'scripts/wpa_news_release.py'
+      - 'scripts/wpa_news_editorial_qc.py'
       - 'scripts/publish_protected_main.sh'
       - 'tests/test_wpa_news_release.py'
+      - 'tests/test_wpa_news_editorial_qc.py'
       - 'tests/wpa-news-web.test.cjs'
       - 'tests/test_wpa_protected_publisher.py'
       - 'media/**'
@@ -69,8 +84,9 @@ jobs:
         run: |
           set -euo pipefail
           bash -n scripts/publish_protected_main.sh
-          python -m py_compile scripts/generate_wpa_media_programmes.py scripts/materialize_wpa_news_web.py scripts/wpa_news_release.py
+          python -m py_compile scripts/generate_wpa_media_programmes.py scripts/materialize_wpa_news_web.py scripts/wpa_news_release.py scripts/wpa_news_editorial_qc.py
           python -m unittest discover -s tests -p test_wpa_news_release.py -v
+          python -m unittest discover -s tests -p test_wpa_news_editorial_qc.py -v
           python -m unittest discover -s tests -p test_wpa_protected_publisher.py -v
           node --test tests/wpa-news-web.test.cjs
           python scripts/generate_wpa_media_programmes.py --repo-root . --mode all --self-test
@@ -123,6 +139,7 @@ jobs:
           python scripts/generate_wpa_media_programmes.py --repo-root . --output-dir .wpa-news-preview/out --mode daily
           python scripts/materialize_wpa_news_web.py --repo-root . --input-dir .wpa-news-preview/out --output-dir .wpa-news-preview/site/media/news/production
           python scripts/wpa_news_release.py verify-web .wpa-news-preview/site/media/news/production
+          python scripts/wpa_news_editorial_qc.py audit --web .wpa-news-preview/site/media/news/production --report .wpa-news-preview/editorial-report.json --report-only
       - name: Real browser check of today's candidate
         run: |
           set -euo pipefail
@@ -149,7 +166,7 @@ jobs:
           retention-days: 14
 
   produce:
-    if: ${{ github.event_name != 'pull_request' }}
+    if: ${{ github.event_name != 'pull_request' && inputs.mode != 'editorial' }}
     needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -233,7 +250,12 @@ jobs:
           python scripts/materialize_wpa_news_web.py --repo-root . --input-dir wpa-media-output --output-dir wpa-media-output/web
           python scripts/wpa_news_release.py verify-web wpa-media-output/web
 
-      - name: Archive ready-for-review package
+      - name: Record editorial findings before archiving
+        if: ${{ steps.mode.outputs.value == 'daily' || steps.mode.outputs.value == 'all' }}
+        continue-on-error: true
+        run: python scripts/wpa_news_editorial_qc.py audit --web wpa-media-output/web --report wpa-media-output/editorial-report.json --report-only
+
+      - name: Archive draft and editorial findings
         if: ${{ steps.mode.outputs.value != 'skip' }}
         uses: actions/upload-artifact@v4
         with:
@@ -248,13 +270,14 @@ jobs:
           GH_TOKEN: ${{ secrets.WPA_AUTOMATION_TOKEN || github.token }}
           PUBLISH_BRANCH_PREFIX: wpa-news-daily
           PUBLISH_TITLE: WPA NEWS daily Human-Gate production pack · ${{ steps.mode.outputs.date }}
-          PUBLISH_BODY: Fresh public-source editorial draft with seven integrity-checked outputs. Native required checks and exact merge-tree validation apply. Owner approval of the web-pack PR is mandatory. No voice/avatar rendering or external social/video publication is claimed or attempted.
+          PUBLISH_BODY: Fresh editorial candidate with seven integrity-checked outputs and recorded reviewer evidence. Automated preflight is not source verification. Native required checks and exact merge-tree validation apply. Owner approval of the web-pack PR is mandatory. No voice/avatar rendering or external social/video publication is claimed or attempted.
           PUBLISH_FILES: media/news/production/latest.json media/news/production/status.json media/news/production/teleprompter.md media/news/production/transcript.md media/news/production/captions.vtt media/news/production/shorts.json media/news/production/video-description.md media/news/production/social-copy.md
           PUBLISH_GIT_NAME: wpa-news-production-bot
           PUBLISH_REQUIRE_HUMAN_GATE: '1'
         run: |
           set -euo pipefail
           python scripts/wpa_news_release.py verify-web wpa-media-output/web
+          python scripts/wpa_news_editorial_qc.py audit --web wpa-media-output/web --report wpa-media-output/editorial-report.json
           cp wpa-media-output/web/* media/news/production/
           python scripts/wpa_news_release.py verify-web media/news/production
           bash scripts/publish_protected_main.sh
@@ -263,3 +286,59 @@ jobs:
         run: |
           echo 'No external social/video publication was attempted.'
           echo 'Any daily web-pack PR requires owner Human Gate; rendering and delivery remain separate.'
+
+  editorial-preview:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'editorial' }}
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Validate review request without evaluating its contents
+        env:
+          SOURCE_RUN: ${{ inputs.editorial_run_id }}
+          SOURCE_ARTIFACT: ${{ inputs.editorial_artifact_name }}
+          REVIEW_JSON: ${{ inputs.editorial_record_json }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_RUN" =~ ^[0-9]+$ ]]
+          [[ "$SOURCE_ARTIFACT" =~ ^wpa-(news-live-preview|media-(daily|all))-[0-9]+$ ]]
+          test -n "$REVIEW_JSON"
+          printf '%s' "$REVIEW_JSON" > .wpa-editorial-review.json
+      - name: Download existing draft data only
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.editorial_artifact_name }}
+          run-id: ${{ inputs.editorial_run_id }}
+          github-token: ${{ github.token }}
+          path: .wpa-editorial-source
+      - name: Rebuild source-bound Macedonian candidate
+        run: |
+          set -euo pipefail
+          raw=''
+          for candidate in .wpa-editorial-source/web/latest.json .wpa-editorial-source/site/media/news/production/latest.json; do
+            if [[ -f "$candidate" ]]; then
+              test -z "$raw"
+              raw="$candidate"
+            fi
+          done
+          test -n "$raw"
+          python scripts/wpa_news_editorial_qc.py apply --draft "$raw" --review .wpa-editorial-review.json --out .wpa-news-corrected
+          python scripts/materialize_wpa_news_web.py --repo-root . --input-dir .wpa-news-corrected --output-dir .wpa-news-corrected/web
+          python scripts/wpa_news_editorial_qc.py audit --web .wpa-news-corrected/web --report .wpa-news-corrected/editorial-report.json
+      - name: Archive corrected candidate for owner review only
+        uses: actions/upload-artifact@v4
+        with:
+          name: wpa-news-editorial-candidate-${{ github.run_number }}
+          path: .wpa-news-corrected/**
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
