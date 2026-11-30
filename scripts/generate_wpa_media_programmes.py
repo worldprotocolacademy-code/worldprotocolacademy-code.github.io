@@ -102,23 +102,8 @@ def hhmmss(seconds):
     return f"{h:02d}:{m:02d}:{s:02d}.{ms:03d}"
 
 def vtt(lines):
-    out = ["WEBVTT", ""]
-    t = 0.0
-    idx = 1
-    for line in lines:
-        text = clean(line.get("text"))
-        if not text:
-            continue
-        dur = max(2.2, min(12.0, words(text) / 2.35 + 0.8))
-        out += [
-            str(idx),
-            f"{hhmmss(t)} --> {hhmmss(t+dur)}",
-            f"{line.get('speaker','WPA')}: {text}",
-            ""
-        ]
-        t += dur + 0.25
-        idx += 1
-    return "\n".join(out)
+    from wpa_news_captions import render_vtt
+    return render_vtt(lines)
 
 def load_context(repo_root):
     root = Path(repo_root)

@@ -15,6 +15,7 @@ on:
       - 'scripts/materialize_wpa_news_web.py'
       - 'scripts/wpa_news_release.py'
       - 'scripts/wpa_news_editorial_qc.py'
+      - 'scripts/wpa_news_captions.py'
       - 'scripts/publish_protected_main.sh'
       - 'media/news/app.js'
       - 'media/news/index.html'
@@ -49,9 +50,11 @@ on:
       - 'scripts/materialize_wpa_news_web.py'
       - 'scripts/wpa_news_release.py'
       - 'scripts/wpa_news_editorial_qc.py'
+      - 'scripts/wpa_news_captions.py'
       - 'scripts/publish_protected_main.sh'
       - 'tests/test_wpa_news_release.py'
       - 'tests/test_wpa_news_editorial_qc.py'
+      - 'tests/test_wpa_news_captions.py'
       - 'tests/wpa-news-web.test.cjs'
       - 'tests/test_wpa_protected_publisher.py'
       - 'media/**'
@@ -84,9 +87,10 @@ jobs:
         run: |
           set -euo pipefail
           bash -n scripts/publish_protected_main.sh
-          python -m py_compile scripts/generate_wpa_media_programmes.py scripts/materialize_wpa_news_web.py scripts/wpa_news_release.py scripts/wpa_news_editorial_qc.py
+          python -m py_compile scripts/generate_wpa_media_programmes.py scripts/materialize_wpa_news_web.py scripts/wpa_news_release.py scripts/wpa_news_editorial_qc.py scripts/wpa_news_captions.py
           python -m unittest discover -s tests -p test_wpa_news_release.py -v
           python -m unittest discover -s tests -p test_wpa_news_editorial_qc.py -v
+          python -m unittest discover -s tests -p test_wpa_news_captions.py -v
           python -m unittest discover -s tests -p test_wpa_protected_publisher.py -v
           node --test tests/wpa-news-web.test.cjs
           python scripts/generate_wpa_media_programmes.py --repo-root . --mode all --self-test

@@ -48,3 +48,6 @@ Owner reviews corrected artifacts; only a separate protected, date-specific rele
 
 ## PP-12 acceptance
 Prior head a75b6cba10c5d11059a172225eda9d360ff19ea5: 11 native workflow conclusions success; actual production skipped; preview artifact 15330245621 (2026-11-29), SHA-256 f5f8360c75049523736162299433fe83ccc7ba957e80f01e1bae043aac179ced, seven output hashes match. Independent local editorial tests: 12/12; real preview REVISE (18 distinct flags); next date HOLD. These are not tests of the updated native workflow or actual news accuracy. New commit requires native CI; editorial manual dispatch, actual source review, voice/avatar and release not tested. Rollback: revert this commit on review branch; preserve PR #773 baseline and existing public pack. No change to main or publication authorized by this note.
+
+## Caption readability follow-up
+Replaces the 12-second cap on entire speech paragraphs with ordered word-preserving cues, at most two lines of 42 characters each, <=17 visible characters/second and <=145 spoken words/minute, with explicit estimated-timing NOTE. Shared daily/weekly VTT helper; no final audio alignment is claimed. Six new local tests passed. Native CI required for this new head. Retain original presenter identities, no production audio/video or public pack changed.
