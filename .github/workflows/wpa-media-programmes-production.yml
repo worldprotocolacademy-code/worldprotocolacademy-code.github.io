@@ -92,7 +92,8 @@ jobs:
           python -m unittest discover -s tests -p test_wpa_news_editorial_qc.py -v
           python -m unittest discover -s tests -p test_wpa_news_captions.py -v
           python -m unittest discover -s tests -p test_wpa_protected_publisher.py -v
-          node --test tests/wpa-news-web.test.cjs
+          node --test tests/wpa-news-web.test.cjs tests/wpa-media-scope.test.cjs
+          node --check media/app.js
           python scripts/generate_wpa_media_programmes.py --repo-root . --mode all --self-test
           python scripts/materialize_wpa_news_web.py \
             --repo-root . \

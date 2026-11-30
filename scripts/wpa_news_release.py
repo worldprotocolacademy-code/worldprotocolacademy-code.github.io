@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 SKOPJE = ZoneInfo('Europe/Skopje')
-DOMAINS = {'protocol', 'diplomacy', 'public_relations', 'security', 'communicology'}
+DOMAINS = {'protocol', 'diplomacy', 'public_relations', 'security', 'communicology', 'artificial_intelligence'}
 OUTPUTS = {'manifest': 'latest.json', 'teleprompter': 'teleprompter.md', 'transcript': 'transcript.md',
            'captions': 'captions.vtt', 'shorts': 'shorts.json', 'video_description': 'video-description.md',
            'social_copy': 'social-copy.md'}

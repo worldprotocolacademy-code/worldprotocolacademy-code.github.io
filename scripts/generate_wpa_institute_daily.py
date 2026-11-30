@@ -8,7 +8,13 @@ from zoneinfo import ZoneInfo
 API_DEFAULT='https://wpa-live-production-bridge.worldprotocolacademy.workers.dev'
 ORIGIN='https://worldprotocolacademy.mk'
 DOMAINS=('protocol','diplomacy','public_relations','security','communicology')
-LABELS={'protocol':'Protocol · Протокол','diplomacy':'Diplomacy · Дипломатија','public_relations':'Public Relations · Односи со јавност','security':'Security · Безбедност','communicology':'Communicology · Комуникологија'}
+LABELS={'protocol':'Protocol · Протокол','diplomacy':'Diplomacy · Дипломатија','public_relations':'Public Relations · Односи со јавност','security':'Security · Безбедност','communicology':'Communicology · Комуникологија','artificial_intelligence':'Artificial Intelligence · Вештачка интелигенција'}
+
+AI_PATTERN = r"\b(?:ai|artificial intelligence|generative ai|large language models?|machine learning|llms?|foundation models?)\b|вештачк[аеи]\s+интелигенц|машинско учење"
+AI_DOMAIN = 'artificial_intelligence'
+
+def active_domains(a):
+ return DOMAINS + (AI_DOMAIN,) if getattr(a,'include_ai',False) else DOMAINS
 
 def cli():
  p=argparse.ArgumentParser(); p.add_argument('--repo-root',default='.'); p.add_argument('--api-root',default=API_DEFAULT); p.add_argument('--fixture'); p.add_argument('--limit',type=int,default=120); p.add_argument('--max-age-hours',type=float,default=48); p.add_argument('--max-api-age-hours',type=float,default=8); p.add_argument('--min-relevance',type=float,default=65); p.add_argument('--min-confidence',type=float,default=65); p.add_argument('--max-items',type=int,default=10); p.add_argument('--min-items',type=int,default=3); p.add_argument('--min-domains',type=int,default=2); p.add_argument('--self-test',action='store_true'); return p.parse_args()
@@ -28,19 +34,22 @@ def canon(v):
   q=[(k,x) for k,x in parse_qsl(s.query,keep_blank_values=True) if not re.match(r'^(utm_|fbclid$|gclid$|mc_)',k,re.I)]
   return urlunsplit((s.scheme,s.netloc,s.path.rstrip('/') or '/',urlencode(q),''))
  except Exception:return ''
-def map_domain(s):
+def map_domain(s,include_ai=False):
  s=clean(s).lower().replace('_',' ')
+ if include_ai and re.fullmatch(r'ai|artificial intelligence|вештачка интелигенција|ви',s):return AI_DOMAIN
  if re.search(r'^protocol$|протокол',s):return 'protocol'
  if re.search(r'^diplomacy$|diplomat|диплом',s):return 'diplomacy'
  if re.search(r'public.?relations|^pr$|public.?communication|односи со јавност|јавна комуникација',s):return 'public_relations'
  if re.search(r'^security$|безбед',s):return 'security'
  if re.search(r'communicology|^communication$|комуниколог',s):return 'communicology'
  return ''
-def domain(x):
- primary=map_domain(x.get('primary_category'))
+def domain(x,include_ai=False):
+ if include_ai:
+  if map_domain(x.get('primary_category'),True)==AI_DOMAIN or any(map_domain(s,True)==AI_DOMAIN for s in x.get('signals') or []) or re.search(AI_PATTERN,clean(x.get('title')),re.I):return AI_DOMAIN
+ primary=map_domain(x.get('primary_category'),include_ai)
  if primary:return primary
  for signal in x.get('signals') or []:
-  d=map_domain(signal)
+  d=map_domain(signal,include_ai)
   if d:return d
  return ''
 def sports(x):
@@ -56,10 +65,11 @@ def working_angle(d):
   'diplomacy':'Assess diplomatic signalling, actors, format, commitments and bilateral or multilateral implications while keeping source-reported facts separate from WPA interpretation.',
   'public_relations':'Assess public messaging, reputation, stakeholder communication, media framing and legitimacy; distinguish institutional statements from independent reporting.',
   'security':'Assess publicly evidenced risk, institutional response, strategic implications and communication effects. This is not a threat assessment or operational advice.',
-  'communicology':'Assess framing, meaning-making, persuasion, intercultural context, information flow and the relationship between message, audience and institution.'
+  'communicology':'Assess framing, meaning-making, persuasion, intercultural context, information flow and the relationship between message, audience and institution.',
+  'artificial_intelligence':'Assess documented AI developments, capabilities, limitations, governance and evidence without treating provider claims as independent proof.'
  }[d]
 def route_for(d):
- return {'protocol':'Protocol Note / Scenario Analysis candidate','diplomacy':'Research Brief / Journal Analysis candidate','public_relations':'Public Communication Brief candidate','security':'Policy / Research Brief candidate','communicology':'Journal Explainer / Research Note candidate'}[d]
+ return {'protocol':'Protocol Note / Scenario Analysis candidate','diplomacy':'Research Brief / Journal Analysis candidate','public_relations':'Public Communication Brief candidate','security':'Policy / Research Brief candidate','communicology':'Journal Explainer / Research Note candidate','artificial_intelligence':'AI Research / Governance Brief candidate'}[d]
 
 def build(packet,a,now):
  g=dt(packet.get('generated_at'));
@@ -68,7 +78,7 @@ def build(packet,a,now):
  if age < -.5 or age > a.max_api_age_hours:raise RuntimeError('API packet stale: %.1fh'%age)
  by={}
  for raw in packet.get('items') or []:
-  p=dt(raw.get('published_at')); u=canon(raw.get('original_url')); d=domain(raw)
+  p=dt(raw.get('published_at')); u=canon(raw.get('original_url')); d=domain(raw,getattr(a,'include_ai',False))
   if not p or not u or not d or sports(raw):continue
   h=(now-p).total_seconds()/3600
   if h < -.5 or h > a.max_age_hours:continue
@@ -87,7 +97,7 @@ def build(packet,a,now):
   if x['key'] in seen:return False
   if not force and (src.get(sk,0)>=3 or dom.get(dk,0)>=3):return False
   chosen.append(x);seen.add(x['key']);src[sk]=src.get(sk,0)+1;dom[dk]=dom.get(dk,0)+1;return True
- for d in DOMAINS:
+ for d in active_domains(a):
   x=next((z for z in eligible if z['domain']==d and z['key'] not in seen and src.get(clean(z['source']).lower(),0)<3),None)
   if x:take(x,True)
  for x in eligible:
@@ -100,7 +110,7 @@ def build(packet,a,now):
  return chosen,len(eligible),dc,sc,g
 
 def product(packet,b,a,now):
- selected,eligible,dc,sc,g=b; date=now.astimezone(ZoneInfo('Europe/Skopje')).date().isoformat(); counts={d:sum(x['domain']==d for x in selected) for d in DOMAINS}
+ selected,eligible,dc,sc,g=b; date=now.astimezone(ZoneInfo('Europe/Skopje')).date().isoformat(); counts={d:sum(x['domain']==d for x in selected) for d in active_domains(a)}
  return {'schema_version':'1.0','product':'WPA Institute Daily Brief','product_date':date,'status':'AUTO_GENERATED_READY_FOR_HUMAN_GATE','generated_at':now.astimezone(timezone.utc).isoformat().replace('+00:00','Z'),'timezone':'Europe/Skopje','canonical_input':{'system':'WPA Journal Live','endpoint':a.api_root.rstrip('/')+'/api/v1/live','packet_generated_at':g.astimezone(timezone.utc).isoformat().replace('+00:00','Z'),'original_sources_authoritative':True},'automation':{'mode':'A_TO_B_DAILY','source_window_hours':a.max_age_hours,'min_relevance':a.min_relevance,'min_confidence':a.min_confidence,'selected_items':len(selected),'eligible_items':eligible,'domains_represented':dc,'unique_sources':sc,'domain_counts':counts},'boundaries':{'peer_reviewed':False,'official_institutional_position':False,'automatic_external_publication':False,'automatic_doi':False,'human_gate_required_for_consequential_release':True},'human_gate':{'state':'PENDING','required_for':['journal/working-paper/protocol-note publication','doctrine or canonical institutional claims','external platform posting','third-party visual reuse','presenting a candidate as an independently verified WPA finding']},'executive_snapshot':{'lead_title':selected[0]['title'],'lead_domain':selected[0]['domain'],'lead_source':selected[0]['source'],'summary':'%d selected developments across %d WPA domains and %d source families. Items are ranked from a fresh Journal Live packet and remain source-attributed candidates until Human Gate review.'%(len(selected),dc,sc)},'items':[{k:v for k,v in x.items() if k!='key'} for x in selected]}
 def mktime(v):return datetime.fromisoformat(v.replace('Z','+00:00')).astimezone(ZoneInfo('Europe/Skopje')).strftime('%d.%m.%Y %H:%M')
 def md(p):
