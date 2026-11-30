@@ -34,7 +34,8 @@ test('read-only handler rejects writes and does not intercept existing ask or he
 });
 test('production and staging entrypoints preserve the prior route chain',()=>{
  const prod=fs.readFileSync(new URL('../../workers/virtual-sande-v35.1-production/src/index.mjs',import.meta.url),'utf8');
- assert(prod.includes('tryHandleMediaCoordination(request)'));assert(prod.includes('tryHandleSymbols(request, env)'));assert(prod.includes('return routed.fetch(request, env, ctx)'));
+ const staging=fs.readFileSync(new URL('../../workers/virtual-sande-v35.1-staging/src/index.mjs',import.meta.url),'utf8');
+ assert.equal(prod,staging);assert(!prod.includes('tryHandleMediaCoordination(request)'));assert(prod.includes('tryHandleSymbols(request, env)'));assert(prod.includes('return routed.fetch(request, env, ctx)'));
  const html=fs.readFileSync(new URL('../../virtual-sande-ai.html',import.meta.url),'utf8');
  assert(html.includes("data-panel='media-coordination'"));assert(html.includes('/scripts/virtual-sande-media-coordination.mjs'));
 });
