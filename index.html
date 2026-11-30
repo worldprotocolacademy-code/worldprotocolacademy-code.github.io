@@ -4308,12 +4308,13 @@ body.wpa-menu-open .wpa-mobile-nav-target button:hover{
       <div class="footer-col">
         <div class="footer-col-title" data-i18n="ftChannels">Официјални канали</div>
         <ul>
+          <li><a href="https://www.linkedin.com/company/world-protocol-academy/" target="_blank" rel="noopener noreferrer">LinkedIn</a></li>
           <li><a href="https://www.facebook.com/share/1H2fegtsbr/" target="_blank" rel="noopener" data-i18n="a_footer.15">Facebook</a></li>
           <li><a href="https://www.instagram.com/worldprotocolacademy/" target="_blank" rel="noopener" data-i18n="a_footer.16">Instagram</a></li>
           <li><a href="https://x.com/world_acad66822" target="_blank" rel="noopener" data-i18n="a_footer.17">X / Twitter</a></li>
           <li><a href="https://www.tiktok.com/@world.protocol.academy" target="_blank" rel="noopener" data-i18n="a_footer.18">TikTok</a></li>
           <li><a href="https://www.youtube.com/@worldprotocolacademy" target="_blank" rel="noopener" data-i18n="a_footer.19">YouTube</a></li>
-
+        </ul>
       </div>
       <div class="footer-col">
         <div class="footer-col-title" data-i18n="ftAcad">Академски профили</div>
