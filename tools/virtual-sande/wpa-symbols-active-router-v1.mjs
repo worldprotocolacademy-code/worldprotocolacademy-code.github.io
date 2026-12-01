@@ -231,6 +231,7 @@ function reverseId(records, q, mk) {
 /* Targeted factographic answers use the same embedded, CI-validated register
    as the Symbols page. No additional network fetch or provider call. */
 function registerQuestion(q) {
+  if (/(compare|versus|спореди|споредба|разлики|differences)/.test(q)) return null;
   const phrase = t => (' '+q+' ').includes(' '+clean(t)+' ');
   const matches = [];
   const countryFields=[

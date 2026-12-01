@@ -35,7 +35,7 @@ const assert = require('assert');
   assert.equal(actual.records.find(x=>x.id==='gd').flag_summary_mk,"Размер 3:5 на копно (висина:должина); 1:2 на море. Со црвена рамка, ѕвезди и морско оревче.");
   assert.equal(actual.records.find(x=>x.id==='et').flag_summary_mk,"Размер 1:2. Зелено-жолто-црвено со национален амблем во средината.");
   assert.equal(actual.national_days.length,95); assert.equal(actual.organizations.length,9);
-  assert.match(html,/95 CALENDAR ENTRIES/); assert.match(html,/193 UN Member States \+ 2 non-member observer States/);
+  assert.match(html,/95 CALENDAR ENTRIES/); assert.match(html,/193 UN Member States \+ 2 profiles associated with non-member observer States/);
   assert.match(html,/Sales inactive/); assert.match(premium,/Sales inactive/);
   assert.doesNotMatch(html,/ntpmgc\?wanted=true/); assert.doesNotMatch(premium,/ntpmgc\?wanted=true/);
   console.log('PASS actual WPA Symbols source: 197 unique records, 32 NATO, 27 EU, 95 calendar records, 9 organizations, HTML/runtime parity and sales hold');
