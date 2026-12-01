@@ -81,5 +81,42 @@ class CorrectionTests(unittest.TestCase):
         self.assertEqual(c,{})
         self.assertEqual(s["status"],"INCOMPLETE_DEPENDENCY")
 
+
+    def test_real_combined_symbols_adapter_isolated_repair(self):
+        # Exact integrated source projection; no writes to the checkout.
+        from wpa_self_correction import REGISTER, SYMBOL_GUARD, SYMBOL_TARGETS
+        checkout = Path(__file__).resolve().parents[1]
+        if not (checkout / REGISTER).is_file() or not (checkout / SYMBOL_GUARD).is_file():
+            self.skipTest("Factographic dependency not integrated")
+        sources = (REGISTER, SYMBOL_GUARD) + SYMBOL_TARGETS
+        fixture = self.base / "combined"
+        fixture.mkdir()
+        originals = {}
+        for rel in sources:
+            raw = (checkout / rel).read_bytes()
+            originals[rel] = raw
+            dest = fixture / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(raw)
+        changes, state = symbols_candidates(fixture, {}, False)
+        self.assertEqual(state["status"], "PASS")
+        self.assertEqual(changes, {})
+        runtime = SYMBOL_TARGETS[1]
+        data = json.loads(originals[runtime])
+        gq = next(r for r in data["records"] if r["id"] == "gq")
+        self.assertNotIn("Малабо", gq["capital_mk"])
+        gq["capital_mk"] = "Малабо"
+        tampered = (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode()
+        (fixture / runtime).write_bytes(tampered)
+        changes, state = symbols_candidates(fixture, {}, True)
+        self.assertEqual(state["status"], "CANDIDATES_VERIFIED_IN_COPY")
+        self.assertIn(runtime, changes)
+        self.assertEqual(changes[runtime][0], tampered)
+        restored = json.loads(changes[runtime][1])
+        self.assertEqual(restored, json.loads(originals[runtime]))
+        self.assertEqual((fixture / runtime).read_bytes(), tampered)
+        for rel, raw in originals.items():
+            self.assertEqual((checkout / rel).read_bytes(), raw)
+
 if __name__=="__main__":
     unittest.main()

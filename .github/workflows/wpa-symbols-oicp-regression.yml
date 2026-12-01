@@ -5,6 +5,9 @@ on:
     paths:
       - 'wpaws/protocol-symbols/**'
       - 'scripts/wpa-symbols-oicp-regression.cjs'
+      - 'scripts/wpa-symbols-factographic-guard.cjs'
+      - 'tools/virtual-sande/wpa-symbols-active-router-v1.mjs'
+      - 'tools/virtual-sande/wpa-symbols-factographic-register.test.mjs'
       - '.github/workflows/wpa-symbols-oicp-regression.yml'
   push:
     branches:
@@ -13,6 +16,9 @@ on:
     paths:
       - 'wpaws/protocol-symbols/**'
       - 'scripts/wpa-symbols-oicp-regression.cjs'
+      - 'scripts/wpa-symbols-factographic-guard.cjs'
+      - 'tools/virtual-sande/wpa-symbols-active-router-v1.mjs'
+      - 'tools/virtual-sande/wpa-symbols-factographic-register.test.mjs'
       - '.github/workflows/wpa-symbols-oicp-regression.yml'
   workflow_dispatch:
 
@@ -32,3 +38,8 @@ jobs:
           node --check scripts/wpa-symbols-oicp-regression.cjs
       - name: Run OICP deterministic regression
         run: node scripts/wpa-symbols-oicp-regression.cjs
+
+      - name: Validate canonical factographic register and projections
+        run: node scripts/wpa-symbols-factographic-guard.cjs
+      - name: Test Virtual Sande register answers using actual local data (no paid calls)
+        run: node --test tools/virtual-sande/wpa-symbols-factographic-register.test.mjs
