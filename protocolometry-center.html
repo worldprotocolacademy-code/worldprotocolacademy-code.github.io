@@ -458,6 +458,7 @@ footer{
   const LIVE_ENDPOINT=WORKER_BASE+"/protocolometry/live";
   const qs=id=>document.getElementById(id);
   const setText=(id,v)=>{const e=qs(id);if(e)e.textContent=String(v??"—");};
+  const fallbackCounts=Object.freeze({wpa_watch_count: "—",journal_topic_count: "—",editorial_queue_count: "—",sources_live: "—"});
   let serial=0,controller=null,state={mode:"NOT_LOADED",worker:null,snapshot:null,workerError:null,snapshotError:null};
   function renderEndpointStatus(items){
     const holder=qs("endpointStatus");holder.replaceChildren();
@@ -473,8 +474,8 @@ footer{
   }
   function render(){
     const w=state.worker,s=state.snapshot,accepted=state.mode==="WORKER_RESPONSE_UNVERIFIED"&&w;
-    setText("watchCount",accepted?w.watch:"—");setText("topicCount",accepted?w.topics:"—");
-    setText("queueCount",accepted?w.queue:"—");setText("sourceCount",accepted?w.sources:"—");
+    setText("watchCount",accepted?w.watch:fallbackCounts.wpa_watch_count);setText("topicCount",accepted?w.topics:fallbackCounts.journal_topic_count);
+    setText("queueCount",accepted?w.queue:fallbackCounts.editorial_queue_count);setText("sourceCount",accepted?w.sources:fallbackCounts.sources_live);
     setText("liveStatus",accepted?"Worker response received · "+w.generatedAt+" · upstream freshness not established; counts are reported, not verified.":state.mode==="CHECKING"?"Checking connector and dated snapshot…":"Safe fallback preview active. No current Worker counts asserted.");
     setText("pmSnapshotStatus",s?"Watch: "+s.watchGeneratedAt+" · Queue: "+s.queueGeneratedAt+" · "+s.freshness+" · reported Watch items: "+s.watch+" · queue entries: "+s.queue+" · sources: "+s.sources+"/"+s.total+". No topic total inferred.":state.snapshotError?"Snapshot unavailable or inconsistent: "+state.snapshotError:"Snapshot not loaded.");
     renderEndpointStatus([{kind:accepted?"ok":"warn",label:accepted?"Worker JSON accepted; source freshness unverified":state.mode},{kind:"warn",label:"Human review required"},...(state.workerError?[{kind:"danger",label:state.workerError}]:[])]);
