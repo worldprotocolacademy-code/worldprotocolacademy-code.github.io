@@ -9,6 +9,7 @@ on:
       - 'data/bibliography-public.json'
       - 'wpa-scholar-records-2026.json'
       - 'scripts/wpa_discoverability.py'
+      - 'scripts/wpa_portfolio_campaigns.py'
       - 'scripts/wpa_proactive_agent_fabric.py'
       - 'tests/test_wpa_discoverability.py'
       - 'docs/WPA_DISCOVERABILITY_ORGANIC_GROWTH.md'
@@ -36,8 +37,12 @@ jobs:
           python3 scripts/wpa_discoverability.py --audit
           python3 scripts/wpa_discoverability.py --catalog > "$RUNNER_TEMP/wpa-discoverability-catalog.json"
           python3 scripts/wpa_proactive_agent_fabric.py --self-test
+          python3 scripts/wpa_portfolio_campaigns.py --self-test
+          python3 scripts/wpa_portfolio_campaigns.py --output "$RUNNER_TEMP/wpa-portfolio-campaigns.json"
       - uses: actions/upload-artifact@v4
         with:
           name: wpa-discoverability-source-catalog
-          path: ${{ runner.temp }}/wpa-discoverability-catalog.json
+          path: |
+            ${{ runner.temp }}/wpa-discoverability-catalog.json
+            ${{ runner.temp }}/wpa-portfolio-campaigns.json
           retention-days: 7
