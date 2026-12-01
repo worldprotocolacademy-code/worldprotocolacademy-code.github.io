@@ -30,3 +30,12 @@ jobs:
 
       - name: Run WPA site quality checks
         run: python scripts/site_quality_check.py
+
+      - name: Verify controlled self-correction engine
+        run: python -m unittest discover -s scripts -p 'test_wpa_self_correction.py' -v
+
+      - name: Verify bounded institutional synthesis loop
+        run: python -m unittest discover -s scripts -p 'test_wpa_institutional_synthesis.py' -v
+
+      - name: Run institutional synthesis and existing self-correction audit (read only)
+        run: python scripts/wpa_institutional_synthesis.py

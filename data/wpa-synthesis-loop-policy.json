@@ -1,0 +1,266 @@
+{
+  "schema_version": 1,
+  "algorithm": "WPA_SYNTHESIS_LOOP_R01",
+  "status": "REVIEW_CANDIDATE",
+  "creates_authority": false,
+  "canonical_writes": false,
+  "external_calls": false,
+  "paid_provider_calls": false,
+  "automatic_publication": false,
+  "commercial_activation": false,
+  "automatic_deployment": false,
+  "automatic_doctrine_change": false,
+  "automatic_knowledge_ingestion": false,
+  "scope": "Offline, event-driven institutional maintenance and evidence synthesis. Existing modules and governance remain authoritative; this layer neither verifies external facts nor creates authority.",
+  "cycle": [
+    "observe",
+    "inventory",
+    "verify_existing_guards",
+    "synthesize_findings",
+    "propagate_dependency_impact",
+    "prioritize",
+    "prepare_isolated_candidates_if_requested",
+    "review",
+    "compare_next_cycle"
+  ],
+  "source_registry": "data/wpa-module-registry.json",
+  "governance_sources": [
+    "data/wpa-human-gate-policy.json",
+    "data/wpa-continuous-institutional-learning-loop.json",
+    "data/wpa-end-to-end-institutional-state-machine.json",
+    "data/wpa-institutional-operating-architecture.json"
+  ],
+  "domains": [
+    {
+      "id": "governance",
+      "mk": "Управување, етика и институционална доктрина",
+      "depends": [],
+      "mode": "EXISTING_GOVERNANCE_READ_ONLY",
+      "modules": [
+        "doctrine_kernel",
+        "strategic_prompt_framework",
+        "source_compliance_gate",
+        "canonical_versions",
+        "strategic_speed_directive",
+        "hgaim",
+        "institutional_operating_architecture",
+        "institutional_operating_protocol"
+      ],
+      "anchors": [
+        "data/wpa-human-gate-policy.json",
+        "data/wpa-continuous-institutional-learning-loop.json",
+        "data/wpa-end-to-end-institutional-state-machine.json"
+      ]
+    },
+    {
+      "id": "technology",
+      "mk": "Веб, софтвер и инфраструктура",
+      "depends": [
+        "governance"
+      ],
+      "mode": "EXISTING_CI",
+      "modules": [
+        "institute_function_console"
+      ],
+      "anchors": [
+        "scripts/site_quality_check.py",
+        "scripts/validate_canonical_public_truth.py"
+      ]
+    },
+    {
+      "id": "research",
+      "mk": "Истражување, методологија и институционални докази",
+      "depends": [
+        "governance"
+      ],
+      "mode": "EVIDENCE_REVIEW",
+      "modules": [
+        "academic_quality_standard",
+        "public_evidence_index",
+        "protocolometry",
+        "academic_search",
+        "diplomatic_analysis",
+        "wpa_futures_2040",
+        "wiie_excellence_framework",
+        "wiie_run_record",
+        "wiie_evaluation_suite",
+        "wiie_metrics_baseline"
+      ],
+      "anchors": [
+        "data/institute-index/institutional-dna-reuse-layer.json"
+      ]
+    },
+    {
+      "id": "academic",
+      "mk": "Книги, трудови и авторска архива",
+      "depends": [
+        "research"
+      ],
+      "mode": "CANONICAL_AND_DRAFT_CANDIDATES",
+      "modules": [
+        "canonical_metrics_status",
+        "author_readiness_builder"
+      ],
+      "anchors": [
+        "data/bibliography-public.json",
+        "scripts/wpa_publication_guard.py",
+        "scripts/wpa_self_correction.py"
+      ]
+    },
+    {
+      "id": "symbols",
+      "mk": "Протоколарни симболи и фактографија",
+      "depends": [
+        "research"
+      ],
+      "mode": "CONDITIONAL_REGISTER_ADAPTER",
+      "modules": [
+        "protocol_symbols"
+      ],
+      "anchors": [
+        "wpaws/protocol-symbols/index.html",
+        "wpaws/protocol-symbols/data/active-runtime-197.json"
+      ]
+    },
+    {
+      "id": "virtual_sande",
+      "mk": "Virtual Sande, WPAWS и ВИ оркестрација",
+      "depends": [
+        "research",
+        "symbols",
+        "technology"
+      ],
+      "mode": "EXISTING_ORCHESTRATION_AND_TESTS",
+      "modules": [
+        "strategic_prompt_router",
+        "wpaws",
+        "virtual_sande",
+        "ai_council",
+        "council54",
+        "wiie"
+      ],
+      "anchors": [
+        "tools/virtual-sande/wpa-central-orchestrator.mjs",
+        "tools/virtual-sande/wpa-institutional-intelligence-engine.mjs"
+      ]
+    },
+    {
+      "id": "education",
+      "mk": "Образование и студентски сервиси",
+      "depends": [
+        "academic",
+        "symbols",
+        "virtual_sande"
+      ],
+      "mode": "REVIEW_ONLY",
+      "modules": [
+        "student_lifecycle",
+        "student_desk",
+        "student_backend_blueprint",
+        "protocol_stress_test",
+        "practitioner_lecture_builder"
+      ],
+      "anchors": [
+        "data/wpa-student-lifecycle.json"
+      ]
+    },
+    {
+      "id": "journal",
+      "mk": "WPA Journal и уреднички процес",
+      "depends": [
+        "academic",
+        "research"
+      ],
+      "mode": "REVIEW_ONLY",
+      "modules": [],
+      "anchors": [
+        "journal/index.html",
+        "journal/watch/editorial-queue.json",
+        "journal/live/index.html"
+      ]
+    },
+    {
+      "id": "media",
+      "mk": "WPA News, аудио, видео и медиуми",
+      "depends": [
+        "journal",
+        "symbols"
+      ],
+      "mode": "REVIEW_ONLY",
+      "modules": [],
+      "anchors": [
+        "media/news/index.html",
+        "media/news/production/status.json",
+        "audio-media-engine.html"
+      ]
+    },
+    {
+      "id": "outreach",
+      "mk": "Партнерства, комуникации и институционални услуги",
+      "depends": [
+        "media",
+        "education"
+      ],
+      "mode": "REVIEW_ONLY",
+      "modules": [
+        "premium_briefings",
+        "services",
+        "institutional_profile",
+        "digital_pavilion"
+      ],
+      "anchors": [
+        "data/wpa-social-network.json"
+      ]
+    },
+    {
+      "id": "commerce",
+      "mk": "Дигитална продавница и одржливи приходи",
+      "depends": [
+        "academic",
+        "symbols",
+        "governance"
+      ],
+      "mode": "FAIL_CLOSED_REVIEW_ONLY",
+      "modules": [],
+      "anchors": [
+        "premium-reference-2026.html",
+        "scripts/wpa-commerce-config.js"
+      ]
+    },
+    {
+      "id": "events",
+      "mk": "Конференции и институционални настани",
+      "depends": [
+        "education",
+        "outreach"
+      ],
+      "mode": "REVIEW_ONLY",
+      "modules": [],
+      "anchors": [
+        "opc2027/index.html"
+      ]
+    },
+    {
+      "id": "funding",
+      "mk": "Грантови и надворешни проектни апликации",
+      "depends": [
+        "events",
+        "journal"
+      ],
+      "mode": "EXTERNAL_ADAPTER_PENDING",
+      "modules": [],
+      "anchors": []
+    }
+  ],
+  "constraints": {
+    "one_pass_per_run": true,
+    "only_registered_local_sources": true,
+    "protected_originals_immutable": true,
+    "explicit_scope_for_candidates": true,
+    "unknown_is_not_verified": true,
+    "not_observed_is_not_resolved": true,
+    "existing_ci_only": true,
+    "no_scheduled_cloud_runs": true,
+    "output_is_review_queue_not_release": true
+  }
+}
