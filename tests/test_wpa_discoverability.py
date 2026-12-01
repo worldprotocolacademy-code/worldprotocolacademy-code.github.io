@@ -100,6 +100,65 @@ class DiscoverabilityTests(unittest.TestCase):
         self.assertFalse(items[0]["automatic_publishing"])
         self.assertTrue(all(v["publishing_adapter"]=="NOT_CONNECTED" for v in queue["channels"].values()))
 
+    def test_reconciled_title_variants_use_protected_pdf_pairs(self):
+        for rid in ("AC-009","AC-012","AC-015","AC-018","AC-021"):
+            row=self.by_id[rid]
+            self.assertEqual(row["status"],"SOURCE_METADATA_MATCH",row["issues"])
+            self.assertEqual(row["identity_basis"],"PROTECTED_PDF_PAIR")
+            self.assertEqual(row["destination_kind"],"SCHOLAR_RECORD")
+        row=self.by_id["AC-012"]
+        self.assertTrue(d.valid_record_destination(row))
+        self.assertEqual(d.recommend("AC-012",self.rows)[0]["id"],"AC-012")
+
+    def test_publisher_doi_reconciliation(self):
+        row=self.by_id["AC-025"]
+        self.assertEqual(row["status"],"SOURCE_METADATA_MATCH",row["issues"])
+        self.assertEqual(row["doi"],"10.5937/IMCSM26144S")
+        self.assertEqual(row["url"],d.BASE+"/scholar/p18.html")
+        self.assertEqual(row["external_indexing"],"UNVERIFIED")
+
+    def test_bibliography_only_destinations_are_distinct_and_guarded(self):
+        from wpa_portfolio_campaigns import draft_record
+        from urllib.parse import urlsplit,parse_qs
+        for rid in d.BIBLIOGRAPHY_ONLY:
+            row=self.by_id[rid]
+            self.assertEqual(row["status"],"BIBLIOGRAPHY_METADATA_MATCH",row["issues"])
+            self.assertEqual(row["destination_kind"],"BIBLIOGRAPHY_RECORD")
+            self.assertTrue(d.valid_record_destination(row))
+            self.assertFalse(row["in_scholar_sitemap"])
+            self.assertEqual(row["external_indexing"],"UNVERIFIED")
+            self.assertFalse(d.valid_record_destination({**row,"url":d.BASE+"/bibliography/#wrong"}))
+            self.assertFalse(d.valid_record_destination({**row,"url":"https://wrong.example/bibliography/#"+d.BIBLIOGRAPHY_ONLY[rid][0]}))
+            campaign=draft_record(row)
+            self.assertEqual(campaign["status"],"HUMAN_REVIEW_PENDING")
+            self.assertIsNone(campaign["commercial_route"]["purchase_url"])
+            link=urlsplit(campaign["draft"]["links_by_channel"]["linkedin"])
+            self.assertEqual(link.fragment,d.BIBLIOGRAPHY_ONLY[rid][0])
+            self.assertEqual(parse_qs(link.query)["utm_source"],["linkedin"])
+        self.assertNotEqual(self.by_id["AC-001"]["url"],self.by_id["AC-002"]["url"])
+        self.assertNotEqual(self.by_id["AC-001"]["isbn"],self.by_id["AC-002"]["isbn"])
+
+    def test_alias_fails_closed_on_source_change(self):
+        import json
+        from copy import deepcopy
+        record=next(r for r in d.load_catalog() if r["id"]=="AC-012")
+        page=next(p for p in d.inspect_pages() if p["file"]=="p04.html")
+        cards=d.bibliography_cards(d.ROOT)
+        protected=json.loads((d.ROOT/".github/wpa-publication-guard/config.json").read_text())["protected"]
+        self.assertTrue(d.alias_matches(record,page,cards,protected,d.ROOT))
+        self.assertFalse(d.alias_matches(record,{**page,"title":"Changed identity"},cards,protected,d.ROOT))
+        self.assertFalse(d.alias_matches(record,page,cards,{},d.ROOT))
+        bad=deepcopy(cards)
+        bad["AC-012"][0]["attrs"]["data-wpa-title-hash"]="0"*64
+        self.assertFalse(d.alias_matches(record,page,bad,protected,d.ROOT))
+        self.assertIsNone(d.matching_card({**record,"publicationYear":"2020"},cards))
+
+    def test_unresolved_dois_are_not_silently_promoted(self):
+        for rid in ("AC-022","AC-023","WP-009"):
+            row=self.by_id[rid]
+            self.assertEqual(row["status"],"NEEDS_VERIFICATION")
+            self.assertFalse(d.recommend(rid,[row]))
+
     def test_collaboration_gates(self):
         for relevance,permission,human,evidence in ((False,True,True,"test"),(True,False,True,"test"),(True,True,False,"test"),(True,True,True,"")):
             r=d.collaboration_candidate("instagram","collab","sports ceremony",relevance,permission,evidence,human)
