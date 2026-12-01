@@ -1,0 +1,13 @@
+const test=require('node:test');const assert=require('node:assert/strict');const {classify,domains}=require('../media/scope.js');
+test('six candidate domains',()=>assert.equal(domains.length,6));
+test('AI in English',()=>assert.ok(classify('New artificial intelligence governance guidance').includes('artificial_intelligence')));
+test('AI in Macedonian',()=>assert.ok(classify('Нови правила за вештачка интелигенција').includes('artificial_intelligence')));
+test('AI false substrings',()=>assert.ok(!classify('Train said to be delayed').includes('artificial_intelligence')));
+test('AI alone is not security',()=>assert.deepEqual(classify('Artificial intelligence model research'),['artificial_intelligence']));
+test('maritime flag not protocol',()=>assert.ok(!classify('Tanker Kairos Is Without Flag and Insurance').includes('protocol')));
+test('network protocol not ceremonial protocol',()=>assert.ok(!classify('A new network protocol released').includes('protocol')));
+test('official visit qualifies',()=>assert.ok(classify('Official visit protocol update').includes('protocol')));
+test('flag ceremony qualifies',()=>assert.ok(classify('National flag-raising ceremony').includes('protocol')));
+test('embassy statement',()=>assert.ok(classify('Embassy issues statement').includes('diplomacy')));
+test('multi-field item',()=>assert.ok(['diplomacy','security','artificial_intelligence'].every(d=>classify('Foreign ministers discuss AI and cybersecurity').includes(d))));
+test('no unrelated sport result',()=>assert.deepEqual(classify('Football club wins league game'),[]));
