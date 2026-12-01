@@ -115,6 +115,20 @@ check(metrics.master_list_current?.total_records === 250, "metrics current recor
 check(exists("scholar/p21.html") && metrics.academic_publications?.latest_addition?.scholar_record === "/scholar/p21.html", "P21 Scholar evidence retained");
 
 const home = read("index.html");
+
+const linkedinOfficial = "https://www.linkedin.com/company/144955033/";
+const linkedinAcademic = "https://www.linkedin.com/in/sande-smiljanov-phd/";
+for (const file of ["index.html", ".github/wpa-publication-guard/templates/index.html.tpl"]) {
+  const source = read(file);
+  const footer = source.match(/<footer class="footer">[\s\S]*?<\/footer>/)?.[0] || "";
+  const official = footer.match(/data-i18n="ftChannels"[\s\S]*?<\/ul>/)?.[0] || "";
+  const academicProfiles = footer.match(/data-i18n="ftAcad"[\s\S]*?<\/ul>/)?.[0] || "";
+  check(official.includes('id="wpaLinkedInOfficialFooter" href="' + linkedinOfficial + '"') && official.includes('>LinkedIn — World Protocol Academy</a>'), file + " official LinkedIn footer is visible and distinct");
+  check(academicProfiles.includes('id="wpaLinkedInAcademicFooter" href="' + linkedinAcademic + '"') && academicProfiles.includes('>LinkedIn — Sande Smiljanov</a>'), file + " academic LinkedIn footer is distinct");
+  check(source.includes('id="wpaLinkedInOfficialPresence" href="' + linkedinOfficial + '"'), file + " official LinkedIn presence card is available");
+}
+const linkedInChannel = json("data/wpa-social-network.json").channels?.linkedin;
+check(linkedInChannel?.url === linkedinOfficial && linkedInChannel?.publishing_adapter === "NOT_CONNECTED" && linkedInChannel?.status === "ACTIVE_OFFICIAL_CHANNEL", "official LinkedIn registry aligns without enabling publishing");
 const institute = read("institute.html");
 const layer = read("wpa-translator.js");
 check(home.includes(`<div class="stat-num">${academic.length}</div>`), "home hero shows canonical publications");
