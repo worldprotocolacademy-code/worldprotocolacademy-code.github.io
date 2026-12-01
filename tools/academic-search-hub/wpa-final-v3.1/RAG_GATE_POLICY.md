@@ -2,10 +2,10 @@
 
 Do not automatically include weak-traceability records in Virtual Sande / RAG.
 
-RAG include only if:
+Legacy minimum screening criteria for human review (not admission):
 - authority_score >= 60;
 - traceability_score >= 50;
-- source is verified, open, or manually approved;
+- source identity and permissions are explicitly reviewed; open access alone is insufficient;
 - no fabricated metadata exists;
 - no external-only source is treated as harvested.
 
