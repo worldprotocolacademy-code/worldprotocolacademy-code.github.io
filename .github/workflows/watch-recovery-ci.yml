@@ -14,6 +14,9 @@ on:
       - 'scripts/audit-rss-source-registry.mjs'
       - '.github/workflows/rss-registry-audit.yml'
       - 'generate-journal-watch.mjs'
+      - 'scripts/journal-watch-triage-r01.mjs'
+      - 'tests/journal-watch-triage-r01.test.mjs'
+      - 'tests/journal-watch-functional.cjs'
       - 'scripts/publish_protected_main.sh'
       - 'journal/watch/index.html'
       - 'scripts/wpa-watch-freshness.js'
@@ -181,6 +184,13 @@ jobs:
       - name: Existing generated JSON remains parseable
         run: |
           node -e "JSON.parse(require('fs').readFileSync('tools/wpa-watch/items.json','utf8'));JSON.parse(require('fs').readFileSync('tools/wpa-watch/status.json','utf8'));JSON.parse(require('fs').readFileSync('journal/watch/topics.json','utf8'));JSON.parse(require('fs').readFileSync('journal/watch/editorial-queue.json','utf8'));"
+
+      - name: R01 triage and upstream contract regression
+        run: node --test tests/journal-watch-triage-r01.test.mjs
+      - name: Install isolated DOM test dependency
+        run: npm install --no-save --package-lock=false --ignore-scripts jsdom@26.1.0
+      - name: Journal generator and editorial UI functional regression
+        run: node --test tests/journal-watch-functional.cjs
 
       - name: Diff hygiene
         run: git diff --check "${{ github.event.pull_request.base.sha }}"...HEAD
