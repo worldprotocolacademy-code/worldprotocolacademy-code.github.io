@@ -49,9 +49,10 @@ export function mountMultimodalWorkspace(panel,preview){
    if(data.coverage.length!==docs.length||docs.some(d=>!data.coverage.some(c=>c.id===d.id&&c.sha256===d.sha256)))throw Error('COVERAGE_MISMATCH');
    const lines=[data.answer,'',t.coverage+': '+docs.length+'/'+files.length];
    for(const c of data.coverage)lines.push('• ['+c.id+'] '+c.name+' — '+(t.method[c.method]||c.method)+'; '+c.selected_chars+'/'+c.chars+' '+(en?'extracted characters':'извлечени знаци')+'; SHA-256: '+c.sha256);
-   if(Array.isArray(data.corpus)&&data.corpus.length){lines.push('',t.sources+':');for(const c of data.corpus)lines.push('• ['+c.id+'] '+c.source+' — '+c.excerpt);}
+   if(Array.isArray(data.corpus)&&data.corpus.length){lines.push('',t.sources+':');for(const c of data.corpus)lines.push('• ['+c.id+'] '+(c.author||'')+' — '+(c.title||'')+(c.bibliography_id?' ('+c.bibliography_id+')':'')+'; '+(en?'file locator: ':'локатор на датотека: ')+c.source+' — '+c.excerpt);}
    else lines.push('',t.noSources);
-   lines.push('',t.limit);status.textContent=t.complete;
+   if(data.source_selection){const s=data.source_selection;lines.push('',(en?'Bounded corpus results; author excerpts / other library excerpts: ':'Ограничени резултати од корпусот; извадоци од авторот / од други автори: ')+s.author_excerpts+'/'+s.library_excerpts);}
+   lines.push(en?'External search was not performed.':'Не е извршено пребарување надвор од WPA.','',t.limit);status.textContent=data.semantic?.status==='ABSTAINED_INVALID_MODEL_OUTPUT'?(en?'Answer withheld pending evidence/language review.':'Одговорот е задржан поради потреба од доказна или јазична проверка.'):t.complete;
    return {answer:lines.join('\n'),local:false,data};
   }catch(e){if(run===generation)status.textContent=t.error;throw e;}
   finally{clearTimeout(timer);signal?.removeEventListener('abort',cancel);if(run===generation){consent.checked=false;corpusConsent.checked=false;}}

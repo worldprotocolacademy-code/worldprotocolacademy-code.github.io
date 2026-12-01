@@ -6,9 +6,10 @@ import {createPrivateWorkspaceClient} from '../scripts/virtual-sande-private-wor
 const origin='https://pilot.example.test', question='Compare flags', vision='@cf/meta/llama-3.2-11b-vision-instruct';
 function fixture(){
  const calls=[];
- const env={PILOT_ENABLED:'true',PILOT_ORIGIN:origin,VISION_MODEL:vision,SYNTHESIS_MODEL:'fixture-model',EVIDENCE_RECEIPT_KEY:'synthetic-test-key-not-for-production-1234',PILOT_RATE_LIMIT:{limit:async()=>({success:true})},CORPUS_ENABLED:'true',AI_SEARCH_NAME:'protocol-ai-v4-final',
+ const reviewed={schema:'wpa-reviewed-corpus-source-map/1.0',entries:[{filename:'fixture.md',source_identity:'synthetic-fixture',provenance:'synthetic-test-only',author:'Sande Smiljanov',title:'Synthetic fixture, not an actual publication',bibliography_id:'AC-001',tier:'author',rights_status:'wpa_owned',rag_permission:true,retention_permission:true,public_or_licensed_status:true,reviewed_by:'fixture-reviewer',reviewed_at:'2026-11-01T00:00:00Z'}]};
+ const env={PILOT_ENABLED:'true',PILOT_ORIGIN:origin,VISION_MODEL:vision,SYNTHESIS_MODEL:'fixture-model',EVIDENCE_RECEIPT_KEY:'synthetic-test-key-not-for-production-1234',PILOT_RATE_LIMIT:{limit:async()=>({success:true})},CORPUS_ENABLED:'true',AI_SEARCH_NAME:'protocol-ai-v4-final',WPA_CORPUS_SOURCE_MANIFEST:JSON.stringify(reviewed),
  FILE_SAFETY:{fetch:async()=>{calls.push(['scan']);return Response.json({clean:true,format_valid:true});}},
- AI:{run:async(model,input)=>{calls.push(['model',model,input]);return {response:model===vision?JSON.stringify({observations:['A striped flag on viewer left'],uncertainties:['Identity uncertain'],visible_text:[]}):'Provisional synthesis of the evidence.'};},toMarkdown:async()=>{calls.push(['convert']);return {format:'markdown',data:'Fixture extracted text.'};},autorag:name=>({search:async args=>{calls.push(['corpus',name,args]);return {data:[{filename:'fixture.md',score:0.9,content:[{text:'Public protocol excerpt.'}]}]};}})}};
+ AI:{run:async(model,input)=>{calls.push(['model',model,input]);return {response:model===vision?JSON.stringify({observations:['A striped flag on viewer left'],uncertainties:['Identity uncertain'],visible_text:[]}):JSON.stringify({blocks:[{kind:'draft',text:'Provisional synthesis of the evidence.',refs:[]}]})};},toMarkdown:async()=>{calls.push(['convert']);return {format:'markdown',data:'Fixture extracted text.'};},autorag:name=>({search:async args=>{calls.push(['corpus',name,args]);return {data:[{filename:'fixture.md',score:0.9,content:[{text:'Public protocol excerpt.'}]}]};}})}};
  return {env,calls,worker:createWorker({authorize:async()=> 'tester-A'})};
 }
 function request(path,body,consent=true,site=origin){
@@ -98,4 +99,24 @@ test('protected voice asset allowed only after authentication, local media CSP',
  assert.equal((await createPrivateSite({authorize:async()=>false}).fetch(req,f.env)).status,401);
  const res=await createPrivateSite({authorize:async()=> 'tester-A'}).fetch(req,{...f.env,ASSETS:{fetch:async()=>new Response('synthetic module')}});
  assert.equal(res.status,200);assert.match(res.headers.get('Content-Security-Policy'),/media-src blob:/);
+});
+
+test('protected API checks exact selected excerpt and blocks unsupported source IDs',async()=>{
+ const f=fixture(),d=await convert(f,'notes.txt','Protocol example: ceremonial order depends on the context.');
+ f.env.AI.run=async()=>({response:JSON.stringify({blocks:[{kind:'excerpt',text:'ceremonial order depends on the context.',refs:[{ref:'D1-E1',quote:'ceremonial order depends on the context.'}]}]})});
+ const r=await analyze(f,[d]),a=await r.json();assert.equal(r.status,200);assert.equal(a.semantic.status,'TRACE_CHECKED_NOT_FACT_VERIFIED');assert.equal(a.semantic.blocks[0].refs[0].source_id,d.id);assert.equal(a.semantic.blocks[0].refs[0].start,18);assert.equal(a.semantic.exact_reference_count,1);assert.equal(a.semantic.semantic_entailment_verified,false);
+ f.env.AI.run=async()=>({response:JSON.stringify({blocks:[{kind:'analysis',text:'Invented authority',refs:[{ref:'WPA-999',quote:'fake'}]}]})});
+ const blocked=await (await analyze(f,[d])).json();assert.equal(blocked.semantic.status,'ABSTAINED_INVALID_MODEL_OUTPUT');assert.doesNotMatch(blocked.answer,/Invented authority/);assert.deepEqual(blocked.semantic.blocks,[]);
+});
+
+test('corpus retrieval refuses absent rights mapping before provider call',async()=>{
+ const f=fixture();delete f.env.WPA_CORPUS_SOURCE_MANIFEST;
+ const r=await analyze(f,[],{publicCorpusQuery:'public flag protocol',corpusConsent:true});assert.equal(r.status,503);assert.equal(f.calls.length,0);
+});
+test('Macedonian language review withholds nonstandard generated wording but preserves exact quoted source',async()=>{
+ const f=fixture(),d=await convert(f,'notes.txt','Original: министар.');
+ f.env.AI.run=async()=>({response:JSON.stringify({blocks:[{kind:'draft',text:'Министарот говори. министар',refs:[]}]})});
+ const r=await (await analyze(f,[d],{lang:'mk'})).json();assert.equal(r.semantic.status,'ABSTAINED_INVALID_MODEL_OUTPUT');assert.equal(r.semantic.reason,'MK_LANGUAGE_REVIEW_REQUIRED');assert.doesNotMatch(r.answer,/Министарот/);
+ f.env.AI.run=async()=>({response:JSON.stringify({blocks:[{kind:'excerpt',text:'министар',refs:[{ref:'D1-E1',quote:'министар'}]}]})});
+ const v=await (await analyze(f,[d],{lang:'mk'})).json();assert.equal(v.semantic.status,'TRACE_CHECKED_NOT_FACT_VERIFIED');assert.equal(v.semantic.blocks[0].text,'министар');
 });

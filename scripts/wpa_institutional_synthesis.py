@@ -9,6 +9,7 @@ import subprocess
 import sys
 from collections import defaultdict
 from wpa_self_correction import checked_path, read_json, reserve_output, dump
+from wpa_proactive_observations import collect as collect_proactive_observations
 
 POLICY = "data/wpa-synthesis-loop-policy.json"
 REGISTRY = "data/wpa-module-registry.json"
@@ -92,7 +93,7 @@ def finding_domain(path, rule):
         return "academic"
     return "technology"
 
-def synthesize(policy, registry, inventory, audit, previous=None):
+def synthesize(policy, registry, inventory, audit, previous=None, observations=None):
     domains, owners, unassigned, obsolete = validate_policy(policy, registry["modules"])
     tasks = {}
     def add(key, domain, priority, state, explanation, evidence):
@@ -153,6 +154,9 @@ def synthesize(policy, registry, inventory, audit, previous=None):
         if d["mode"]=="EXTERNAL_ADAPTER_PENDING":
             add("EXTERNAL_ADAPTER:"+d["id"],d["id"],"P2","DEPENDENCY_PENDING",
                 "No connected local execution adapter established. Human-provided evidence required.",[])
+    if observations is not None:
+        for signal in observations['signals']:
+            add(signal['key'],signal['domain'],signal['priority'],signal['state'],signal['explanation'],signal['evidence'])
     queue=sorted(tasks.values(),key=lambda t:(RANK[t["priority"]],t["domain"],t["key"]))
     for t in queue:
         t["evidence"].sort(key=fingerprint)
@@ -184,7 +188,7 @@ def synthesize(policy, registry, inventory, audit, previous=None):
             "new":sorted(current-prior) if previous is not None else [],
             "persisting":sorted(current&prior),"not_observed_this_cycle":sorted(prior-current),
             "automatically_resolved":[]},
-        "existing_audit":audit,"governance":{k:False for k in DENY},
+        "existing_audit":audit,"proactive_local_observations":observations,"governance":{k:False for k in DENY},
         "limitations":["Source presence is not service health or deployment.",
             "Only existing validators and selected local signals are executed.",
             "Cross-domain impact is a conservative declared dependency, not proof of a defect in every consumer.",
@@ -243,11 +247,12 @@ def main(argv=None):
         if prepare and report_path and report_path.is_relative_to(prepare):
             raise ValueError("Report and candidate package must have independent output paths")
         audit=run_audit(root,prepare)
-        report=synthesize(policy,registry,inventory,audit,previous)
+        observations=collect_proactive_observations(root)
+        report=synthesize(policy,registry,inventory,audit,previous,observations)
         if report_path:
             with report_path.open("xb") as f: f.write(dump(report))
         # Compact machine-readable summary in CI; detailed local report optional.
-        print(dump({k:report[k] for k in ("algorithm","status","authority","canonical_module_count","mapped_modules","domain_count","protected_files_verified","publication_projections_checked","audit_scope_targets","task_counts","tasks","comparison","report_sha256","limitations")}).decode(),end="")
+        print(dump({k:report[k] for k in ("algorithm","status","authority","canonical_module_count","mapped_modules","domain_count","protected_files_verified","publication_projections_checked","audit_scope_targets","task_counts","tasks","comparison","proactive_local_observations","report_sha256","limitations")}).decode(),end="")
         return int(report["status"]=="BLOCKED")
     except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError) as exc:
         print(dump({"status":"BLOCKED","reason":str(exc)}).decode(),end="")

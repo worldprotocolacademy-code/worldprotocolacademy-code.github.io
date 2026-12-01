@@ -6,6 +6,10 @@ on:
       - 'scripts/virtual-sande-public-widget.js'
       - 'scripts/build-virtual-sande-private-pilot.mjs'
       - 'tools/virtual-sande/wpa-private-workspace-pilot.mjs'
+      - 'tools/virtual-sande/wpa-semantic-evidence-r01.mjs'
+      - 'tools/virtual-sande/wpa-source-language-r01.mjs'
+      - 'tests/virtual-sande-source-language-r01.test.mjs'
+      - 'tests/virtual-sande-semantic-evidence-r01.test.mjs'
       - 'workers/virtual-sande-private-pilot/**'
       - 'tests/virtual-sande-multimodal-pilot.test.mjs'
       - 'tests/virtual-sande-protected-voice-r01.test.mjs'
@@ -30,10 +34,12 @@ jobs:
           node --check scripts/virtual-sande-protected-voice-r01.mjs
           node --check scripts/virtual-sande-private-workspace-client.mjs
           node --check tools/virtual-sande/wpa-private-workspace-pilot.mjs
+          node --check tools/virtual-sande/wpa-semantic-evidence-r01.mjs
+          node --check tools/virtual-sande/wpa-source-language-r01.mjs
           node --check workers/virtual-sande-private-pilot/src/index.mjs
           node scripts/build-virtual-sande-private-pilot.mjs
       - name: Test authenticated contract with synthetic provider fixtures
-        run: node --test tests/virtual-sande-protected-voice-r01.test.mjs tests/virtual-sande-multimodal-pilot.test.mjs tests/virtual-sande-public-local-preview.test.mjs tests/virtual-sande-public-transport.test.mjs
+        run: node --test tests/virtual-sande-source-language-r01.test.mjs tests/virtual-sande-semantic-evidence-r01.test.mjs tests/virtual-sande-protected-voice-r01.test.mjs tests/virtual-sande-multimodal-pilot.test.mjs tests/virtual-sande-public-local-preview.test.mjs tests/virtual-sande-public-transport.test.mjs
       - name: Public browser regression (mock providers)
         shell: bash
         run: |

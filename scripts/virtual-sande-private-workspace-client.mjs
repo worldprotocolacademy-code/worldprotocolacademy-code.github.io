@@ -33,7 +33,7 @@ export function createPrivateWorkspaceClient({origin=window.location.origin,conf
     },
     async analyze({question,documents,history,lang,signal,publicCorpusQuery='',corpusConsent=false,taskMode='auto'}){
       const data=await call('/analyze',{question,documents,history,lang,publicCorpusQuery,corpusConsent,taskMode},signal);
-      if(typeof data?.answer!=='string'||!Array.isArray(data.coverage))throw Error('INVALID_PILOT_RESPONSE');
+      if(typeof data?.answer!=='string'||!Array.isArray(data.coverage)||data.semantic?.version!=='WPA_SEMANTIC_EVIDENCE_R01'||!['TRACE_CHECKED_NOT_FACT_VERIFIED','ABSTAINED_INVALID_MODEL_OUTPUT'].includes(data.semantic.status)||data.semantic.independent_fact_verification!==false||data.semantic.semantic_entailment_verified!==false||data.semantic.human_gate!=='HOLD')throw Error('INVALID_OR_UNGATED_PILOT_RESPONSE');
       return data;
     },
     async suggest({question,history,lang,signal}){
