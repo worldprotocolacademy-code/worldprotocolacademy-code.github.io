@@ -1,0 +1,35 @@
+name: WPA Inkling Offline Evaluation CI
+
+on:
+  pull_request:
+    paths:
+      - 'data/wpa-inkling-phase01.json'
+      - 'data/wpa-inkling-benchmark-v1.json'
+      - 'tools/virtual-sande/wpa-inkling-evaluation*.mjs'
+      - 'docs/WPA_INKLING_PHASE01.md'
+      - '.github/workflows/wpa-inkling-evaluation-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Offline regression tests
+        run: node --test tools/virtual-sande/wpa-inkling-evaluation.test.mjs
+      - name: Generate benchmark manifest and image fixtures
+        run: |
+          node tools/virtual-sande/wpa-inkling-evaluation.mjs --manifest > "$RUNNER_TEMP/wpa-inkling-manifest.json"
+          node tools/virtual-sande/wpa-inkling-evaluation.mjs --images "$RUNNER_TEMP/wpa-inkling-images"
+          node tools/virtual-sande/wpa-inkling-evaluation.mjs --prompt INK-01 > "$RUNNER_TEMP/wpa-inkling-prompt.json"
+          node tools/virtual-sande/wpa-inkling-evaluation.mjs --request INK-01 > "$RUNNER_TEMP/wpa-inkling-request.json"
+          echo 'Offline only; no model, provider secrets, API request, training or deployment.'
