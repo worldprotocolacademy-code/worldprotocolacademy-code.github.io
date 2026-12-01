@@ -81,6 +81,7 @@ def inspect_pages(root=ROOT):
                     "dois":sorted({doi(v) for v in m.get("citation_doi",[]) if doi(v)}),
                     "isbns":sorted({isbn(v) for v in m.get("citation_isbn",[]) if isbn(v)}),
                     "pdf_metadata_present":bool(m.get("citation_pdf_url")),
+                    "topic_phrases":[v.strip() for row in m.get("keywords",[]) for v in row.split(",") if len(norm(v).split())>=3][:32],
                     "public_candidate":p.canonical==[url] and not any("noindex" in v.lower() or "none" in v.lower().split(",") for v in m.get("robots",[])+m.get("googlebot",[]))})
     return out
 
@@ -115,6 +116,7 @@ def catalog_links(root=ROOT):
                     "year":r.get("publicationYear"),"kind":r.get("kind"),"doi":r.get("doi") or None,
                     "isbn":r.get("isbn") or None,"url":page["url"] if page else None,
                     "source_metadata": "data/bibliography-public.json",
+                    "topic_phrases":page["topic_phrases"] if page and not issues else [],
                     "status":"SOURCE_METADATA_MATCH" if not issues else "NEEDS_VERIFICATION",
                     "issues":sorted(set(issues)),
                     "in_primary_sitemap":bool(page and page["url"] in primary),
@@ -138,10 +140,11 @@ def recommend(query, records, limit=3):
         ident=ident or bool(r.get("doi") and doi(r["doi"]) in str(query).lower())
         ident=ident or bool(r.get("isbn") and str(r["isbn"]) in str(query))
         common=qt & (terms(r.get("title_mk"))|terms(r.get("title_en")))
-        if not (exact or ident or len(common)>=2): continue
-        ranks.append((100*int(exact or ident)+len(common),r["id"],r,sorted(common)))
+        phrase_hits=[v for v in r.get("topic_phrases",[]) if len(norm(v).split())>=3 and (" "+norm(v)+" ") in (" "+q+" ")]
+        if not (exact or ident or len(common)>=2 or phrase_hits): continue
+        ranks.append((100*int(exact or ident)+10*len(phrase_hits)+len(common),r["id"],r,sorted(common)))
     ranks.sort(key=lambda x:(-x[0],x[1]))
-    return [{**r,"matched_terms":m,"reason":"Title/identifier relevance only; WPA-authored candidate, verify actual text and compare independent sources."}
+    return [{**r,"matched_terms":m,"reason":"Title/identifier or declared topic-phrase relevance only; WPA-authored candidate, verify actual text and compare independent sources."}
             for _,_,r,m in ranks[:max(0,min(int(limit),5))]]
 
 def agent_reference_context(task,root=ROOT):
