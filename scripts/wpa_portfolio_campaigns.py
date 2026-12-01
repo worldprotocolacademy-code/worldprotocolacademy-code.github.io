@@ -53,7 +53,7 @@ def draft_record(r):
     is_book=r["kind"] in BOOKS
     # Only exact source-matched canonical URLs can be used in an actionable draft.
     links={c:r["url"]+"?"+urlencode({"utm_source":c,"utm_medium":"organic_social",
-           "utm_campaign":"wpa_portfolio_"+rid.lower().replace("-","_"),"utm_content":"reading_candidate"})
+           "utm_campaign":"wpa_global_reach_001" if rid=="PN-004" else "wpa_portfolio_"+rid.lower().replace("-","_"),"utm_content":"pn004_victory_frame" if rid=="PN-004" else "reading_candidate"})
            for c in CHANNELS} if verified else {}
     identifier=("DOI "+r["doi"]) if r.get("doi") else ("ISBN "+r["isbn"] if r.get("isbn") else rid)
     # No inference of open access, publisher permissions, peer review or commercial rights.
@@ -69,7 +69,8 @@ def draft_record(r):
         post_mk+="\n"+r["url"]
         post_en+="\n"+r["url"]
     return {
-        "campaign_id":"WPA-PORTFOLIO-"+rid,
+        "campaign_id":"WPA-GLOBAL-REACH-001" if rid=="PN-004" else "WPA-PORTFOLIO-"+rid,
+        "release_route":"REUSE_EXISTING_CAMPAIGN_NOT_NEW_POST" if rid=="PN-004" else "REVIEW_NEW_DRAFT",
         "record_id":rid,"kind":r["kind"],"title_mk":r["title_mk"],"title_en":r["title_en"],
         "year":r["year"],"doi":r["doi"],"isbn":r["isbn"],
         "source_metadata":r["source_metadata"],"priority":rank,"audience_proposal":audience,
@@ -117,6 +118,8 @@ def self_test():
     assert len(rows)==len(catalog_links())
     assert len({r["record_id"] for r in rows})==len(rows)
     assert rows[0]["record_id"]=="PN-004"
+    assert rows[0]["campaign_id"]=="WPA-GLOBAL-REACH-001"
+    assert rows[0]["release_route"]=="REUSE_EXISTING_CAMPAIGN_NOT_NEW_POST"
     assert sum(r["suggested_wave"]==1 for r in rows)<=3
     for r in rows:
         assert not r["automatic_publishing"] and not r["automatic_outreach"] and r["paid_spend_usd"]==0
