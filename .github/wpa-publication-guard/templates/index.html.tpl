@@ -4325,6 +4325,7 @@ body.wpa-menu-open .wpa-mobile-nav-target button:hover{
           <li><a href="https://www.researchgate.net/profile/Sande-Smiljanov-2" target="_blank" rel="noopener" data-i18n="a_footer.23">ResearchGate</a></li>
           <li><a href="https://independent.academia.edu/SandeSmiljanov" target="_blank" rel="noopener" data-i18n="a_footer.24">Academia.edu</a></li>
           <li><a href="https://adscientificindex.com/scientist/-sande-smiljanov/5285340/" target="_blank" rel="noopener" data-i18n="a_footer.25">AD Scientific Index</a></li>
+          <li><a href="https://mk.linkedin.com/in/sande-smiljanov-phd" target="_blank" rel="noopener noreferrer">LinkedIn</a></li>
         </ul>
       </div>
       <div class="footer-col">
@@ -4370,7 +4371,7 @@ body.wpa-menu-open .wpa-mobile-nav-target button:hover{
 
 
 
-<div style="text-align:center;padding:6px 0;font-size:11px;color:rgba(255,255,255,.28);font-family:var(--fp-sans, sans-serif)">Последно ажурирано: 11 ноември 2026</div>
+<div style="text-align:center;padding:6px 0;font-size:11px;color:rgba(255,255,255,.28);font-family:var(--fp-sans, sans-serif)">Последно ажурирано: 1 декември 2026</div>
 <div data-wpa-legal-links="20260826" style="margin-top:16px;font-size:12px;line-height:1.7;text-align:center">
 <a href="privacy.html">Приватност</a> · <a href="terms.html">Услови за користење</a> · <a href="cookies.html">Политика за колачиња</a> · <a href="rights-takedown.html">Права и отстранување содржина</a> · <a href="correction-request.html">Барање за исправка</a>
 </div>
