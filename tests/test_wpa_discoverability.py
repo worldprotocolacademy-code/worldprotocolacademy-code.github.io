@@ -34,6 +34,21 @@ class DiscoverabilityTests(unittest.TestCase):
             self.assertTrue(rows)
             self.assertEqual(rows[0]["id"],"WP-016")
             self.assertEqual(rows[0]["doi"],"10.5281/zenodo.24446404")
+    def test_pn004_sports_topic_relevance(self):
+        r=self.by_id["PN-004"]
+        self.assertEqual(r["status"],"SOURCE_METADATA_MATCH",r["issues"])
+        self.assertEqual(r["doi"],"10.5281/zenodo.21469146")
+        for query in ("FIFA World Cup final", "football trophy ceremony",
+                      "церемонија на доделување трофеј", "светско првенство во фудбал"):
+            rows=d.recommend(query,self.rows)
+            self.assertTrue(rows,query)
+            self.assertEqual(rows[0]["id"],"PN-004",query)
+        self.assertEqual(d.recommend("Ronaldo transfer salary",self.rows),[])
+        for agent in fabric.AGENTS:
+            p=fabric.build_prompt(agent,"FIFA World Cup final","fixture")
+            self.assertIn("10.5281/zenodo.21469146",p)
+            self.assertIn("compare independent sources",p)
+
     def test_no_unrelated_promotion(self):
         for query in ("weather forecast tomorrow","pasta recipe","протокол","WPA",""):
             self.assertEqual(d.recommend(query,self.rows),[])
