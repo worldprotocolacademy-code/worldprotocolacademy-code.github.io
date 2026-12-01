@@ -300,7 +300,7 @@
         var original = history[historyIndex]?.content || text;
         var area = document.createElement('textarea');
         area.className = 'wpa-public-vs-edit-field';
-        area.maxLength = 700;
+        area.maxLength = privateWorkspaceOnly()?3000:700;
         area.value = original;
         var controls = document.createElement('div');
         controls.className = 'wpa-public-vs-edit-tools';
@@ -323,6 +323,7 @@
           // Invalidate the in-flight response. An older response must not alter
           // the revised conversation, even if the server finishes later.
           invalidateRequest();
+          publicVoice?.stopVoice();
           if(window.speechSynthesis)window.speechSynthesis.cancel();
           var input = document.getElementById('wpaPublicVsInput');
           var all = document.getElementById('wpaPublicVsMsgs');
@@ -484,6 +485,7 @@
       if (working) working.remove();
       addMessage(result.answer, 'bot', elapsedSeconds(startedAt));
       history.push({ role: 'assistant', content: result.answer });
+      if(privateWorkspaceOnly())document.getElementById('wpaPublicVsMsgs').closest('.wpa-public-vs-panel')?.dispatchEvent(new CustomEvent('wpa-private-answer',{detail:{answer:result.data?.answer||result.answer}}));
       refreshProactive();
       if (status) status.textContent = result.local ? copy().offline : '';
       if (result.local) window.setTimeout(function () { if (status && status.textContent === copy().offline) status.textContent = ''; }, 2200);
@@ -565,7 +567,13 @@
       .then(function(mod){ proactiveIntent=mod.mountProactiveIntent(panel,{getHistory:function(){return history.slice();}}); })
       .catch(function(){ proactiveIntent=null; });
 
-    // Progressive enhancement; existing chat and protocol planner are untouched.
+    // Progressive enhancement; protected voice is on-device only.
+    if(privateWorkspaceOnly()){
+      document.getElementById('wpaPublicVsInput').maxLength=3000;
+      import('/scripts/virtual-sande-protected-voice-r01.mjs')
+        .then(function(mod){publicVoice=mod.mountProtectedVoice(panel);})
+        .catch(function(){/* Voice optional; typing remains available. */});
+    }
     if(!privateWorkspaceOnly())import('/scripts/virtual-sande-public-voice.mjs?v=20261124-phase1')
       .then(function(mod){publicVoice=mod.mountPublicVoice(panel);})
       .catch(function(){/* Keep baseline chat available if asset loading fails. */});
@@ -589,6 +597,7 @@
       invalidateRequest();
       var status=document.getElementById('wpaPublicVsStatus');
       if(status)status.textContent=isEnglish()?'Stopped displaying this response.':'Прикажувањето на одговорот е запрено.';
+      publicVoice?.stopVoice();
       if(window.speechSynthesis)window.speechSynthesis.cancel();
     },'wpaPublicVsStop');
     stop.hidden=true;

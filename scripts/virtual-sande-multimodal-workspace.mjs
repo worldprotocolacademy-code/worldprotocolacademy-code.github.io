@@ -18,19 +18,21 @@ export function mountMultimodalWorkspace(panel,preview){
  const check=label=>{const box=el('input');box.type='checkbox';const wrap=el('label');wrap.style.display='block';wrap.append(box,document.createTextNode(' '+label));return [box,wrap];};
  const [consent,consentLabel]=check(t.consent),[corpusConsent,corpusLabel]=check(t.corpusConsent);
  const query=el('input');query.type='text';query.maxLength=250;query.placeholder=t.corpus;query.setAttribute('aria-label',t.corpus);query.style.cssText='width:100%;box-sizing:border-box;margin:5px 0;padding:5px';
+ const mode=el('select');mode.setAttribute('aria-label',en?'Response mode':'Начин на одговор');
+ for(const [value,label] of [['auto',en?'Conversation / automatic task routing':'Разговор / автоматски избор'],['analysis',en?'Evidence analysis and synthesis':'Анализа и синтеза'],['authoring',en?'Authoring / substantive draft':'Авторска изработка'],['review',en?'Critical review and revision':'Критичка проверка и ревизија']]){const o=el('option',label);o.value=value;mode.append(o);}
  const status=el('div');status.setAttribute('role','status');
- root.append(el('strong',t.title),consentLabel,el('div',t.note),query,corpusLabel,status);
+ root.append(el('strong',t.title),mode,consentLabel,el('div',t.note),query,corpusLabel,status);
  panel.querySelector('#wpaPublicVsForm').before(root);
  const changed=()=>{panel.dispatchEvent(new Event('wpa-private-input-changed'));};
- consent.onchange=corpusConsent.onchange=changed;query.oninput=()=>{corpusConsent.checked=false;changed();};
+ mode.onchange=()=>{consent.checked=false;changed();};consent.onchange=corpusConsent.onchange=changed;query.oninput=()=>{corpusConsent.checked=false;changed();};
  const ready=()=>client.configured&&consent.checked&&(!query.value.trim()||corpusConsent.checked);
  let generation=0;
- function reset(){generation++;consent.checked=false;corpusConsent.checked=false;query.value='';status.textContent='';}
+ function reset(){generation++;consent.checked=false;corpusConsent.checked=false;query.value='';mode.value='auto';status.textContent='';}
  panel.querySelector('#wpaPublicVsClear')?.addEventListener('click',reset);
  panel.addEventListener('wpa-private-input-changed',()=>{generation++;status.textContent='';});
  async function analyze({question,history,signal}){
   if(!ready())throw Error('CONSENT_REQUIRED');
-  const files=preview.getFiles(),corpus=query.value.trim(),approved=corpusConsent.checked,run=++generation;
+  const files=preview.getFiles(),corpus=query.value.trim(),approved=corpusConsent.checked,taskMode=mode.value,run=++generation;
   const controller=new AbortController(),cancel=()=>controller.abort();
   if(signal?.aborted)cancel();else signal?.addEventListener('abort',cancel,{once:true});
   const timer=setTimeout(cancel,300000);
@@ -42,7 +44,7 @@ export function mountMultimodalWorkspace(panel,preview){
     docs.push(await client.convert(files[i],{question,signal:controller.signal}));
    }
    verify();status.textContent=t.synthesis;
-   const data=await client.analyze({question,documents:docs,history,lang:en?'en':'mk',signal:controller.signal,publicCorpusQuery:corpus,corpusConsent:approved});
+   const data=await client.analyze({question,documents:docs,history,lang:en?'en':'mk',signal:controller.signal,taskMode,publicCorpusQuery:corpus,corpusConsent:approved});
    verify();
    if(data.coverage.length!==docs.length||docs.some(d=>!data.coverage.some(c=>c.id===d.id&&c.sha256===d.sha256)))throw Error('COVERAGE_MISMATCH');
    const lines=[data.answer,'',t.coverage+': '+docs.length+'/'+files.length];
@@ -52,7 +54,7 @@ export function mountMultimodalWorkspace(panel,preview){
    lines.push('',t.limit);status.textContent=t.complete;
    return {answer:lines.join('\n'),local:false,data};
   }catch(e){if(run===generation)status.textContent=t.error;throw e;}
-  finally{clearTimeout(timer);signal?.removeEventListener('abort',cancel);}
+  finally{clearTimeout(timer);signal?.removeEventListener('abort',cancel);if(run===generation){consent.checked=false;corpusConsent.checked=false;}}
  }
  return {ready,analyze,reset};
 }

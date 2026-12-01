@@ -31,8 +31,8 @@ export function createPrivateWorkspaceClient({origin=window.location.origin,conf
       if(!data?.document||typeof data.document.text!=='string'||!data.document.text.trim()||typeof data.document.receipt!=='string')throw Error('NO_EXTRACTED_TEXT');
       return data.document;
     },
-    async analyze({question,documents,history,lang,signal,publicCorpusQuery='',corpusConsent=false}){
-      const data=await call('/analyze',{question,documents,history,lang,publicCorpusQuery,corpusConsent},signal);
+    async analyze({question,documents,history,lang,signal,publicCorpusQuery='',corpusConsent=false,taskMode='auto'}){
+      const data=await call('/analyze',{question,documents,history,lang,publicCorpusQuery,corpusConsent,taskMode},signal);
       if(typeof data?.answer!=='string'||!Array.isArray(data.coverage))throw Error('INVALID_PILOT_RESPONSE');
       return data;
     },

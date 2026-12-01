@@ -82,3 +82,20 @@ test('client cannot route private requests off origin',async()=>{
  const c=createPrivateWorkspaceClient({origin,configuredPath:'https://other.test/private-api',fetcher:async()=>assert.fail('network')});
  assert.equal(c.configured,false);await assert.rejects(()=>c.analyze({question}),/NOT_CONFIGURED/);
 });
+
+test('explicit bounded authoring and review modes use same protected synthesis route',async()=>{
+ const f=fixture();
+ for(const mode of ['auto','analysis','authoring','review']){
+  const r=await analyze(f,[],{question:'Write a substantive chapter on public diplomacy',taskMode:mode});
+  assert.equal(r.status,200);const v=await r.json();assert.equal(v.task_mode,mode);assert.equal(v.human_gate,'HOLD');assert.ok(v.answer);
+ }
+ const calls=f.calls.filter(x=>x[0]==='model');assert.equal(calls.length,4);
+ assert.match(calls[2][2].messages[0].content,/substantive prose, not just headings/);
+ const n=f.calls.length;assert.equal((await analyze(f,[],{taskMode:'invented'})).status,400);assert.equal(f.calls.length,n);
+});
+test('protected voice asset allowed only after authentication, local media CSP',async()=>{
+ const f=fixture(),req=new Request(origin+'/scripts/virtual-sande-protected-voice-r01.mjs');
+ assert.equal((await createPrivateSite({authorize:async()=>false}).fetch(req,f.env)).status,401);
+ const res=await createPrivateSite({authorize:async()=> 'tester-A'}).fetch(req,{...f.env,ASSETS:{fetch:async()=>new Response('synthetic module')}});
+ assert.equal(res.status,200);assert.match(res.headers.get('Content-Security-Policy'),/media-src blob:/);
+});

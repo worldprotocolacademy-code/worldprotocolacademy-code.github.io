@@ -2,7 +2,7 @@ import {createWorker,verifyAccess} from '../../../tools/virtual-sande/wpa-privat
 
 const apiPaths=new Set(['/private-api/convert','/private-api/analyze','/private-api/suggest']);
 export const ASSETS=new Set(['/','/index.html','/en','/en/','/en/index.html','/logo.webp',
- '/scripts/virtual-sande-public-widget.js','/scripts/virtual-sande-public-voice.mjs','/scripts/virtual-sande-local-preview.mjs','/scripts/virtual-sande-multimodal-workspace.mjs',
+ '/scripts/virtual-sande-public-widget.js','/scripts/virtual-sande-public-voice.mjs','/scripts/virtual-sande-protected-voice-r01.mjs','/scripts/virtual-sande-local-preview.mjs','/scripts/virtual-sande-multimodal-workspace.mjs',
  '/scripts/virtual-sande-private-workspace-client.mjs','/scripts/virtual-sande-proactive-intent.mjs',
  '/scripts/virtual-sande-protocol-practice-ui.mjs','/scripts/virtual-sande-protocol-practice.mjs']);
 const headers={
@@ -10,7 +10,7 @@ const headers={
  'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer',
  'X-Robots-Tag':'noindex, nofollow, noarchive',
  'Permissions-Policy':'microphone=(self), camera=(), geolocation=()',
- 'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self';"
+ 'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; media-src blob:; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self';"
 };
 function protectedResponse(response){
  const h=new Headers(response.headers);
