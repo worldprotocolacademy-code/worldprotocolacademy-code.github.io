@@ -34,5 +34,8 @@ jobs:
       - name: Verify controlled self-correction engine
         run: python -m unittest discover -s scripts -p 'test_wpa_self_correction.py' -v
 
-      - name: Audit canonical projections and selected current surfaces (read only)
-        run: python scripts/wpa_self_correction.py
+      - name: Verify bounded institutional synthesis loop
+        run: python -m unittest discover -s scripts -p 'test_wpa_institutional_synthesis.py' -v
+
+      - name: Run institutional synthesis and existing self-correction audit (read only)
+        run: python scripts/wpa_institutional_synthesis.py
