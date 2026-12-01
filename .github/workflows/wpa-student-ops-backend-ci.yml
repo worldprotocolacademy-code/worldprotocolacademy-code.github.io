@@ -37,7 +37,29 @@ jobs:
           node-version: '22'
 
       - name: Install dependencies without lifecycle scripts
-        run: npm install --ignore-scripts --package-lock-only && npm ci --ignore-scripts
+        run: |
+          npm install --ignore-scripts --package-lock-only --registry=https://registry.npmjs.org
+          npm ci --ignore-scripts --registry=https://registry.npmjs.org
+
+      - name: Record generated public dependency lock for review
+        run: |
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const s = fs.readFileSync("package-lock.json", "utf8");
+            const p = JSON.parse(s);
+            if (p.packages["node_modules/zod"].version !== "4.6.7") throw Error("Zod version mismatch");
+            for (const entry of Object.values(p.packages)) {
+              if (entry.resolved && !entry.resolved.startsWith("https://registry.npmjs.org/")) throw Error("Unexpected package origin");
+            }
+            for (let i = 0; i < s.length; i += 1000) console.log("WPA_LOCK_CHUNK_" + i + " " + JSON.stringify(s.slice(i, i + 1000)));
+            console.log("WPA_LOCK_LENGTH " + s.length);
+          '
+
+      - name: Audit production dependency tree
+        run: npm audit --omit=dev --audit-level=high --registry=https://registry.npmjs.org
+
+      - name: Run Zod compatibility and security regression tests
+        run: npm test
 
       - name: Verify backend remains fail-closed in source config
         run: |
