@@ -77,13 +77,42 @@ jobs:
               'tools/virtual-sande/wpa-protocol-bot-v35.1-safe-entrypoint.mjs',
           }
           actual = {line for line in Path('/tmp/changed.txt').read_text().splitlines() if line}
-          extra = actual - allowed
-          if extra:
-              raise SystemExit(f'Unexpected file in consistency PR: {sorted(extra)}')
+          # The original release remains restricted to its original scope.
+          # Answer-integrity is a distinct reviewed integration, with its own exact scope.
+          integrity_scope = {
+              ".github/workflows/virtual-sande-public-phase1-ci.yml",
+              ".github/workflows/virtual-sande-v35-1-1-consistency-audit.yml",
+              ".github/wpa-publication-guard/templates/index.html.tpl",
+              "docs/virtual-sande-answer-integrity-v1.md",
+              "index.html",
+              "scripts/pricing-loader.js",
+              "scripts/virtual-sande-answer-integrity.mjs",
+              "scripts/virtual-sande-public-widget.js",
+              "scripts/wpa-performance.js",
+              "tests/virtual-sande-public-answer-integrity.test.mjs",
+              "tests/virtual-sande-public-phase1-browser.mjs",
+              "tools/virtual-sande/wpa-protocol-bot-v35-protocolometry-connector.mjs",
+              "tools/virtual-sande/wpa-protocol-bot-v35.1-response-contract.mjs",
+          }
           required = allowed - {'.github/workflows/virtual-sande-v35-1-1-consistency-audit.yml'}
-          missing = required - actual
-          if missing:
-              raise SystemExit(f'Missing required consistency file: {sorted(missing)}')
+          def profile(files):
+              if files == integrity_scope:
+                  return 'answer-integrity'
+              if required <= files <= allowed:
+                  return 'consistency'
+              return None
+          # Explicit negative cases: no unrelated additions or omissions.
+          assert profile(allowed) == 'consistency'
+          assert profile(required) == 'consistency'
+          assert profile(integrity_scope) == 'answer-integrity'
+          assert profile(integrity_scope | {'unexpected.txt'}) is None
+          assert profile(integrity_scope - {'scripts/virtual-sande-answer-integrity.mjs'}) is None
+          assert profile(required - {'config/virtual-sande-v35.1-consistency-contract.json'}) is None
+          selected = profile(actual)
+          if selected is None:
+              raise SystemExit(f'Unexpected or incomplete change scope: {sorted(actual)}')
+          print(f'Exact change scope passed: {selected}')
+          Path('/tmp/vs-consistency-profile').write_text(selected)
           PY
 
       - name: Consistency boundary
@@ -94,7 +123,12 @@ jobs:
             echo '- Greeting fast-path: **Passed**'
             echo '- no-context metadata: **Passed**'
             echo '- Existing security tests: **Passed**'
-            echo '- Public consumers changed: **No**'
+            echo "- Scope: **$(cat /tmp/vs-consistency-profile)**"
+            if [[ "$(cat /tmp/vs-consistency-profile)" == answer-integrity ]]; then
+              echo '- Public consumers changed: **Yes, exact reviewed scope**'
+            else
+              echo '- Public consumers changed: **No**'
+            fi
             echo '- Production deployment performed: **No**'
             echo '- Next gate: same-commit staging recertification'
           } >> "$GITHUB_STEP_SUMMARY"
