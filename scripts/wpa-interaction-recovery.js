@@ -201,7 +201,6 @@
     installAnchorFallback();
     installMobileMenu();
     installJournalLiveEntries();
-    addScript('wpa-corpus-sync-20260723-v4', '/scripts/wpa-corpus-sync-20260723.js?v=20260723-4');
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true }); else boot();

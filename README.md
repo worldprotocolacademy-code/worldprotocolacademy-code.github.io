@@ -14,7 +14,7 @@ The founder and head of World Protocol Academy, Doc. Dr Sande Smiljanov, has rec
 ## Canonical public metrics
 WPA keeps two publication corpora separate:
 - **28 academic publications** = 6 monographs/handbooks + 1 doctoral dissertation + 21 scientific papers/contributions.
-- **25 public Zenodo records** = 15 Working Papers + 9 Protocol Notes + 1 Global Strategic Plan.
+- **26 public Zenodo records** = 16 Working Papers + 9 Protocol Notes + 1 Global Strategic Plan.
 Canonical references:
 - `/wpa-metrics-status.html`
 - `/data/wpa-canonical-metrics-status.json`

@@ -127,7 +127,7 @@ jobs:
           if len({x['source_key'] for x in plan}) != total or len({x['dest_key'] for x in plan}) != total:
               raise SystemExit('Duplicate keys in promotion plan')
           Path('promotion-plan.json').write_text(json.dumps({'policy':'additive-no-delete','zenodo_records':26,'zenodo_chunks':zen_count,'monograph_chunks':13,'total_objects':total,'objects':plan},ensure_ascii=False,indent=2,sort_keys=True)+'\n',encoding='utf-8')
-          print(f'PLAN VERIFIED: 26 Zenodo records / {zen_count} chunks + 13 monograph chunks = {total} objects')
+          print(f'PLAN VERIFIED: pinned v3 source IDs={len(ids)} / {zen_count} chunks + 13 monograph chunks = {total} objects')
           PY
 
       - name: Promote verified chunks into active v3 mirror
@@ -181,7 +181,7 @@ jobs:
           curl -fsS -X POST "$api/jobs" \
             -H "Authorization: Bearer ${CLOUDFLARE_AI_SEARCH_TOKEN}" \
             -H 'Content-Type: application/json' \
-            -d '{"description":"WPA verified v3 promotion: 26 Zenodo records + State Symbols monograph"}' > ai-search-resync.json
+            -d '{"description":"WPA verified pinned v3 source promotion + State Symbols monograph"}' > ai-search-resync.json
           python - <<'PY'
           import json
           p=json.load(open('ai-search-resync.json', encoding='utf-8-sig'))
