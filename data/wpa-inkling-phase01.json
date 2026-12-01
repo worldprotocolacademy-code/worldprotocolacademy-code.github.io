@@ -1,0 +1,102 @@
+{
+  "schema": "wpa-inkling-phase01/1",
+  "version": "1.0.0",
+  "status": "OFFLINE_EVALUATION_CANDIDATE",
+  "checked_at": "2026-12-01",
+  "authority": "HUMAN_GATE",
+  "providers": [
+    {
+      "id": "inkling-small",
+      "model": "@cf/thinkingmachines/inkling-2-small",
+      "route": "Cloudflare Workers AI",
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ],
+      "license": "Apache-2.0 model weights",
+      "paid_access_required": true,
+      "price_usd_per_million": {
+        "input": 0.3,
+        "output": 1,
+        "cached_input": 0.1
+      },
+      "source": "https://developers.cloudflare.com/workers-ai/models/inkling-2-small/"
+    },
+    {
+      "id": "inkling-mini",
+      "model": "thinkingmachines/Inkling-2-Mini:peft:65536:free",
+      "route": "Tinker conditional free tier",
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text"
+      ],
+      "license": "Apache-2.0 model weights",
+      "free_conditions": "Rate and balance requirements; verify before use",
+      "source": "https://tinker-docs.thinkingmachines.ai/changelog/"
+    }
+  ],
+  "controls": {
+    "live_api": "UNVERIFIED_NOT_CONNECTED",
+    "automatic_calls": false,
+    "approved_additional_spend_usd": 0,
+    "private_documents_allowed": false,
+    "tool_execution": false,
+    "automatic_publication": false,
+    "training_enabled": false,
+    "production_enabled": false,
+    "existing_provider_seats_unchanged": true
+  },
+  "wpa_routes": [
+    {
+      "role": "Researcher",
+      "systems": [
+        "WPA Institute",
+        "Protocolometry",
+        "Protocol Symbols Lab",
+        "WPA Journal"
+      ]
+    },
+    {
+      "role": "Architect",
+      "systems": [
+        "Virtual Sande",
+        "WPA Product Factory"
+      ]
+    },
+    {
+      "role": "Authorial Assistant",
+      "systems": [
+        "WPA Journal",
+        "WPA Press",
+        "WPA Media"
+      ]
+    },
+    {
+      "role": "Orchestrator",
+      "systems": [
+        "Virtual Sande",
+        "WPAWS",
+        "EU Application Factory"
+      ]
+    }
+  ],
+  "references": [
+    "https://thinkingmachines.ai/model-card/inkling-2-small/",
+    "https://thinkingmachines.ai/model-card/inkling-2-mini/",
+    "https://thinkingmachines.ai/news/tinker-research-and-teaching-grants/",
+    "https://thinkingmachines.ai/news/safety-research-grants/"
+  ],
+  "limitations": [
+    "No trained model or partnership claimed",
+    "No automatic source trust",
+    "No actual provider response yet",
+    "Vision needs human inspection",
+    "Model weights free does not mean inference free"
+  ]
+}
