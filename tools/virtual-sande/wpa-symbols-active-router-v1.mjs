@@ -1,4 +1,4 @@
-const VERSION = 'wpa-symbols-active-router-v1.0';
+const VERSION = 'wpa-symbols-active-router-v1.1';
 const ACTIVE_PATH = '/wpaws/protocol-symbols/data/active-runtime-197.json';
 const VERIFIED_PATH = '/wpaws/protocol-symbols/data/countries.json';
 const DEFAULT_ROOT = 'https://worldprotocolacademy.mk';
@@ -227,6 +227,55 @@ function reverseId(records, q, mk) {
   return `🎯 ${mk ? 'Најсилно совпаѓање' : 'Strongest match'}: ${top.r.name_mk}. ${mk ? 'Траги' : 'Clues'}: ${top.why.join(', ')}.\n${top.r.flag_summary_mk || ''}\n${mk ? 'Ова е deterministic match врз активниот WPA dataset.' : 'This is a deterministic match over the active WPA dataset.'}`;
 }
 
+
+/* Targeted factographic answers use the same embedded, CI-validated register
+   as the Symbols page. No additional network fetch or provider call. */
+function registerQuestion(q) {
+  const phrase = t => (' '+q+' ').includes(' '+clean(t)+' ');
+  const matches = [];
+  const countryFields=[
+    ['Z03','gq',['екваторска гвинеја','equatorial guinea'],/главен град|capital/],
+    ['G02','gd',['гренада','grenada'],/знаме|flag|размер|ratio|proportion/],
+    ['G13','et',['етиопија','ethiopia'],/знаме|flag/],
+    ['G03','ru',['русија','russia','russian federation'],/знаме|flag/]
+  ];
+  for(const [id,profile,names,pattern] of countryFields) if(pattern.test(q)&&names.some(phrase)) matches.push({kind:'profile',id,profile});
+  const count=/(колку|број|how many|number|count)/.test(q);
+  if(count && (phrase('нато')||phrase('nato'))) matches.push({kind:'membership',id:'nato'});
+  if(count && (phrase('еу')||phrase('eu')||phrase('european union')||phrase('европска унија'))) matches.push({kind:'membership',id:'eu'});
+  if(count && (phrase('сзо')||phrase('who')||phrase('world health organization')||phrase('светска здравствена организација')) && /member|член/.test(q)) matches.push({kind:'organization',id:'who'});
+  if(count && (phrase('унеско')||phrase('unesco')) && /member|член/.test(q)) matches.push({kind:'organization',id:'unesco'});
+  if((count||phrase('197')) && /профил|profile|calendar|календар|ентитет|entit/.test(q) && (phrase('wpa')||phrase('197')||phrase('95'))) matches.push({kind:'scope',id:'scope'});
+  return matches.length===1?matches[0]:null;
+}
+function registerAnswer(d, hit, mk, env) {
+  const reg=d.active?.factographic_register;
+  const hold=()=>({answer:mk?'Регистарот на фактографски исправки не е достапен или не е усогласен со активниот извор. Потребна е проверка; не давам застарен податок.':'The factographic correction register is unavailable or inconsistent with the active source. Verification is required; stale data is not returned.',extra:{factographic_status:'VERIFICATION_REQUIRED',human_review_required:true}});
+  if(reg?.schema_version!==1||reg?.register_id!=='WPA-SYMBOLS-FACTOGRAPHIC-R01'||reg.commercial_activation!==false||reg.public_release_authorized!==false) return hold();
+  let entry;
+  if(hit.kind==='profile'){
+    entry=reg.profile_corrections?.find(x=>x.id===hit.id && x.profile_id===hit.profile);
+    const row=d.records.find(x=>x.id===hit.profile);
+    if(!entry||!row||row[entry.field]!==entry.value)return hold();
+  }else if(hit.kind==='membership'){
+    entry=reg.memberships?.[hit.id];
+    const n=hit.id==='nato'?32:27;
+    if(!entry||!Array.isArray(entry.ids)||new Set(entry.ids).size!==n||entry.ids.length!==n||!entry.ids.every(id=>d.records.some(r=>r.id===id)))return hold();
+  }else if(hit.kind==='organization'){
+    entry=reg.organization_snapshots?.find(x=>x.id===hit.id);
+    const row=d.orgs.find(x=>x.id===hit.id);
+    if(!entry||!row||row.members!==entry.members||row.desc!==entry.desc)return hold();
+  }else if(hit.kind==='scope'){
+    if(reg.scope?.profiles!==d.records.length||reg.scope?.calendar_records!==d.days.length||reg.scope?.organizations!==d.orgs.length||reg.scope?.un_members!==193||reg.scope?.observer_profiles?.length!==2||reg.scope?.additional_protocol_profiles?.length!==2)return hold();
+    entry={mk:reg.scope.mk,en:reg.scope.en,evidence:['UN_COUNT','UN_OBSERVERS']};
+  }
+  if(!entry||!Array.isArray(entry.evidence)||entry.evidence.length===0)return hold();
+  const sourceUrls=entry.evidence.map(id=>reg.sources?.[id]?.url);
+  const answer=mk?entry.mk:entry.en;
+  if(typeof answer!=='string'||!answer.trim()||sourceUrls.some(u=>typeof u!=='string'||!/^https:\/\//.test(u)))return hold();
+  return {answer,extra:{factographic_status:'DATED_TARGETED_REFERENCE',factographic_register:reg.register_id,factographic_revision:reg.revision,checked_at:reg.checked_at,correction_id:hit.id,source:asset(env,ACTIVE_PATH),sources:[asset(env,ACTIVE_PATH),asset(env,'/wpaws/protocol-symbols/data/factographic-register-v1.json'),...sourceUrls],human_review_required:true}};
+}
+
 function symbolsResponse(answer, request, env, extra = {}) {
   return json({ ok: true, version: VERSION, mode: 'symbols_active_197', servedBy: VERSION, human_review_required: true, hasContext: true, answer, source: asset(env, ACTIVE_PATH), sources: [asset(env, ACTIVE_PATH)], ...extra }, request, env);
 }
@@ -246,12 +295,14 @@ export async function tryHandleSymbols(request, env) {
   const p = await parsePayload(request, url);
   if (url.pathname === '/symbols/profile' && !p.message) p.message = url.searchParams.get('id') || url.searchParams.get('country') || '';
   if (!p.message) return null;
-  if (url.pathname === '/ask' && !isSymbolsIntent(p.message)) return null;
+  const hit = registerQuestion(clean(p.message));
+  if (url.pathname === '/ask' && !isSymbolsIntent(p.message) && !hit) return null;
 
   const d = await datasets(env);
-  if (d.records.length < 190) return null;
   const q = clean(p.message);
   const mk = p.lang !== 'en' && (p.lang === 'mk' || mkText(p.message));
+  if (hit) { const result=registerAnswer(d,hit,mk,env); return symbolsResponse(result.answer,request,env,result.extra); }
+  if (d.records.length < 190) return null;
 
   const rev = reverseId(d.records, q, mk);
   if (rev) return symbolsResponse(rev, request, env, { reasoning: 'reverse_identification' });
