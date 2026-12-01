@@ -1,0 +1,48 @@
+name: WPA Discoverability and Organic Growth CI
+on:
+  pull_request:
+    paths:
+      - 'robots.txt'
+      - 'sitemap.xml'
+      - 'sitemap-scholar.xml'
+      - 'scholar/**'
+      - 'data/bibliography-public.json'
+      - 'wpa-scholar-records-2026.json'
+      - 'scripts/wpa_discoverability.py'
+      - 'scripts/wpa_portfolio_campaigns.py'
+      - 'scripts/wpa_proactive_agent_fabric.py'
+      - 'tests/test_wpa_discoverability.py'
+      - 'docs/WPA_DISCOVERABILITY_ORGANIC_GROWTH.md'
+      - 'marketing/campaigns/WPA_GLOBAL_REACH_001_PN004.json'
+      - 'data/wpa-social-distribution-queue.json'
+      - '.github/workflows/wpa-discoverability-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Offline relevance and permission tests
+        run: python3 -m unittest discover -s tests -p test_wpa_discoverability.py -v
+      - name: Inspect public source metadata without provider requests
+        run: |
+          python3 scripts/wpa_discoverability.py --audit
+          python3 scripts/wpa_discoverability.py --catalog > "$RUNNER_TEMP/wpa-discoverability-catalog.json"
+          python3 scripts/wpa_proactive_agent_fabric.py --self-test
+          python3 scripts/wpa_portfolio_campaigns.py --self-test
+          python3 scripts/wpa_portfolio_campaigns.py --output "$RUNNER_TEMP/wpa-portfolio-campaigns.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wpa-discoverability-source-catalog
+          path: |
+            ${{ runner.temp }}/wpa-discoverability-catalog.json
+            ${{ runner.temp }}/wpa-portfolio-campaigns.json
+          retention-days: 7
