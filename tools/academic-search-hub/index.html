@@ -224,6 +224,7 @@
     }
   </style>
 <script defer src="/scripts/virtual-sande-connected-vessels.js?v=20260718-2"></script>
+<script defer src="/tools/academic-search-hub/evidence-ledger-r01.js"></script>
 </head>
 <body>
   <nav class="topnav" aria-label="WPA navigation">
@@ -247,21 +248,21 @@
 
   <main>
     <section>
-      <h2>Live Academic Search</h2>
+      <h2>Academic Discovery Links / Академско пребарување преку линкови</h2>
       <p>
         Внеси термин и WPA Academic Search Hub ќе генерира безбедни external-search линкови кон
         академски и регионални бази. Restricted/paywalled извори не се scrape-уваат и не се заобиколуваат.
       </p>
 
       <div class="grid" style="margin-top:18px;">
-        <div class="card"><h3 id="sourceCount">34</h3><p>Connected global, regional and supplementary sources.</p></div>
+        <div class="card"><h3 id="sourceCount">—</h3><p>Configured external search links; availability is not verified.</p></div>
         <div class="card"><h3>10</h3><p>Core open discovery sources: OpenAlex, Crossref, Semantic Scholar, Zenodo, DOAJ, OpenAIRE, CORE, PubMed, BASE, ERIC.</p></div>
         <div class="card"><h3>Legal-Safe</h3><p>No scraping of paywalled or login-restricted sources.</p></div>
         <div class="card"><h3>STAGING</h3><p>Ready for academic QA before production deployment.</p></div>
       </div>
 
       <div class="search-row">
-        <input id="wpaSearchQuery" type="text" value="protocol diplomacy state protocol ceremonial diplomacy" aria-label="Academic search query" />
+        <input id="wpaSearchQuery" type="text" value="protocol diplomacy state protocol ceremonial diplomacy" maxlength="500" aria-label="Academic search query" />
         <button id="searchBtn" class="btn" type="button">Search Sources</button>
         <button id="coreBtn" class="btn secondary" type="button">Show Core Source Links</button>
       </div>
@@ -275,6 +276,7 @@
       <div class="filters" aria-label="Category filters">
         <button data-filter="all" class="btn secondary filter-btn active" type="button">All</button>
         <button data-filter="open" class="btn secondary filter-btn" type="button">Open Sources</button>
+        <button data-filter="core" class="btn secondary filter-btn" type="button">Core 10</button>
         <button data-filter="restricted" class="btn secondary filter-btn" type="button">Restricted</button>
         <button data-filter="regional" class="btn secondary filter-btn" type="button">Regional</button>
         <button data-filter="supplementary" class="btn secondary filter-btn" type="button">Supplementary</button>
@@ -292,10 +294,30 @@
         <button data-region="australia" class="btn secondary region-btn" type="button">🇦🇺 Australia</button>
       </div>
 
-      <div id="wpaSearchStatus" class="note"></div>
+      <div id="wpaSearchStatus" class="note" role="status" aria-live="polite"></div><p class="small">Opening an external search link sends the term to that provider. Do not include confidential, personal or official information.</p>
       <div id="wpaSearchResults" class="grid"></div>
     </section>
 
+    <section id="evidence-ledger" aria-labelledby="ashTitle">
+      <h2 id="ashTitle">Локален библиографски регистар / Evidence ledger · R01</h2>
+      <p>Внесете библиографски податоци од оригиналниот запис или залепете еден Crossref JSON запис. / Manual entry or single user-supplied Crossref record. No API request or independent verification. Records remain in this page session only; export before reload. Never enter confidential, official or personal data beyond public bibliographic metadata.</p>
+      <div class="card"><label for="ashCrossref">Crossref JSON (optional, single record, max 128 Ki characters)</label><textarea id="ashCrossref" maxlength="131072" rows="3" style="width:100%;box-sizing:border-box"></textarea><button id="ashImport" type="button" class="btn secondary">Вчитај метаподатоци / Fill form</button></div>
+      <div class="grid" style="margin-top:12px">
+        <label class="card" for="ash-title">Наслов / Title<input id="ash-title" type="text" maxlength="500" style="display:block;width:100%;box-sizing:border-box;margin-top:8px"></label>
+<label class="card" for="ash-authors">Автори / Authors<input id="ash-authors" type="text" maxlength="500" style="display:block;width:100%;box-sizing:border-box;margin-top:8px"></label>
+<label class="card" for="ash-source">База или издавач / Source<input id="ash-source" type="text" maxlength="200" style="display:block;width:100%;box-sizing:border-box;margin-top:8px"></label>
+<label class="card" for="ash-year">Година / Year<input id="ash-year" type="text" maxlength="4" style="display:block;width:100%;box-sizing:border-box;margin-top:8px"></label>
+<label class="card" for="ash-doi">DOI<input id="ash-doi" type="text" maxlength="500" style="display:block;width:100%;box-sizing:border-box;margin-top:8px"></label>
+<label class="card" for="ash-url">Оригинален URL / Record URL<input id="ash-url" type="text" maxlength="2000" style="display:block;width:100%;box-sizing:border-box;margin-top:8px"></label>
+<label class="card" for="ash-locator">Локатор / Page, section or record ID<input id="ash-locator" type="text" maxlength="500" style="display:block;width:100%;box-sizing:border-box;margin-top:8px"></label>
+        <label class="card" for="ash-access">Пристап / Access<select id="ash-access" style="display:block;width:100%"><option value="unknown">Unknown</option><option value="open">User reports open</option><option value="restricted">Restricted</option></select></label>
+      </div>
+      <p>Наслов, извор и DOI или HTTPS адреса на конкретен запис се задолжителни. / Seven-field completeness only, not scholarly authority or truth. Conservative DOI syntax validation; original-source verification is mandatory.</p>
+      <div class="actions"><button class="btn" id="ashAdd" type="button">Add candidate / Додај кандидат</button><button class="btn secondary" id="ashCancel" type="button">Cancel edit / Откажи</button><button class="btn secondary" id="ashExportJson" type="button">Export JSON</button><button class="btn secondary" id="ashExportMd" type="button">Export Markdown</button><button class="btn secondary" id="ashClear" type="button">Clear session</button></div>
+      <div class="card"><label for="ashFile">Restore exported WPA ledger (JSON, max 2 MiB)</label><input id="ashFile" type="file" accept=".json,application/json"><button class="btn secondary" id="ashRestore" type="button">Restore / Вчитај</button></div>
+      <p id="ashStatus" class="note" role="status" aria-live="polite">HUMAN GATE HOLD</p><div id="ashRecords" class="grid"></div>
+      <p><a href="/tools/research-output-builder/">Research Output Builder</a> · Copy only reviewed references into a research draft. No automatic RAG ingestion.</p>
+    </section>
     <section class="safe-note">
       <strong>Legal-safe rule:</strong> this hub opens external search pages only. It does not scrape,
       bypass login systems, harvest paywalled content, or replace human academic verification.
@@ -316,7 +338,7 @@
 
     <section class="grid">
       <div class="card"><h3>Legal-Safe Mode</h3><p>Restricted, paywalled и login-based извори не се scrape-уваат. За нив се користи само external search-link режим.</p></div>
-      <div class="card"><h3>Traceability Score</h3><p>Секој запис добива traceability score според DOI, URL, изворна база, автори, година, апстракт и open-access статус.</p></div>
+      <div class="card"><h3>Traceability Score</h3><p>Staging Python module proposes a metadata traceability score. The R01 local ledger measures seven-field completeness only; neither proves a claim.</p></div>
       <div class="card"><h3>Authority &amp; RAG Gate</h3><p>Само проверени, доволно трасирачки и authority-safe записи може да бидат кандидати за идно RAG вклучување.</p></div>
       <div class="card"><h3>Regional Coverage</h3><p>OpenAlex, Crossref, Zenodo, OpenAIRE, DOAJ, COBISS, CEEOL, CNKI, CyberLeninka, SciELO, Redalyc, AJOL, Shamaa, Trove и други.</p></div>
     </section>
@@ -325,7 +347,7 @@
       <h2>Included Modules</h2>
       <div class="grid">
         <div class="card"><h3>Academic Search Hub</h3><p>Unified source discovery and external-link generation.</p></div>
-        <div class="card"><h3>SQLite State Manager</h3><p>Crash-safe state, DOI deduplication and title-year fallback.</p></div>
+        <div class="card"><h3>SQLite State Manager</h3><p>Local Python staging database with DOI and title-year deduplication; browser ledger is session-only.</p></div>
         <div class="card"><h3>Precedence Matrix Engine</h3><p>Prototype for seating and diplomatic precedence mapping.</p></div>
         <div class="card"><h3>Protocol Breach Observatory</h3><p>RSS-based candidate detection with mandatory human verification.</p></div>
       </div>
@@ -425,22 +447,24 @@
     }
 
     function wpaGetFavorites() {
-      try { return JSON.parse(localStorage.getItem("wpaSearchHubFavorites") || "[]"); }
+      try { const v=JSON.parse(localStorage.getItem("wpaSearchHubFavorites") || "[]"); return Array.isArray(v)?v.filter(x=>typeof x==="string"&&wpaSources.some(s=>s[0]===x)):[]; }
       catch (e) { return []; }
     }
 
     function wpaSaveFavorites(favorites) {
-      localStorage.setItem("wpaSearchHubFavorites", JSON.stringify(favorites));
+      try { localStorage.setItem("wpaSearchHubFavorites", JSON.stringify(favorites)); return true; } catch(e) { return false; }
     }
 
     function wpaToggleFavorite(name) {
       let favorites = wpaGetFavorites();
       favorites = favorites.includes(name) ? favorites.filter((item) => item !== name) : [...favorites, name];
-      wpaSaveFavorites(favorites);
+      const ok=wpaSaveFavorites(favorites);
       wpaRunSearch();
+      if(!ok)document.getElementById("wpaSearchStatus").append(" · Favorites storage unavailable.");
     }
 
     function wpaCategoryLabel(category) {
+      if (category === "core") return "Core 10";
       if (category === "open") return "Open Sources";
       if (category === "restricted") return "Restricted / External Only";
       if (category === "regional") return "Regional";
@@ -468,7 +492,7 @@
       const favorites = wpaGetFavorites();
       return wpaSources
         .filter((source) => {
-          const categoryMatches = wpaCurrentFilter === "all" || source[2] === wpaCurrentFilter;
+          const categoryMatches = wpaCurrentFilter === "all" || source[2] === wpaCurrentFilter || (wpaCurrentFilter === "core" && WPAASHR01.CORE.includes(source[0]));
           const regionMatches = wpaCurrentRegion === "all" || source[3] === wpaCurrentRegion || source[3] === "global";
           return categoryMatches && regionMatches;
         })
@@ -481,10 +505,10 @@
 
     function wpaRenderActiveButtons() {
       document.querySelectorAll(".filter-btn").forEach((btn) => {
-        btn.classList.toggle("active", btn.dataset.filter === wpaCurrentFilter);
+        btn.classList.toggle("active", btn.dataset.filter === wpaCurrentFilter);btn.setAttribute("aria-pressed",String(btn.dataset.filter===wpaCurrentFilter));
       });
       document.querySelectorAll(".region-btn").forEach((btn) => {
-        btn.classList.toggle("active", btn.dataset.region === wpaCurrentRegion);
+        btn.classList.toggle("active", btn.dataset.region === wpaCurrentRegion);btn.setAttribute("aria-pressed",String(btn.dataset.region===wpaCurrentRegion));
       });
     }
 
@@ -502,6 +526,7 @@
         wpaSetQuery(q);
       }
 
+      q=q.slice(0,500);
       const encoded = encodeURIComponent(q);
       const box = document.getElementById("wpaSearchResults");
       const status = document.getElementById("wpaSearchStatus");
@@ -570,9 +595,8 @@
         const draft = document.createElement("a");
         draft.className = "btn secondary";
         draft.href = "/tools/research-output-builder/?query=" + encodeURIComponent(q) +
-          "&source=" + encodeURIComponent(String(name || "")) +
-          "&url=" + encodeURIComponent(String(url || "") + encoded);
-        draft.textContent = "Create research draft";
+          "&source=" + encodeURIComponent("DISCOVERY ROUTE ONLY — not a citation: "+String(name || ""));
+        draft.textContent = "Plan research (not citation)";
 
         actions.append(link, favorite, draft);
         card.append(heading, meta, description, actions);
@@ -581,7 +605,7 @@
     }
 
     function wpaShowCoreSources() {
-      wpaCurrentFilter = "open";
+      wpaCurrentFilter = "core";
       wpaCurrentRegion = "all";
       wpaRunSearch();
       const status = document.getElementById("wpaSearchStatus");
@@ -609,8 +633,8 @@
         wpaRunSearch();
       });
       document.getElementById("clearFavBtn").addEventListener("click", () => {
-        localStorage.removeItem("wpaSearchHubFavorites");
-        wpaRunSearch();
+        if(!window.confirm("Reset favorites? / Да се ресетираат омилените?"))return;
+        try{localStorage.removeItem("wpaSearchHubFavorites");wpaRunSearch();}catch(e){document.getElementById("wpaSearchStatus").textContent="Favorites storage unavailable.";}
       });
       document.querySelectorAll(".filter-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
