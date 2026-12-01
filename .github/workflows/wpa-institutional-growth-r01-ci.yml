@@ -7,6 +7,8 @@ on:
       - 'docs/WPA_INSTITUTIONAL_EVIDENCE_*'
       - 'scripts/wpa_institutional_growth_r01.py'
       - 'scripts/test_wpa_institutional_growth_r01.py'
+      - 'scripts/wpa-institutional-review-r01.js'
+      - 'scripts/test_wpa_institutional_review_r01.cjs'
       - '.github/workflows/wpa-institutional-growth-r01-ci.yml'
 permissions:
   contents: read
@@ -24,6 +26,11 @@ jobs:
           python-version: '3.12'
       - name: Verify archive pins and review-only educational campaign
         run: python scripts/test_wpa_institutional_growth_r01.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: REV7 source-review structure, filtering and export regression
+        run: node --test scripts/test_wpa_institutional_review_r01.cjs
       - name: Guard frozen evidence and canonical counts
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}

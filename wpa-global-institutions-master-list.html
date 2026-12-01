@@ -321,6 +321,21 @@
       .meta-table th, .meta-table td { display: block; width: 100%; }
       .meta-table tr { display: block; margin-bottom: 12px; }
     }
+
+    .controls { grid-template-columns: minmax(180px,1.6fr) repeat(4,minmax(120px,1fr)); }
+    .review-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:12px 0; }
+    .review-grid label { display:flex; flex-direction:column; gap:6px; min-width:0; }
+    .review-grid input,.review-grid select,.review-grid textarea,.review-batch input { font:inherit; padding:10px; border:1px solid var(--line); border-radius:8px; background:var(--white); color:var(--ink); box-sizing:border-box; width:100%; }
+    .review-grid textarea { resize:vertical; min-height:90px; }
+    .review-batch { display:flex; flex-wrap:wrap; gap:12px; align-items:end; margin:16px 0; }
+    .review-batch label { display:flex; flex-direction:column; gap:6px; max-width:180px; }
+    .review-btn { font:inherit; font-weight:700; color:var(--navy); background:var(--white); border:1px solid var(--line); border-radius:7px; padding:8px 12px; cursor:pointer; }
+    .review-btn:disabled { opacity:.55; cursor:not-allowed; }
+    .row-review { display:block; margin-top:8px; padding:4px 6px; font-size:12px; }
+    .verification { white-space:normal; min-width:170px; }
+    .table-wrap:focus-visible,button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible { outline:3px solid var(--gold); outline-offset:3px; }
+    #reviewRecordSummary,#reviewStatus,#datasetIntegrityStatus { overflow-wrap:anywhere; }
+    @media (max-width:900px) { .controls,.review-grid { grid-template-columns:1fr; } .review-batch { align-items:stretch; } }
   </style>
 <script defer src="/scripts/wpa-performance.js?v=20260909-3"></script>
 </head>
@@ -498,15 +513,23 @@
           <option value="C">Level C</option>
           <option value="D">Level D</option>
         </select>
+        <select id="verificationFilter" aria-label="Filter by stored verification label">
+          <option value="">All stored labels</option><option value="STORED_PENDING_LABEL">Stored: pending</option>
+          <option value="STORED_CORROBORATED_LABEL">Stored: CORROBORATED</option><option value="STORED_VERIFIED_LABEL">Stored: VERIFIED</option>
+          <option value="OTHER_STORED_LABEL">Other stored label</option><option value="INTERNAL_REFERENCE">Internal reference</option>
+        </select>
+        <select id="websiteFilter" aria-label="Filter by recorded website"><option value="">All website fields</option><option value="missing">No recorded website</option><option value="listed">Website listed (not checked)</option><option value="unsafe">Listed but unsafe link</option></select>
       </div>
+      <p id="datasetIntegrityStatus" role="status" aria-live="polite">Checking the pinned revision structure. Canonical summary counts are metadata, not a current verification audit.</p>
+      <div class="note">Filters use labels stored in REV7, not new verification results. A record label may have unresolved claims, historical context or a branch relationship. The wider official verification totals remain unpublished. / Филтрите ги користат запишаните ознаки, не нови наоди.</div>
 
       <div class="list-status">
-        <span id="recordCount">Loading records...</span>
+        <span id="recordCount" role="status" aria-live="polite">Loading records...</span>
         <span>Source: CORRECTED-4F-REV7 JSON · integrated entity-resolution</span>
         <span>Verification: broader dataset pending</span>
       </div>
 
-      <div class="table-wrap">
+      <div class="table-wrap" tabindex="0" aria-label="Scrollable institutional records">
         <table class="data-table" aria-label="WPA Global Institutions Master List">
           <thead>
             <tr>
@@ -527,6 +550,27 @@
           </tbody>
         </table>
       </div>
+    </section>
+
+    <section class="section" id="institutional-review-r01" aria-labelledby="reviewTitle">
+      <h2 id="reviewTitle">Institutional Evidence Review R01 / Работен регистар за проверка</h2>
+      <p>Use this local, session-only workbench to prepare evidence-review tasks. Export your drafts before closing the page. No data are written to REV7; no source is automatically verified, no rankings or partner commitments are made. / Само работни нацрти; нема автоматска канонска исправка или рангирање. Do not enter confidential, official, classified or non-public personal information.</p>
+      <div class="review-batch"><label for="reviewBatchPage">Batch page (max. 25 records)<input id="reviewBatchPage" type="number" min="1" max="1" step="1" value="1"></label><button id="reviewBatchExport" type="button" class="review-btn" disabled>Export filtered review batch / Извези задачи</button></div>
+      <p id="reviewBatchSummary">No dataset loaded. The batch contains blank review templates for the selected filtered records, not completed reviews.</p>
+      <div class="review-grid">
+        <label for="reviewRecord">Record to review / Запис<select id="reviewRecord" disabled><option value="">Select record</option></select></label>
+        <label for="reviewDisposition">Proposed disposition (claim-level only)<select id="reviewDisposition"><option value="pending">Pending review</option><option value="supports_specific_claim">Evidence supports specific claim (proposed)</option><option value="correction_candidate">Correction candidate</option><option value="not_evidenced">Claim not evidenced in consulted source</option></select></label>
+        <label for="reviewEvidence">Public evidence URL<input id="reviewEvidence" type="url" maxlength="2000" placeholder="https://..."></label>
+        <label for="reviewLocator">Precise page / section / document locator<input id="reviewLocator" type="text" maxlength="500"></label>
+        <label for="reviewDate">Date actually consulted<input id="reviewDate" type="date"></label>
+        <div id="reviewRecordSummary">Choose a record or select Review in the table.</div>
+        <label for="reviewClaim">Specific claim or observation / Наод<textarea id="reviewClaim" maxlength="2000" rows="4"></textarea></label>
+        <label for="reviewLimit">Limitations and uncertainty / Ограничувања<textarea id="reviewLimit" maxlength="2000" rows="4"></textarea></label>
+      </div>
+      <p>For any non-pending proposal, enter a public URL, precise locator, date actually consulted, claim and limitations. This is a user-supplied draft, not independent evidence verification. / Човечка проверка е задолжителна.</p>
+      <button id="reviewSingleExport" type="button" class="review-btn" disabled>Export selected review draft / Извези нацрт</button>
+      <p id="reviewStatus" role="status" aria-live="polite">HUMAN GATE HOLD · Session only.</p>
+      <p><a href="/master-list-verification.html">Official verification progress</a> · <a href="/tools/academic-search-hub/">Academic Search Hub</a> · <a href="/protocolometry-center.html">Protocolometry Center</a> · <a href="/docs/WPA_INSTITUTIONAL_EVIDENCE_PRACTICUM_R01.md">Methodology practicum (MK/EN)</a></p>
     </section>
 
     <section class="section">
@@ -553,118 +597,108 @@
     <p class="motto">„Преговарањето е опционално. Протоколот е апсолутен.“<br />“Negotiation is optional. Protocol is absolute.”</p>
   </footer>
 
+  <script src="/scripts/wpa-institutional-review-r01.js"></script>
   <script>
-    const DATASET_URL = "data/global-institutions/v1.0-corrected-4f-rev7/WPA_Global_Institutions_Master_v1.0-CORRECTED-4F-REV7.json";
-    let allRecords = [];
-
-    function escapeHtml(value) {
-      return String(value ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#039;");
-    }
-
-    function renderGroups(records) {
-      const groupFilter = document.getElementById("groupFilter");
-      const groups = [...new Set(records.map((record) => record.group).filter(Boolean))].sort();
-      groups.forEach((group) => {
-        const option = document.createElement("option");
-        option.value = group;
-        option.textContent = `Group ${group}`;
-        groupFilter.appendChild(option);
-      });
-    }
-
-    function renderTable() {
-      const search = document.getElementById("searchInput").value.toLowerCase().trim();
-      const group = document.getElementById("groupFilter").value;
-      const level = document.getElementById("levelFilter").value;
-      const body = document.getElementById("tableBody");
-      const recordCount = document.getElementById("recordCount");
-
-      const filtered = allRecords.filter((record) => {
-        const haystack = [
-          record.id,
-          record.name,
-          record.country,
-          record.group,
-          record.institution_type,
-          record.protocol_relevance_level,
-          record.verification_status,
-          record.notes
-        ].join(" ").toLowerCase();
-
-        return (!search || haystack.includes(search)) &&
-          (!group || record.group === group) &&
-          (!level || record.protocol_relevance_level === level);
-      });
-
-      recordCount.textContent = `Showing ${filtered.length} of ${allRecords.length} records`;
-
-      if (!filtered.length) {
-        body.innerHTML = '<tr><td colspan="10">No matching records found.</td></tr>';
-        return;
-      }
-
-      body.innerHTML = filtered.map((record) => {
-        const levelClass = `level-${String(record.protocol_relevance_level || "").toLowerCase()}`;
-        const verifiedClass = String(record.verification_status || "").startsWith("VERIFIED") ? " verified" : "";
-        const website = record.website
-          ? `<a class="website" href="${escapeHtml(record.website)}" target="_blank" rel="noopener noreferrer">Open</a>`
-          : "—";
-
-        return `
-          <tr>
-            <td class="id-cell">${escapeHtml(record.id)}</td>
-            <td class="name-cell">${escapeHtml(record.name)}</td>
-            <td>${escapeHtml(record.country)}</td>
-            <td>${escapeHtml(record.group)}</td>
-            <td>${escapeHtml(record.institution_type)}</td>
-            <td><span class="pill ${levelClass}">${escapeHtml(record.protocol_relevance_level)}</span></td>
-            <td>${escapeHtml(record.established || "—")}</td>
-            <td><span class="verification${verifiedClass}">${escapeHtml(record.verification_status)}</span></td>
-            <td>${website}</td>
-            <td class="notes-cell">${escapeHtml(record.notes)}</td>
-          </tr>
-        `;
-      }).join("");
-    }
-
+(function(){
+    'use strict';
+    const q=id=>document.getElementById(id);
+    const api=window.WPAInstitutionalReviewR01;
+    let rawRecords=[],allRecords=[],filtered=[],rawById=new Map(),entityResolution={},hash=null,loaded=false;
+    const drafts=new Map(),fields={disposition:'reviewDisposition',evidenceUrl:'reviewEvidence',locator:'reviewLocator',observedOn:'reviewDate',claim:'reviewClaim',limitation:'reviewLimit'};
     function normalizePublicRecord(record) {
       if (record?.id !== "R001") return record;
-      return {
-        ...record,
-        institution_type: "Independent digital educational, research and authorial platform",
-        verification_status: "WPA internal reference record",
-        website: "https://worldprotocolacademy.mk/",
-        website_status: "official",
-        notes: "World Protocol Academy — independent digital educational, research and authorial platform in development, testing and pilot phase. It is not presented here as a state academy, university, accreditation body or degree-granting institution."
-      };
+      return {...record,institution_type:"Independent digital educational, research and authorial platform",verification_status:"WPA internal reference record",website:"https://worldprotocolacademy.mk/",website_status:"official",notes:"World Protocol Academy — independent digital educational, research and authorial platform in development, testing and pilot phase. It is not presented here as a state academy, university, accreditation body or degree-granting institution."};
     }
-
-    async function init() {
-      const body = document.getElementById("tableBody");
-      try {
-        const response = await fetch(DATASET_URL);
-        if (!response.ok) throw new Error(`Dataset HTTP ${response.status}`);
-        const dataset = await response.json();
-        const rawRecords = Array.isArray(dataset.institutions) ? dataset.institutions : [];
-        allRecords = rawRecords.map(normalizePublicRecord);
-        renderGroups(allRecords);
-        renderTable();
-      } catch (error) {
-        body.innerHTML = `<tr><td colspan="10">Dataset could not be loaded: ${escapeHtml(error.message)}</td></tr>`;
-        document.getElementById("recordCount").textContent = "Dataset load error";
+    function messageRow(message){
+      const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=10;td.textContent=message;tr.append(td);q('tableBody').replaceChildren(tr);
+    }
+    function addCell(tr,value,cls){
+      const td=document.createElement('td');if(cls)td.className=cls;td.textContent=String(value??'—');tr.append(td);return td;
+    }
+    function renderGroups(records){
+      for(const group of [...new Set(records.map(r=>r.group))].sort()){
+        const opt=document.createElement('option');opt.value=group;opt.textContent='Group '+group;q('groupFilter').append(opt);
       }
     }
-
-    document.getElementById("searchInput").addEventListener("input", renderTable);
-    document.getElementById("groupFilter").addEventListener("change", renderTable);
-    document.getElementById("levelFilter").addEventListener("change", renderTable);
-
+    function renderReviewSelection(){
+      const id=q('reviewRecord').value,r=rawById.get(id),d=drafts.get(id)||{};
+      for(const [k,el] of Object.entries(fields))q(el).value=d[k]??(k==='disposition'?'pending':'');
+      q('reviewRecordSummary').textContent=r?[r.id,r.name,r.verification_status,r.website||'No recorded website',r.id==='R001'?'Raw historical reference; current public positioning differs.':''].filter(Boolean).join(' · '):'Choose a record.';
+      q('reviewSingleExport').disabled=!r;
+      q('reviewStatus').textContent='HUMAN GATE HOLD · Local draft only.';
+    }
+    function selectReview(id){
+      q('reviewRecord').value=id;renderReviewSelection();q('reviewRecord').focus();q('institutional-review-r01').scrollIntoView({block:'start'});
+    }
+    function updateBatchSummary(reset=false){
+      const pages=Math.ceil(filtered.length/api.MAX_BATCH),p=q('reviewBatchPage');
+      p.max=String(Math.max(1,pages));if(reset||Number(p.value)>pages)p.value='1';
+      q('reviewBatchExport').disabled=!loaded||!pages;
+      q('reviewBatchSummary').textContent=pages?filtered.length+' filtered records · '+pages+' batch page(s), up to 25 records each. Exports contain blank review templates; use the single-record form for annotated drafts.':'No matching records for export.';
+    }
+    function renderTable(resetBatch=true){
+      if(!loaded)return;
+      filtered=api.filterRecords(allRecords,{search:q('searchInput').value,group:q('groupFilter').value,level:q('levelFilter').value,status:q('verificationFilter').value,website:q('websiteFilter').value});
+      q('recordCount').textContent='Showing '+filtered.length+' of '+allRecords.length+' records';
+      updateBatchSummary(resetBatch);
+      if(!filtered.length){messageRow('No matching records found.');return;}
+      const fragment=document.createDocumentFragment();
+      for(const record of filtered){
+        const tr=document.createElement('tr');
+        const idCell=addCell(tr,record.id,'id-cell'),review=document.createElement('button');
+        review.type='button';review.className='review-btn row-review';review.textContent='Review';review.setAttribute('aria-label','Review record '+record.id);review.addEventListener('click',()=>selectReview(record.id));idCell.append(review);
+        addCell(tr,record.name,'name-cell');addCell(tr,record.country);addCell(tr,record.group);addCell(tr,record.institution_type);
+        const relevance=addCell(tr,''),pill=document.createElement('span');pill.className='pill level-'+record.protocol_relevance_level.toLowerCase();pill.textContent=record.protocol_relevance_level;relevance.append(pill);
+        addCell(tr,record.established||'—');
+        const vc=addCell(tr,''),v=document.createElement('span');v.className='verification'+(api.storedLabel(record)==='STORED_VERIFIED_LABEL'?' verified':'');v.textContent=record.verification_status;vc.append(v);
+        const wc=addCell(tr,''),link=api.safeUrl(record.website);
+        if(link){const a=document.createElement('a');a.className='website';a.href=link;a.target='_blank';a.rel='noopener noreferrer';a.textContent=link.startsWith('http:')?'Open (HTTP, not secure)':'Open';wc.append(a);}
+        else wc.textContent=record.website?'Unsafe URL — not opened':'—';
+        addCell(tr,record.notes,'notes-cell');fragment.append(tr);
+      }
+      q('tableBody').replaceChildren(fragment);
+    }
+    function exportPacket(name,records,reviewById={}){
+      const packet=api.packet(records,{payloadSha256:hash,reviewById,entityResolution});
+      const u=URL.createObjectURL(new Blob([JSON.stringify(packet,null,2)+'\n'],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);
+      q('reviewStatus').textContent='Export prepared locally · '+records.length+' record(s) · HUMAN GATE HOLD.';
+    }
+    async function init(){
+      if(!api){messageRow('Review helper unavailable; dataset not loaded. Use the canonical downloads.');q('datasetIntegrityStatus').textContent='Review helper unavailable.';q('recordCount').textContent='Dataset load error';return;}
+      const c=new AbortController(),timer=setTimeout(()=>c.abort(),12000);
+      try{
+        const response=await fetch(api.DATA_PATH,{signal:c.signal,credentials:'omit',cache:'no-store',redirect:'error'});
+        if(!response.ok)throw Error('Dataset HTTP '+response.status);
+        const bytes=await response.arrayBuffer();
+        if(bytes.byteLength>2*1024*1024)throw Error('DATASET_SIZE_LIMIT');
+        const dataset=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
+        rawRecords=api.validateDataset(dataset);
+        rawById=new Map(rawRecords.map(r=>[r.id,r]));entityResolution=dataset.metadata.entity_resolution||{};
+        if(globalThis.crypto?.subtle){try{const digest=await globalThis.crypto.subtle.digest('SHA-256',bytes);hash=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');}catch(e){hash=null;}}
+        allRecords=rawRecords.map(normalizePublicRecord);renderGroups(allRecords);
+        for(const r of allRecords){const o=document.createElement('option');o.value=r.id;o.textContent=r.id+' · '+r.name;q('reviewRecord').append(o);}
+        q('reviewRecord').disabled=false;loaded=true;
+        q('datasetIntegrityStatus').textContent='REV7 structure and canonical metadata counts match · 250 unique record IDs · not independent institutional verification. '+(hash?'Fetched-byte SHA-256 available in review exports.':'Fetched-byte SHA-256 unavailable.');
+        renderTable();
+      }catch(e){loaded=false;messageRow('Dataset could not be loaded or failed validation: '+String(e.message||e));q('recordCount').textContent='Dataset load error';q('datasetIntegrityStatus').textContent='HOLD — dataset unavailable or structurally inconsistent. Use the canonical downloads; no review export enabled.';q('reviewBatchExport').disabled=true;q('reviewSingleExport').disabled=true;}
+      finally{clearTimeout(timer);}
+    }
+    q('searchInput').addEventListener('input',()=>renderTable());
+    for(const id of ['groupFilter','levelFilter','verificationFilter','websiteFilter'])q(id).addEventListener('change',()=>renderTable());
+    q('reviewRecord').addEventListener('change',renderReviewSelection);
+    for(const id of Object.values(fields))q(id).addEventListener('input',()=>{
+      const rid=q('reviewRecord').value;if(rid)drafts.set(rid,Object.fromEntries(Object.entries(fields).map(([k,el])=>[k,q(el).value])));
+    });
+    q('reviewBatchExport').addEventListener('click',()=>{
+      try{if(!loaded)throw Error('DATASET_NOT_LOADED');const batch=api.sliceBatch(filtered,Number(q('reviewBatchPage').value)).map(r=>rawById.get(r.id));exportPacket('wpa-rev7-review-batch-'+q('reviewBatchPage').value+'.json',batch);}
+      catch(e){q('reviewStatus').textContent='HOLD — '+String(e.message||e);}
+    });
+    q('reviewSingleExport').addEventListener('click',()=>{
+      try{const id=q('reviewRecord').value,r=rawById.get(id);if(!loaded||!r)throw Error('SELECT_RECORD');const input=Object.fromEntries(Object.entries(fields).map(([k,el])=>[k,q(el).value]));exportPacket('wpa-rev7-review-'+id+'.json',[r],{[id]:input});}
+      catch(e){q('reviewStatus').textContent='HOLD — '+String(e.message||e);}
+    });
     init();
+  })();
   </script>
 </body>
 </html>
