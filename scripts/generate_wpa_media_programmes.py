@@ -46,15 +46,17 @@ BROADCAST_LABELS_MK = {
     "diplomacy":"дипломатија",
     "public_relations":"односи со јавност",
     "security":"безбедност",
-    "communicology":"комуникологија"
+    "communicology":"комуникологија",
+    "artificial_intelligence":"вештачка интелигенција"
 }
 
 BROADCAST_PATTERNS = {
-    "protocol": r"protocol|ceremon|precedence|credential|state visit|official visit|official reception|flag|anthem|honou?r guard|representation|vice[- ]president|parliament",
+    "protocol": r"diplomatic protocol|state protocol|official protocol|ceremon|precedence|credential|state visit|official visit|official reception|etiquette|honou?r guard|flag[- ]raising|flag ceremony|national anthem|државен протокол|дипломатски протокол|церемони|официјална посета|акредитив|почесна гарда|државна химна",
     "diplomacy": r"diplomat|foreign minister|minister of foreign|foreign affairs|ambassador|embassy|bilateral|multilateral|g7|g20|summit|treaty|negotiat|consul|sovereignty|international relations|leaders? meet|president meets",
     "public_relations": r"public relations|public communication|media relations|reputation|stakeholder|spokesperson|press briefing|public information|communications? campaign|institutional communication",
     "security": r"security|military|defen[cs]e|cyber|attack|war|conflict|police|intelligence|nato|terror|crisis|risk|sanction|weapon|armed|ceasefire|peacekeep|crime|emergency",
-    "communicology": r"communicolog|disinformation|misinformation|communication|media|platform|social media|framing|narrative|information|propaganda|speech|journalis|press freedom|censorship|account suspend"
+    "communicology": r"communicolog|disinformation|misinformation|communication|media|platform|social media|framing|narrative|information|propaganda|speech|journalis|press freedom|censorship|account suspend",
+    "artificial_intelligence": DAILY.AI_PATTERN
 }
 
 def broadcast_fit(item):
@@ -102,23 +104,8 @@ def hhmmss(seconds):
     return f"{h:02d}:{m:02d}:{s:02d}.{ms:03d}"
 
 def vtt(lines):
-    out = ["WEBVTT", ""]
-    t = 0.0
-    idx = 1
-    for line in lines:
-        text = clean(line.get("text"))
-        if not text:
-            continue
-        dur = max(2.2, min(12.0, words(text) / 2.35 + 0.8))
-        out += [
-            str(idx),
-            f"{hhmmss(t)} --> {hhmmss(t+dur)}",
-            f"{line.get('speaker','WPA')}: {text}",
-            ""
-        ]
-        t += dur + 0.25
-        idx += 1
-    return "\n".join(out)
+    from wpa_news_captions import render_vtt
+    return render_vtt(lines)
 
 def load_context(repo_root):
     root = Path(repo_root)
@@ -142,9 +129,11 @@ def make_daily_args(args):
         min_domains=2
     )
 
-def current_product(args, now):
+def current_product(args, now, include_ai=False, packet=None):
     a = make_daily_args(args)
-    packet = DAILY.fetch(a)
+    a.include_ai = include_ai
+    if packet is None:
+        packet = DAILY.fetch(a)
     built = DAILY.build(packet, a, now)
     return DAILY.product(packet, built, a, now)
 
@@ -206,9 +195,34 @@ def angle_spoken(item):
         "diplomacy":"WPA анализа — дипломатија: ги разграничуваме актерите, форматот, сигналите и евентуалните обврски, без изворното известување да се претвори во WPA институционална позиција.",
         "public_relations":"WPA анализа — односи со јавност: го следиме институционалното порачање, репутацијата, засегнатите страни и медиумското врамување, со јасна разлика меѓу официјална изјава и независно известување.",
         "security":"WPA анализа — безбедност: го разгледуваме само јавно потврдениот ризик, институционалниот одговор и комуникациските последици; ова не е оперативна или разузнавачка проценка.",
-        "communicology":"WPA анализа — комуникологија: ги разгледуваме врамувањето, значењето, информацискиот тек, публиката и институционалниот контекст, без да претпоставуваме намера што изворот не ја потврдува."
+        "communicology":"WPA анализа — комуникологија: ги разгледуваме врамувањето, значењето, информацискиот тек, публиката и институционалниот контекст, без да претпоставуваме намера што изворот не ја потврдува.",
+        "artificial_intelligence":"WPA анализа — вештачка интелигенција: ги разграничуваме објавените способности, ограничувањата, доказите и институционалната одговорност; тврдење на производителот не е независна потврда."
     }
     return angles.get(domain, "WPA анализа: потребна е човечка редакциска проверка.")
+
+def choose_daily_candidates(candidates):
+    # Already ranked; reserve one place for each available field.
+    indices = []
+    for domain in BROADCAST_LABELS_MK:
+        first = next((i for i, item in enumerate(candidates) if item.get("domain") == domain), None)
+        if first is not None:
+            indices.append(first)
+    for i in range(len(candidates)):
+        if len(indices) >= 8:
+            break
+        if i not in indices:
+            indices.append(i)
+    return [candidates[i] for i in sorted(indices)]
+
+
+def daily_coverage(pack):
+    counts = {d: 0 for d in BROADCAST_LABELS_MK}
+    for item in pack.get("source_items", []):
+        d = item.get("domain")
+        if d in counts:
+            counts[d] += 1
+    return " · ".join(f"{BROADCAST_LABELS_MK[d]}: {n if n else 'нема вклучен прилог'}" for d, n in counts.items())
+
 
 def build_daily_pack(product, programmes, presenters, minutes, audio, now):
     local = now.astimezone(SKOPJE)
@@ -223,12 +237,12 @@ def build_daily_pack(product, programmes, presenters, minutes, audio, now):
         key=lambda x: (1 if x.get("official_source") else 0, float(x.get("score") or 0), float(x.get("source_confidence") or 0)),
         reverse=True
     )
-    selected = candidates[:8]
+    selected = choose_daily_candidates(candidates)
     if not selected:
         raise RuntimeError("No broadcast-fit WPA NEWS items passed the domain relevance gate.")
     lines = [
         line(female, "Добро утро. Ова е WPA NEWS — дневниот бриф на Светската академија за протокол."),
-        line(male, "Ги следиме само петте WPA дисциплини: протокол, дипломатија, односи со јавност, безбедност и комуникологија."),
+        line(male, "Ги следиме шесте WPA дисциплини: протокол, дипломатија, односи со јавноста, комуникологија, безбедност и вештачка интелигенција."),
         line(female, "Сите прилози се засноваат на јавни извори. Изворните факти и WPA анализата се јасно одделени, а оригиналниот извор останува авторитативен за сопствените тврдења.")
     ]
 
@@ -286,6 +300,7 @@ def build_daily_pack(product, programmes, presenters, minutes, audio, now):
             "opening_target_seconds":(audio.get("opening") or {}).get("target_seconds"),
             "closing_target_seconds":(audio.get("closing") or {}).get("target_seconds")
         },
+        "source_items":[{key: item[key] for key in ("title", "source", "original_url", "published_at", "domain", "relevance_score", "source_confidence", "verification_status")} for item in selected],
         "script_lines":lines,
         "shorts":shorts,
         "boundaries":{
@@ -309,6 +324,8 @@ def daily_markdown(pack):
         "",
         f"**Status:** {pack['status']}",
         f"**Runtime estimate:** {pack['runtime_estimate_minutes']} min · {pack['word_count']} words",
+        "",
+        "**Опфат на вклучени прилози:** " + daily_coverage(pack),
         "",
         "## Dual-host teleprompter",
         ""
@@ -341,7 +358,7 @@ def daily_description(pack):
         "",
         "WPA NEWS · Дневни вести",
         "",
-        "Протокол · Дипломатија · Односи со јавност · Безбедност · Комуникологија",
+        "Протокол · Дипломатија · Односи со јавноста · Комуникологија · Безбедност · Вештачка интелигенција",
         "",
         "Ова издание користи јавни извори и јасно ги одделува изворните факти од WPA анализата.",
         "",
@@ -506,12 +523,13 @@ def build_outputs(args, now):
     if not out.is_absolute():
         out = root / out
     programmes, presenters, minutes, audio = load_context(root)
-    product = current_product(args, now)
+    packet = DAILY.fetch(make_daily_args(args))
     local_date = now.astimezone(SKOPJE).date().isoformat()
 
     created = []
 
     if args.mode in ("daily","all"):
+        product = current_product(args, now, include_ai=True, packet=packet)
         pack = build_daily_pack(product, programmes, presenters, minutes, audio, now)
         d = out / "daily" / local_date
         jwrite(d / "manifest.json", pack)
@@ -522,6 +540,7 @@ def build_outputs(args, now):
         created += [str(d / "manifest.json"), str(d / "teleprompter.md"), str(d / "captions-draft.vtt"), str(d / "video-description.md")]
 
     if args.mode in ("weekly","all"):
+        product = current_product(args, now, include_ai=False, packet=packet)
         pack = build_weekly_pack(product, programmes, presenters, minutes, audio, now)
         d = out / "weekly" / local_date
         jwrite(d / "episode-master.json", pack)
@@ -541,6 +560,7 @@ def selftest(args):
             {"id":"d","title":"Foreign ministers meet","summary":"Foreign ministers met to discuss bilateral and regional cooperation.","source":"MFA","original_url":"https://example.org/diplomacy","published_at":"2026-10-29T09:10:00Z","primary_category":"diplomacy","relevance_score":95,"source_confidence":95,"source_health_status":"live","verification_status":"single_official_source"},
             {"id":"s","title":"Security ceremony guidance","summary":"Authorities issued public guidance on security arrangements around a ceremonial event.","source":"Security Authority","original_url":"https://example.org/security","published_at":"2026-10-29T09:20:00Z","primary_category":"security","relevance_score":94,"source_confidence":94,"source_health_status":"live","verification_status":"single_official_source"},
             {"id":"r","title":"Public communication briefing","summary":"An institution published a public communication briefing concerning a major event.","source":"Public Office","original_url":"https://example.org/pr","published_at":"2026-10-29T09:30:00Z","primary_category":"public_relations","relevance_score":93,"source_confidence":93,"source_health_status":"live","verification_status":"single_official_source"},
+            {"id":"ai","title":"Artificial intelligence governance guidance","summary":"Synthetic public-source test of AI classification.","source":"Fixture AI Office","original_url":"https://example.org/ai","published_at":"2026-10-29T09:45:00Z","primary_category":"artificial_intelligence","relevance_score":91,"source_confidence":92,"source_health_status":"live","verification_status":"single_official_source"},
             {"id":"c","title":"Communication framing study","summary":"A public report examined communication framing and audience interpretation.","source":"Research Source","original_url":"https://example.org/comm","published_at":"2026-10-29T09:40:00Z","primary_category":"communicology","relevance_score":92,"source_confidence":92,"source_health_status":"live","verification_status":"candidate"}
         ]
     }
@@ -559,6 +579,9 @@ def selftest(args):
         assert daily["presenters"]["female"]["public_alias"] == "Дипломатка"
         assert daily["presenters"]["male"]["public_alias"] == "Дипломат"
         assert len(daily["shorts"]) == 3
+        assert {x["domain"] for x in daily["source_items"]} == set(BROADCAST_LABELS_MK)
+        assert all(x.get("domain") != "artificial_intelligence" for s in weekly["segments"] for x in s.get("source_map", []))
+        assert not broadcast_fit({"domain":"protocol","title":"Tanker without flag and insurance","summary":"Shipping update","original_url":"https://example.org/tanker"})
         assert daily["boundaries"]["automatic_external_publication"] is False
         assert all("WPA анализа" in x["text"] for x in daily["script_lines"] if x.get("kind") == "wpa_analysis")
         assert all(x.get("domain") for x in daily["script_lines"] if x.get("kind") == "source_report")

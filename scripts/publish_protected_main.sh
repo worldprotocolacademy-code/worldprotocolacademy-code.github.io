@@ -12,7 +12,14 @@ set -euo pipefail
 base_branch="${PUBLISH_BASE_BRANCH:-main}"
 check_timeout="${PUBLISH_CHECK_TIMEOUT_SECONDS:-420}"
 branch="automation/${PUBLISH_BRANCH_PREFIX}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-body="${PUBLISH_BODY:-Automated WPA refresh. Generated outputs passed their workflow health gate. Required repository checks are validated on both the generated head and the exact protected PR merge commit before merge.}"
+body="${PUBLISH_BODY:-Automated WPA refresh. Generated outputs passed their workflow health gate. All three native required head checks and the exact protected merge tree are validated before any permitted merge.}"
+
+# Use the same pinned parser as the native canonical guard.
+python -m pip install --disable-pip-version-check beautifulsoup4==4.14.3
+if [[ "${PUBLISH_REQUIRE_HUMAN_GATE:-0}" != 0 && "${PUBLISH_REQUIRE_HUMAN_GATE:-0}" != 1 ]]; then
+  echo "Invalid PUBLISH_REQUIRE_HUMAN_GATE" >&2
+  exit 1
+fi
 
 git config user.name "${PUBLISH_GIT_NAME:-wpa-automation-bot}"
 git config user.email "${PUBLISH_GIT_EMAIL:-actions@users.noreply.github.com}"
@@ -56,6 +63,7 @@ run_required_head_checks() {
   local ref="$1"
   gh workflow run site-quality.yml --repo "${GITHUB_REPOSITORY}" --ref "${ref}"
   gh workflow run translator-quality.yml --repo "${GITHUB_REPOSITORY}" --ref "${ref}"
+  gh workflow run wpa-publication-canonical-guard.yml --repo "${GITHUB_REPOSITORY}" --ref "${ref}"
 }
 
 wait_for_required_head_checks() {
@@ -67,12 +75,12 @@ wait_for_required_head_checks() {
       gh api \
         -H "Accept: application/vnd.github+json" \
         "repos/${GITHUB_REPOSITORY}/commits/${sha}/check-runs?per_page=100" |
-      jq -r '
+      jq -r --arg sha "${sha}" '
         def latest($n):
-          ([.check_runs[] | select(.name == $n)]
+          ([.check_runs[] | select(.name == $n and .head_sha == $sha and .app.id == 15368)]
            | sort_by(.started_at // .created_at)
            | last);
-        [latest("Validate public site"), latest("Validate translator system")] as $r
+        [latest("Validate public site"), latest("Validate translator system"), latest("publication-guard")] as $r
         | if ($r | any(. == null)) then "pending"
           elif ($r | any(.status == "completed" and .conclusion != "success")) then "failed"
           elif ($r | all(.status == "completed" and .conclusion == "success")) then "success"
@@ -92,7 +100,7 @@ wait_for_required_head_checks() {
           -H "Accept: application/vnd.github+json" \
           "repos/${GITHUB_REPOSITORY}/commits/${sha}/check-runs?per_page=100" |
           jq -r '.check_runs[]
-            | select(.name == "Validate public site" or .name == "Validate translator system")
+            | select(.name == "Validate public site" or .name == "Validate translator system" or .name == "publication-guard")
             | "\(.name): status=\(.status) conclusion=\(.conclusion // "pending")"' >&2
         return 1
         ;;
@@ -104,107 +112,81 @@ wait_for_required_head_checks() {
   return 1
 }
 
-create_completed_check() {
-  local name="$1"
-  local sha="$2"
-  local conclusion="$3"
-  local title="$4"
-  local summary="$5"
-  jq -n \
-    --arg name "$name" \
-    --arg head_sha "$sha" \
-    --arg conclusion "$conclusion" \
-    --arg title "$title" \
-    --arg summary "$summary" \
-    '{name:$name,head_sha:$head_sha,status:"completed",conclusion:$conclusion,output:{title:$title,summary:$summary}}' |
-    gh api \
-      --method POST \
-      -H "Accept: application/vnd.github+json" \
-      "repos/${GITHUB_REPOSITORY}/check-runs" \
-      --input - >/dev/null
-}
-
 wait_for_merge_ref() {
   local expected_head="$1"
   local deadline=$((SECONDS + 90))
-  local merge_sha=""
+  local merge_sha merge_head merge_base current_base
   while (( SECONDS < deadline )); do
-    git fetch --quiet origin "refs/pull/${pr_number}/merge" || true
-    merge_sha="$(git rev-parse -q --verify FETCH_HEAD 2>/dev/null || true)"
-    if [[ -n "${merge_sha}" ]]; then
-      local merge_head
-      merge_head="$(git rev-parse "${merge_sha}^2" 2>/dev/null || true)"
-      if [[ "${merge_head}" == "${expected_head}" ]]; then
-        printf '%s\n' "${merge_sha}"
-        return 0
+    if git fetch --quiet origin "${base_branch}"; then
+      current_base="$(git rev-parse FETCH_HEAD)"
+      if git fetch --quiet origin "refs/pull/${pr_number}/merge"; then
+        merge_sha="$(git rev-parse FETCH_HEAD)"
+        merge_head="$(git rev-parse "${merge_sha}^2" 2>/dev/null || true)"
+        merge_base="$(git rev-parse "${merge_sha}^1" 2>/dev/null || true)"
+        if [[ "${merge_head}" == "${expected_head}" && "${merge_base}" == "${current_base}" ]]; then
+          printf '%s\n' "${merge_sha}"
+          return 0
+        fi
       fi
     fi
     sleep 3
   done
-  echo "Timed out waiting for a protected PR merge ref matching head ${expected_head}." >&2
+  echo "Timed out waiting for a merge ref matching current base and exact head." >&2
   return 1
 }
 
-validate_merge_commit_and_publish_checks() {
+validate_merge_commit() {
   local expected_head="$1"
-  local merge_sha
+  local merge_sha merge_dir result=0
   merge_sha="$(wait_for_merge_ref "${expected_head}")"
   echo "Validating strict PR merge commit ${merge_sha} for head ${expected_head}."
-
-  local merge_dir
   merge_dir="$(mktemp -d)"
   git worktree add --detach "${merge_dir}" "${merge_sha}" >/dev/null
-
-  local site_ok=0 translator_ok=0
-  if (cd "${merge_dir}" && python scripts/site_quality_check.py); then
-    site_ok=1
-    create_completed_check       "Validate public site"       "${merge_sha}"       "success"       "Protected merge-tree validation passed"       "The exact PR merge commit passed scripts/site_quality_check.py."
+  # A separate Bash process is important: an if-list subshell can suppress errexit.
+  # Native Actions checks remain the only status-check authority.
+  if bash -euo pipefail -s -- "${merge_dir}" <<'VALIDATE'
+cd "$1"
+python scripts/site_quality_check.py
+python scripts/wpa_publication_guard.py --strict
+python scripts/public_translation_quality_check.py
+python -m py_compile scripts/translator_quality_check.py scripts/translator_architecture_check.py scripts/mk_home_language_integrity_check.py scripts/en_public_language_integrity_check.py scripts/fr_full_mirror_check.py scripts/fr_complete_parity_check.py
+python scripts/translator_architecture_check.py
+python scripts/mk_home_language_integrity_check.py
+python scripts/en_public_language_integrity_check.py
+python scripts/fr_complete_parity_check.py
+hist_dir="$(mktemp -d)"
+trap 'git worktree remove "$hist_dir" --force >/dev/null 2>&1 || true' EXIT
+git worktree add --detach "$hist_dir" c81ab09642d9fa3b51df013006fe7835614c240e >/dev/null
+(cd "$hist_dir" && python scripts/fr_full_mirror_check.py)
+git worktree remove "$hist_dir" --force >/dev/null
+trap - EXIT
+git cat-file blob e4dcadcbce290950e189d74d24f81d04ac546b44 > languages/fr/index.html
+git cat-file blob 6c442c26a7c908c414683315220486dacd33e873 > languages/fr/institute.html
+test "$(git hash-object languages/fr/index.html)" = "e4dcadcbce290950e189d74d24f81d04ac546b44"
+test "$(git hash-object languages/fr/institute.html)" = "6c442c26a7c908c414683315220486dacd33e873"
+python scripts/translator_quality_check.py
+VALIDATE
+  then
+    echo "PASS: exact merge tree ${merge_sha} passed all three local validation suites."
   else
-    create_completed_check       "Validate public site"       "${merge_sha}"       "failure"       "Protected merge-tree validation failed"       "The exact PR merge commit failed scripts/site_quality_check.py. Inspect the parent automation log."
+    result=1
   fi
-
-  if (
-    cd "${merge_dir}"
-    python -m py_compile scripts/translator_quality_check.py
-    python -m py_compile scripts/translator_architecture_check.py
-    python -m py_compile scripts/mk_home_language_integrity_check.py
-    python -m py_compile scripts/en_public_language_integrity_check.py
-    python -m py_compile scripts/fr_full_mirror_check.py
-    python -m py_compile scripts/fr_complete_parity_check.py
-    python scripts/translator_architecture_check.py
-    python scripts/mk_home_language_integrity_check.py
-    python scripts/en_public_language_integrity_check.py
-    python scripts/fr_complete_parity_check.py
-    hist_dir="$(mktemp -d)"
-    git worktree add --detach "${hist_dir}" c81ab09642d9fa3b51df013006fe7835614c240e >/dev/null
-    (cd "${hist_dir}" && python scripts/fr_full_mirror_check.py)
-    git worktree remove "${hist_dir}" --force >/dev/null
-    git cat-file blob e4dcadcbce290950e189d74d24f81d04ac546b44 > languages/fr/index.html
-    git cat-file blob 6c442c26a7c908c414683315220486dacd33e873 > languages/fr/institute.html
-    test "$(git hash-object languages/fr/index.html)" = "e4dcadcbce290950e189d74d24f81d04ac546b44"
-    test "$(git hash-object languages/fr/institute.html)" = "6c442c26a7c908c414683315220486dacd33e873"
-    python scripts/translator_quality_check.py
-  ); then
-    translator_ok=1
-    create_completed_check       "Validate translator system"       "${merge_sha}"       "success"       "Protected merge-tree translator validation passed"       "The exact PR merge commit passed the canonical translator validation suite."
-  else
-    create_completed_check       "Validate translator system"       "${merge_sha}"       "failure"       "Protected merge-tree translator validation failed"       "The exact PR merge commit failed the canonical translator validation suite. Inspect the parent automation log."
-  fi
-
   git worktree remove "${merge_dir}" --force >/dev/null || true
-
-  if (( site_ok != 1 || translator_ok != 1 )); then
+  if (( result != 0 )); then
     echo "Strict merge-tree validation failed." >&2
     return 1
   fi
-
-  echo "Strict merge-tree checks passed and were attached to ${merge_sha}."
 }
 
 for cycle in 1 2; do
   run_required_head_checks "${branch}"
   wait_for_required_head_checks "${head_sha}"
-  validate_merge_commit_and_publish_checks "${head_sha}"
+  validate_merge_commit "${head_sha}"
+
+  if [[ "${PUBLISH_REQUIRE_HUMAN_GATE:-0}" == 1 ]]; then
+    echo "::notice title=Human Gate pending::Validated production pack PR #${pr_number} remains open. No automatic merge was attempted."
+    exit 0
+  fi
 
   set +e
   merge_response="$(
