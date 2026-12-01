@@ -36,27 +36,31 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Install dependencies without lifecycle scripts
-        run: |
-          npm install --ignore-scripts --package-lock-only --registry=https://registry.npmjs.org
-          npm ci --ignore-scripts --registry=https://registry.npmjs.org
+      - name: Install locked dependencies without lifecycle scripts
+        run: npm ci --ignore-scripts --registry=https://registry.npmjs.org
 
-      - name: Record generated public dependency lock for review
+      - name: Verify locked package origin and patched Zod
         run: |
           node --input-type=module -e '
             import fs from "node:fs";
-            const s = fs.readFileSync("package-lock.json", "utf8");
-            const p = JSON.parse(s);
-            if (p.packages["node_modules/zod"].version !== "4.6.7") throw Error("Zod version mismatch");
-            for (const entry of Object.values(p.packages)) {
-              if (entry.resolved && !entry.resolved.startsWith("https://registry.npmjs.org/")) throw Error("Unexpected package origin");
+            const lock = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
+            const manifest = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            if (lock.lockfileVersion !== 3 || manifest.dependencies.zod !== "4.6.7" || lock.packages[""].dependencies.zod !== manifest.dependencies.zod) throw Error("Zod lock mismatch");
+            const installed = JSON.parse(fs.readFileSync("node_modules/zod/package.json", "utf8"));
+            if (installed.version !== manifest.dependencies.zod) throw Error("Installed Zod mismatch");
+            for (const [name, entry] of Object.entries(lock.packages)) {
+              if (entry.resolved && (!entry.resolved.startsWith("https://registry.npmjs.org/") || !entry.integrity)) throw Error("Unexpected package origin: " + name);
+              if ((name === "node_modules/zod" || name.endsWith("/node_modules/zod")) && entry.version !== manifest.dependencies.zod) throw Error("Unexpected Zod version: " + name);
             }
-            for (let i = 0; i < s.length; i += 1000) console.log("WPA_LOCK_CHUNK_" + i + " " + JSON.stringify(s.slice(i, i + 1000)));
-            console.log("WPA_LOCK_LENGTH " + s.length);
+            console.log("PASS installed Zod " + installed.version + " matches npm lock; all resolved packages have registry origin and integrity");
           '
+          git diff --exit-code -- package-lock.json
 
       - name: Audit production dependency tree
         run: npm audit --omit=dev --audit-level=high --registry=https://registry.npmjs.org
+
+      - name: Audit complete dependency tree
+        run: npm audit --audit-level=high --registry=https://registry.npmjs.org
 
       - name: Run Zod compatibility and security regression tests
         run: npm test
