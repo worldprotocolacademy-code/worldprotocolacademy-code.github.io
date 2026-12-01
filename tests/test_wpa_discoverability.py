@@ -75,6 +75,31 @@ class DiscoverabilityTests(unittest.TestCase):
         with patch.object(fabric,"call_generic",side_effect=AssertionError("provider call forbidden")):
             r=fabric.run("research","fixture",True)
             self.assertEqual(set(r["agents"]),set(fabric.AGENTS))
+    def test_pn004_campaign_remains_review_gated(self):
+        import json
+        from urllib.parse import urlsplit, parse_qs
+        campaign=json.loads((d.ROOT/"marketing/campaigns/WPA_GLOBAL_REACH_001_PN004.json").read_text(encoding="utf-8"))
+        queue=json.loads((d.ROOT/"data/wpa-social-distribution-queue.json").read_text(encoding="utf-8"))
+        self.assertEqual(campaign["source"]["doi"],"https://doi.org/10.5281/zenodo.21469146")
+        self.assertEqual(campaign["source"]["pages"],49)
+        self.assertEqual(campaign["status"],"HUMAN_REVIEW_PENDING")
+        self.assertEqual(campaign["controls"]["additional_spend_usd"],0)
+        for key in ("paid_advertising","external_api_calls","automatic_publishing","automatic_outreach","follower_harvesting","third_party_footage","commercial_offer_activated"):
+            self.assertIs(campaign["controls"][key],False)
+        self.assertIs(campaign["controls"]["requires_human_approval"],True)
+        for channel,link in campaign["links"].items():
+            u=urlsplit(link); q=parse_qs(u.query)
+            self.assertEqual(u.scheme,"https")
+            self.assertEqual(u.netloc,"worldprotocolacademy.mk")
+            self.assertEqual(u.path,"/scholar/wpa-pn-004.html")
+            self.assertEqual(q["utm_source"],[channel])
+            self.assertEqual(q["utm_campaign"],["wpa_global_reach_001"])
+        items=[i for i in queue["items"] if i["trace_id"]==campaign["id"]]
+        self.assertEqual(len(items),1)
+        self.assertEqual(items[0]["state"],"HUMAN_REVIEW_PENDING")
+        self.assertFalse(items[0]["automatic_publishing"])
+        self.assertTrue(all(v["publishing_adapter"]=="NOT_CONNECTED" for v in queue["channels"].values()))
+
     def test_collaboration_gates(self):
         for relevance,permission,human,evidence in ((False,True,True,"test"),(True,False,True,"test"),(True,True,False,"test"),(True,True,True,"")):
             r=d.collaboration_candidate("instagram","collab","sports ceremony",relevance,permission,evidence,human)
