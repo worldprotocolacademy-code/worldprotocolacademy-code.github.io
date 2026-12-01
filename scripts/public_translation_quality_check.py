@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+PUBLIC_RECORDS = json.loads((ROOT / "data/bibliography-public.json").read_text(encoding="utf-8"))["records"]
+ACADEMIC = sum(r["academicIncluded"] for r in PUBLIC_RECORDS)
+WORKING_PAPERS = sum(r["indexIncluded"] and r["kind"] == "Working Paper" for r in PUBLIC_RECORDS)
 CYRILLIC_RE = re.compile(r"[Ѐ-ӿ]")
 PUBLIC_ROUTER = "/languages/wpa-public-language-router-v2.js?v=2.0"
 
@@ -18,7 +22,7 @@ CONFIG = {
         "required": [
             "independent digital educational, research and authorial platform",
             "development, testing and pilot phase",
-            "28 academic publications",
+            f"{ACADEMIC} academic publications",
             "Doc. Dr Sande Smiljanov",
         ],
         "required_href": "/en/institute.html",
@@ -29,7 +33,7 @@ CONFIG = {
             "independent digital educational, research and authorial platform",
             "development, testing and pilot phase",
             "Doc. Dr Sande Smiljanov",
-            "fifteen WPA Working Papers",
+            f"{WORKING_PAPERS} Working Papers",
             "To be confirmed",
         ],
     },
@@ -170,7 +174,7 @@ def audit(path: Path, cfg: dict) -> list[str]:
     visible = " ".join(parser.visible_chunks)
     visible_lower = visible.lower()
     for phrase in cfg["required"]:
-        if phrase.lower() not in lowered:
+        if phrase.lower() not in lowered and phrase.lower() not in visible_lower:
             errors.append(f"required canonical fact missing: {phrase}")
     for phrase in FORBIDDEN_PUBLIC_TEXT:
         if phrase.lower() in visible_lower:

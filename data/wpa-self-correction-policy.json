@@ -1,0 +1,126 @@
+{
+  "schema_version": 1,
+  "engine": "WPA_SELF_CORRECTION_R01",
+  "release_state": "REVIEW_CANDIDATE",
+  "canonical_writes": false,
+  "automatic_publication": false,
+  "paid_provider_calls": false,
+  "commercial_activation": false,
+  "scope": [
+    {
+      "id": "academic",
+      "mode": "CANONICAL_PROJECTION",
+      "adapter": "scripts/wpa_publication_guard.py",
+      "note": "Existing byte-exact publication generator; protected archival files remain immutable."
+    },
+    {
+      "id": "books_and_teaching",
+      "mode": "DRAFT_TEXT_CANDIDATES",
+      "adapter": "scripts/wpa_self_correction.py",
+      "note": "Exact reviewed edits in external editable text drafts. PDF/DOCX editing and visual QA are separate, pending adapters."
+    },
+    {
+      "id": "symbols",
+      "mode": "REGISTER_PROJECTION_WHEN_PRESENT",
+      "adapter": "scripts/wpa-symbols-factographic-guard.cjs",
+      "note": "Requires the separately reviewed factographic register and projection guard. No assumption that the pending branch is deployed."
+    },
+    {
+      "id": "website",
+      "mode": "EXISTING_CI_VALIDATION",
+      "adapter": "scripts/site_quality_check.py",
+      "note": "Preserve existing public site, route and commerce checks; only canonical projections can be regenerated."
+    },
+    {
+      "id": "languages",
+      "mode": "EXISTING_CI_VALIDATION",
+      "adapter": "scripts/public_translation_quality_check.py",
+      "note": "No automatic semantic or translated factual rewrite."
+    },
+    {
+      "id": "virtual_sande",
+      "mode": "REGISTER_DEPENDENCY_AND_EXISTING_CI",
+      "adapter": "tools/virtual-sande/wpa-symbols-active-router-v1.mjs",
+      "note": "Bounded data corrections and existing response tests, not live worker deployment."
+    },
+    {
+      "id": "news_media",
+      "mode": "REVIEW_QUEUE_ONLY",
+      "adapter": "media/news/index.html",
+      "note": "Current facts, scripts, voices and licensed media require evidence and editorial approval."
+    },
+    {
+      "id": "commerce",
+      "mode": "EXISTING_CI_AND_REVIEW_QUEUE",
+      "adapter": "scripts/wpa-commerce-config.js",
+      "note": "No product, price, checkout, payment or licence change."
+    },
+    {
+      "id": "journal",
+      "mode": "REVIEW_QUEUE_ONLY",
+      "adapter": "journal/index.html",
+      "note": "Published articles and issues are immutable; use versioned errata and editorial review."
+    },
+    {
+      "id": "software_datasets_events",
+      "mode": "REVIEW_QUEUE_ONLY",
+      "adapter": "scripts/validate_canonical_public_truth.py",
+      "note": "Code, methodology, operational datasets and event materials require their own scoped validators; do not auto-rewrite."
+    }
+  ],
+  "active_text_targets": [
+    "virtual-sande-ai.html",
+    "book5-state-symbols.html",
+    "premium-reference-2026.html",
+    "wpaws/protocol-symbols/index.html",
+    "wpaws/protocol-symbols/data/active-runtime-197.json",
+    "wpaws/protocol-symbols/full-bot-feed-manifest.json",
+    "tools/virtual-sande/symbols-protocol-system-prompt.md",
+    "tools/virtual-sande/wpa-protocol-bot-v35.1.2-academic-core.mjs",
+    "tools/virtual-sande/wpa-doctrine-kernel.mjs",
+    "tools/virtual-sande/bot-connector-manifest.json",
+    "journal/index.html",
+    "journal/vol-1-issue-1-2026.html",
+    "media/index.html",
+    "media/news/index.html",
+    "scripts/wpa-commerce-config.js",
+    "data/wpa-social-network.json"
+  ],
+  "rules": [
+    {
+      "id": "AUTHOR-TITLE-001",
+      "kind": "EXACT_AUTHOR_TITLE",
+      "decision": "AUTHOR_CONFIRMED_CURRENT_EDITABLE_ONLY",
+      "note": "Detect author-specific outdated English title. Current author-approved form is Asst. Prof. Dr. Sande Smiljanov. Historical citations and original publications remain unchanged."
+    },
+    {
+      "id": "SYMBOLS-SCOPE-001",
+      "kind": "EXACT_STALE_SCOPE",
+      "decision": "REVIEW_REQUIRED",
+      "note": "Selected calendar records and profile counts are not a count of sovereign states."
+    },
+    {
+      "id": "SYMBOLS-GQ-001",
+      "kind": "LEGACY_CAPITAL_FIELD",
+      "decision": "REGISTER_DEPENDENCY",
+      "note": "Detect old capital in the current GQ record. Use the factographic register, not a global text replacement."
+    }
+  ],
+  "draft_input": {
+    "allowed_extensions": [
+      ".txt",
+      ".md",
+      ".json",
+      ".csv",
+      ".html",
+      ".xml"
+    ],
+    "max_file_bytes": 4000000,
+    "reviewed_plan_required": true,
+    "exact_before_sha256_required": true,
+    "exact_occurrence_count_required": true,
+    "output_separate_directory": true,
+    "originals_immutable": true,
+    "source_claims_not_promoted_to_verified": true
+  }
+}

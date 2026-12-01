@@ -90,9 +90,15 @@ for (const page of auditedPages) {
   if (exists(page)) auditHtml(page);
 }
 
+const projection = json("data/bibliography-public.json");
+const academic = projection.records.filter(r => r.academicIncluded);
+const books = academic.filter(r => ["Monograph", "Handbook", "Textbook", "Casebook"].includes(r.kind)).length;
+const papers = academic.length - books - academic.filter(r => r.kind === "Dissertation").length;
+const wp = projection.records.filter(r => r.indexIncluded && r.kind === "Working Paper").length;
+const pn = projection.records.filter(r => r.indexIncluded && r.kind === "Protocol Note").length;
 const facts = json("data/wpa-canonical-public-facts.json");
-check(facts.academic_corpus?.total_publications === 28, "canonical publications = 28");
-check(facts.academic_corpus?.papers_and_contributions === 21, "canonical papers/contributions = 21");
+check(facts.academic_corpus?.total_publications === academic.length, "canonical publications match registry");
+check(facts.academic_corpus?.papers_and_contributions === papers, "canonical papers/contributions match registry");
 check(facts.master_list?.canonical_version === "v1.0-CORRECTED-4F-REV7", "canonical Master List = REV7");
 check(
   facts.master_list?.total_records === 250 &&
@@ -102,17 +108,31 @@ check(
 );
 
 const metrics = json("data/wpa-canonical-metrics-status.json");
-check(metrics.academic_publications?.total === 28, "metrics status publications = 28");
-check(metrics.academic_publications?.scientific_papers_and_contributions === 21, "metrics status papers = 21");
+check(metrics.academic_publications?.total === academic.length, "metrics status publications match registry");
+check(metrics.academic_publications?.scientific_papers_and_contributions === papers, "metrics status papers match registry");
 check(metrics.master_list_current?.canonical_version === "v1.0-CORRECTED-4F-REV7", "metrics current pointer = REV7");
 check(metrics.master_list_current?.total_records === 250, "metrics current records = 250");
-check(exists("scholar/p21.html") && metrics.academic_publications?.latest_addition?.scholar_record === "/scholar/p21.html", "P21 Scholar evidence exists for 28-publication update");
+check(exists("scholar/p21.html") && metrics.academic_publications?.latest_addition?.scholar_record === "/scholar/p21.html", "P21 Scholar evidence retained");
 
 const home = read("index.html");
+
+const linkedinOfficial = "https://www.linkedin.com/company/144955033/";
+const linkedinAcademic = "https://www.linkedin.com/in/sande-smiljanov-phd/";
+for (const file of ["index.html", ".github/wpa-publication-guard/templates/index.html.tpl"]) {
+  const source = read(file);
+  const footer = source.match(/<footer class="footer">[\s\S]*?<\/footer>/)?.[0] || "";
+  const official = footer.match(/data-i18n="ftChannels"[\s\S]*?<\/ul>/)?.[0] || "";
+  const academicProfiles = footer.match(/data-i18n="ftAcad"[\s\S]*?<\/ul>/)?.[0] || "";
+  check(official.includes('id="wpaLinkedInOfficialFooter" href="' + linkedinOfficial + '"') && official.includes('>LinkedIn — World Protocol Academy</a>'), file + " official LinkedIn footer is visible and distinct");
+  check(academicProfiles.includes('id="wpaLinkedInAcademicFooter" href="' + linkedinAcademic + '"') && academicProfiles.includes('>LinkedIn — Sande Smiljanov</a>'), file + " academic LinkedIn footer is distinct");
+  check(source.includes('id="wpaLinkedInOfficialPresence" href="' + linkedinOfficial + '"'), file + " official LinkedIn presence card is available");
+}
+const linkedInChannel = json("data/wpa-social-network.json").channels?.linkedin;
+check(linkedInChannel?.url === linkedinOfficial && linkedInChannel?.publishing_adapter === "NOT_CONNECTED" && linkedInChannel?.status === "ACTIVE_OFFICIAL_CHANNEL", "official LinkedIn registry aligns without enabling publishing");
 const institute = read("institute.html");
 const layer = read("wpa-translator.js");
-check(home.includes('<div class="stat-num">28</div>'), "home hero shows 28 publications");
-check(home.includes('<div class="stat-num">21</div>'), "home hero shows 21 papers");
+check(home.includes(`<div class="stat-num">${academic.length}</div>`), "home hero shows canonical publications");
+check(home.includes(`<div class="stat-num">${papers}</div>`), "home hero shows canonical papers");
 check(home.includes("OPC 2027 · Ohrid") && !home.includes("OPC 2026 · Ohrid"), "home current conference gateway = OPC 2027");
 check(home.includes("sande@worldprotocolacademy.mk"), "home contains canonical author contact");
 check(!home.includes("26 публикации = 6 монографии/прирачници + 1 докторска дисертација + 19 трудови/прилози"), "home has no stale 26/19 evidence equation");
@@ -132,8 +152,8 @@ const mkCore = json("locales/mk/core.json");
 const enCore = json("locales/en/core.json");
 check(String(mkCore["institute.tools_hub.master_list.text"] || "").includes("250"), "MK core locale uses REV7 250 count");
 check(String(enCore["institute.tools_hub.master_list.text"] || "").includes("250"), "EN core locale uses REV7 250 count");
-check(String(mkCore["institute.tools_hub.dois.text"] || "").includes("15 Working Papers"), "MK core DOI corpus uses 15 Working Papers");
-check(String(enCore["institute.tools_hub.dois.text"] || "").includes("9 Protocol Notes"), "EN core DOI corpus uses 9 Protocol Notes");
+check(String(mkCore["institute.tools_hub.dois.text"] || "").includes(`${wp} Working Papers`), "MK core DOI corpus uses canonical Working Papers count");
+check(String(enCore["institute.tools_hub.dois.text"] || "").includes(`${pn} Protocol Notes`), "EN core DOI corpus uses canonical Protocol Notes count");
 
 const lang = json("data/language-activation.json");
 check(Object.keys(lang.public_surface_routes || {}).length === 57, "active public-language surface count remains 57");

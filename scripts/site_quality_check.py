@@ -184,8 +184,11 @@ def check_governance_invariants(errors):
     metrics=ROOT/"data"/"wpa-canonical-metrics-status.json"
     if metrics.exists():
         text=read_text(metrics)
-        for token in ['"total_records": 26','"working_papers": 16','"protocol_notes": 9','"global_strategic_plans": 1']:
-            if token not in text:add_error(errors,f"Canonical metrics missing publication invariant: {token}")
+        from wpa_publication_guard import counts as publication_counts
+        current=publication_counts(json.loads(read_text(ROOT/"data/bibliography-public.json")))
+        zen=json.loads(text)["zenodo_doi_corpus"]
+        for field,key in (("total_records","total"),("working_papers","wp"),("protocol_notes","pn"),("global_strategic_plans","sr")):
+            if zen.get(field)!=current[key]:add_error(errors,f"Canonical metrics drift: {field}")
         if '"status": "FORMATION_PHASE"' not in text:add_error(errors,"Canonical metrics missing AAB formation boundary")
     else:add_error(errors,"Missing canonical metrics JSON")
     corr=ROOT/"forms"/"wpa-index-correction-request-form.md"
@@ -222,8 +225,10 @@ def check_latest_publication_20261118(errors):
         try:
             d=json.loads(read_text(status))
             a=d.get("academic_publications") or {}
-            if a.get("total") != 28 or a.get("scientific_papers_and_contributions") != 21:
-                add_error(errors,"Canonical academic metrics must be 28 total / 21 papers after P21")
+            from wpa_publication_guard import counts as publication_counts
+            current=publication_counts(json.loads(read_text(ROOT/"data/bibliography-public.json")))
+            if a.get("total") != current["academic"] or a.get("scientific_papers_and_contributions") != current["papers"]:
+                add_error(errors,"Canonical academic metrics must match the derived public registry")
             latest=a.get("latest_addition") or {}
             if latest.get("scholar_record") != "/scholar/p21.html":
                 add_error(errors,"Canonical metrics latest_addition does not point to Scholar P21")
@@ -255,38 +260,28 @@ def check_latest_publication_20261118(errors):
                 add_error(errors,"Structured Scholar P21 must retain its exact authorised PDF, permission status and SHA-256")
         except Exception as exc:
             add_error(errors,f"Cannot validate structured Scholar records: {exc}")
-    runtime_expectations={
-        "scripts/wpa-home-metrics-sync-20260817.js":("setTxt(num, '28')","21 труд и прилог · 28 вкупно"),
-        "scripts/wpa-corpus-20260729-v2.js":("• 28 Academic Publications / Академски публикации","• 25 Total WPA Zenodo Records"),
-        "scripts/wpa-pn007-pn008-sync-20260803.js":("• 28 Academic Publications / Академски публикации","• 25 Total WPA Zenodo Records"),
-        "scripts/wpa-publications-sync-20260817.js":("• 28 Academic Publications / Академски публикации","• 25 Total WPA Zenodo Records"),
-        "scripts/wpa-wp014-runtime-sync-20260914.js":("if(z)z.textContent='25';","if(w)w.textContent='15';"),
-    }
-    for rel,tokens in runtime_expectations.items():
-        p=ROOT/rel
-        if not p.exists():
-            add_error(errors,f"Missing active runtime metrics layer: {rel}")
-            continue
-        tx=read_text(p)
-        for token in tokens:
-            if token not in tx:
-                add_error(errors,f"{rel}: canonical runtime metric token missing: {token}")
+    # Historical reconciliation files are evidence, not active runtime writers.
+    from wpa_publication_guard import check as publication_guard
+    try:
+        _,_,_,drift=publication_guard(ROOT)
+        for finding in drift:add_error(errors,f"Publication guard: {finding}")
+    except (ValueError,OSError,KeyError) as exc:add_error(errors,f"Publication guard blocked: {exc}")
     locale_expectations={
         "en.json":{
-            "about1P":"21 scientific papers and contributions",
-            "a_platform.19":"21 scientific papers and contributions (28 in total)",
-            "a_publications.2":"21 scientific papers and contributions — 28 publications in total",
-            "a_publications.5":"21 scientific papers and contributions",
-            "a_publications.9":"21 papers",
-            "a_founder.5":"28 publications",
+            "about1P":f"{current['papers']} scientific papers and contributions",
+            "a_platform.19":f"{current['papers']} scientific papers and contributions ({current['academic']} in total)",
+            "a_publications.2":f"{current['papers']} scientific papers and contributions — {current['academic']} publications in total",
+            "a_publications.5":f"{current['papers']} scientific papers and contributions",
+            "a_publications.9":f"{current['papers']} papers",
+            "a_founder.5":f"{current['academic']} publications",
         },
         "mk.json":{
-            "about1P":"21 научен труд и прилог",
-            "a_platform.19":"21 научен труд и прилог (28 вкупно)",
-            "a_publications.2":"21 научен труд и прилог — 28 публикации вкупно",
-            "a_publications.5":"21 научен труд и прилог",
-            "a_publications.9":"21 труд",
-            "a_founder.5":"28 публикации",
+            "about1P":f"{current['papers']} научен труд и прилог",
+            "a_platform.19":f"{current['papers']} научен труд и прилог ({current['academic']} вкупно)",
+            "a_publications.2":f"{current['papers']} научен труд и прилог — {current['academic']} публикации вкупно",
+            "a_publications.5":f"{current['papers']} научен труд и прилог",
+            "a_publications.9":f"{current['papers']} труд",
+            "a_founder.5":f"{current['academic']} публикации",
         },
     }
     for rel,expected in locale_expectations.items():
@@ -305,13 +300,11 @@ def check_latest_publication_20261118(errors):
             add_error(errors,f"Cannot validate active locale corpus {rel}: {exc}")
 
 def check_final_reconciliation_layer(errors):
-    core=ROOT/"scripts"/"wpa-performance-core.js";layer=ROOT/"scripts"/"wpa-final-reconciliation-20260826.js";note=ROOT/"docs"/"WPA_CANONICAL_REFERENCE_STATE_2026-08-26.md"
-    if not core.exists() or "/scripts/wpa-final-reconciliation-20260826.js" not in read_text(core):add_error(errors,"Performance core does not load final reconciliation layer")
-    if not layer.exists():add_error(errors,"Missing final public reconciliation layer");return
-    tx=read_text(layer)
-    for token in ("Sande Smiljanov, Ph.D.","WP-001–WP-015","Video AI Workflow","Research AI Workflow","To be confirmed","10.5281/zenodo.20641840","data-wpa-wp013-category"):
-        if token not in tx:add_error(errors,f"Final reconciliation layer missing invariant: {token}")
-    if not note.exists():add_error(errors,"Missing canonical reference-state note")
+    core=ROOT/"scripts/wpa-performance-core.js"; layer=ROOT/"scripts/wpa-nonpublication-identity-guard.js"
+    if not core.exists() or "/scripts/wpa-nonpublication-identity-guard.js" not in read_text(core):add_error(errors,"Non-publication safeguards not loaded")
+    if not layer.exists():add_error(errors,"Non-publication identity guard missing");return
+    for token in ("Sande Smiljanov, Ph.D.","Video AI Workflow","Research AI Workflow","To be confirmed"):
+        if token not in read_text(layer):add_error(errors,f"Identity guard missing {token}")
 def check_commerce_fail_closed(errors):
     """Commerce PRELAUNCH guards: no static checkout, no live bank route, no secrets/bank data, buyer rights and independence remain explicit."""
     import re
@@ -399,9 +392,11 @@ def check_papers_archive_discovery(errors):
         return
     html=read_text(page)
     readme=read_text(archive)
-    for token in ('28 academic publications','16 WPA Working Papers','9 Protocol Notes','26 separate Zenodo records','id="academic-p21"','id="wpa-wp-016"','/scholar/p21.txt','/scholar/wpa-wp-016.bib','/scholar/wpa-wp-016.ris','https://zenodo.org/records/24446404/files/'):
+    from wpa_publication_guard import counts as publication_counts
+    current=publication_counts(json.loads(read_text(ROOT/'data/bibliography-public.json')))
+    for token in (f"{current['academic']} academic publications",f"{current['wp']} WPA Working Papers",f"{current['pn']} Protocol Notes",f"{current['total']} separate Zenodo records",'id="academic-p21"','id="wpa-wp-016"','/scholar/p21.txt','/scholar/wpa-wp-016.bib','/scholar/wpa-wp-016.ris','https://zenodo.org/records/24446404/files/'):
         if token not in html:add_error(errors,f"Papers portal missing current record/route: {token}")
-    for token in ('P20','P21','Publisher rights','28 academic publications','26 public Zenodo records','WPA WP-016'):
+    for token in ('P20','P21','Publisher rights',f"{current['academic']} academic publications",f"{current['total']} public Zenodo records",'WPA WP-016'):
         if token not in readme:add_error(errors,f"GitHub PDF-folder documentation missing: {token}")
     if not (ROOT/"docs/publications/p21-institucionalniot-protokol-diplomatskata-simbolika-bezbednost-2026.md").is_file():
         add_error(errors,"Academic publication No. 28 requires its provenance note outside the PDF folder")
