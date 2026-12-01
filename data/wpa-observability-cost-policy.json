@@ -1,0 +1,80 @@
+{
+  "version": "1.0.0",
+  "effective_date": "2026-12-01",
+  "status": "CANDIDATE_NOT_APPLIED",
+  "scope": "six repository-managed Worker configurations; live Cloudflare inventory not verified",
+  "references": [
+    "https://developers.cloudflare.com/observability/pricing/",
+    "https://developers.cloudflare.com/workers/observability/logs/workers-logs/",
+    "https://developers.cloudflare.com/ai-gateway/observability/logging/"
+  ],
+  "pricing": {
+    "paid": {
+      "included_ingestion_gb": 50,
+      "included_storage_gb_month": 10,
+      "extra_ingestion_usd_per_gb": 0.25,
+      "extra_storage_usd_per_gb_month": 0.1
+    },
+    "free": {
+      "included_ingestion_gb_day": 0.5
+    },
+    "legacy_log_explorer_usd_per_gb": 1
+  },
+  "targets": {
+    "paid_ingestion_warning_gb": 25,
+    "paid_ingestion_review_gb": 40,
+    "paid_storage_warning_gb_month": 7,
+    "paid_storage_review_gb_month": 9,
+    "free_daily_warning_gb": 0.25,
+    "free_daily_review_gb": 0.4
+  },
+  "guardrails": {
+    "no_automatic_deployment": true,
+    "no_enable_previously_disabled_logging": true,
+    "no_change_audit_storage": true,
+    "no_delete_historical_logs": true,
+    "no_change_existing_sampling_or_export_destinations": true,
+    "no_real_payload_in_logs": true,
+    "staging_first": true,
+    "require_error_visibility_verification": true,
+    "require_human_gate": true
+  },
+  "workers": [
+    {
+      "worker": "wpa-virtual-sande-v35-1-staging",
+      "config": "workers/virtual-sande-v35.1-staging/wrangler.toml",
+      "profile": "STAGING_FIRST",
+      "change": "Disable invocation logs only after verifying current enabled state and diagnostic coverage; preserve custom logs, sampling and traces."
+    },
+    {
+      "worker": "wpa-virtual-sande-v35-1-production",
+      "config": "workers/virtual-sande-v35.1-production/wrangler.toml",
+      "profile": "PRODUCTION_GATED",
+      "change": "Same after staging acceptance; no change to certified runtime."
+    },
+    {
+      "worker": "wpa-live-room-signaling",
+      "config": "workers/wpa-live-room-signaling/wrangler.toml",
+      "profile": "PRODUCTION_GATED",
+      "change": "Verify WebSocket/HTTP error visibility and export dependencies first; automatic deployment on main means no canonical config change."
+    },
+    {
+      "worker": "wpa-media-approval-gate",
+      "config": "workers/wpa-media-approval-gate/wrangler.toml",
+      "profile": "KEEP_DISABLED_SCAFFOLD",
+      "disabled_var": "WPA_MEDIA_APPROVAL_MODE"
+    },
+    {
+      "worker": "wpa-commerce-intake",
+      "config": "workers/wpa-commerce-intake/wrangler.jsonc",
+      "profile": "KEEP_DISABLED_SCAFFOLD",
+      "disabled_var": "WPA_COMMERCE_BACKEND_MODE"
+    },
+    {
+      "worker": "wpa-student-ops-backend",
+      "config": "workers/wpa-student-ops-backend/wrangler.jsonc",
+      "profile": "KEEP_DISABLED_SCAFFOLD",
+      "disabled_var": "WPA_BACKEND_MODE"
+    }
+  ]
+}
