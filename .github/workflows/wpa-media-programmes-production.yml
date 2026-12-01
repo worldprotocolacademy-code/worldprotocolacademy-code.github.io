@@ -2,17 +2,23 @@ name: WPA Media Programmes Production
 
 on:
   schedule:
-    # Run both UTC candidates and keep only the one that lands at 06:45 Europe/Skopje.
-    # This preserves the 07:00 local target across CET/CEST.
+    # Select the intended UTC slot from the cron identity, not the delayed start hour.
     - cron: '45 4 * * *'
     - cron: '45 5 * * *'
+    # Recovery opportunity; the same-day public/pending pack gate prevents duplicates.
+    - cron: '15 8 * * *'
     - cron: '15 5 * * 0'
   push:
-    branches:
-      - main
+    branches: [main]
     paths:
       - 'scripts/generate_wpa_media_programmes.py'
       - 'scripts/materialize_wpa_news_web.py'
+      - 'scripts/wpa_news_release.py'
+      - 'scripts/wpa_news_editorial_qc.py'
+      - 'scripts/wpa_news_captions.py'
+      - 'scripts/publish_protected_main.sh'
+      - 'media/news/app.js'
+      - 'media/news/index.html'
       - 'media/data/programmes.json'
       - 'media/data/presenters.json'
       - '.github/workflows/wpa-media-programmes-production.yml'
@@ -25,27 +31,42 @@ on:
         required: true
         default: all
         type: choice
-        options:
-          - daily
-          - weekly
-          - all
+        options: [daily, weekly, all, editorial]
+      editorial_run_id:
+        description: Existing draft Actions run ID (editorial mode only)
+        required: false
+        type: string
+      editorial_artifact_name:
+        description: Exact draft artifact name (editorial mode only)
+        required: false
+        type: string
+      editorial_record_json:
+        description: Source-reviewed Macedonian KEEP/DROP JSON bound to the draft SHA-256
+        required: false
+        type: string
   pull_request:
     paths:
       - 'scripts/generate_wpa_media_programmes.py'
       - 'scripts/materialize_wpa_news_web.py'
+      - 'scripts/wpa_news_release.py'
+      - 'scripts/wpa_news_editorial_qc.py'
+      - 'scripts/wpa_news_captions.py'
+      - 'scripts/publish_protected_main.sh'
+      - 'tests/test_wpa_news_release.py'
+      - 'tests/test_wpa_news_editorial_qc.py'
+      - 'tests/test_wpa_news_captions.py'
+      - 'tests/wpa-news-web.test.cjs'
+      - 'tests/test_wpa_protected_publisher.py'
       - 'media/**'
       - '.github/workflows/wpa-media-programmes-production.yml'
       - 'tools/data/daily-protocol-minute-30-days.json'
       - 'scripts/generate_wpa_institute_daily.py'
 
 permissions:
-  actions: write
-  checks: write
-  contents: write
-  pull-requests: write
+  contents: read
 
 concurrency:
-  group: wpa-media-programmes-production
+  group: wpa-media-programmes-${{ github.event_name == 'pull_request' && github.ref || 'production' }}
   cancel-in-progress: false
 
 jobs:
@@ -54,25 +75,111 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - name: Compile and deterministic self-test
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Compile and deterministic recovery tests
         run: |
-          python -m py_compile scripts/generate_wpa_media_programmes.py scripts/materialize_wpa_news_web.py
+          set -euo pipefail
+          bash -n scripts/publish_protected_main.sh
+          python -m py_compile scripts/generate_wpa_media_programmes.py scripts/materialize_wpa_news_web.py scripts/wpa_news_release.py scripts/wpa_news_editorial_qc.py scripts/wpa_news_captions.py
+          python -m unittest discover -s tests -p test_wpa_news_release.py -v
+          python -m unittest discover -s tests -p test_wpa_news_editorial_qc.py -v
+          python -m unittest discover -s tests -p test_wpa_news_captions.py -v
+          python -m unittest discover -s tests -p test_wpa_protected_publisher.py -v
+          node --test tests/wpa-news-web.test.cjs tests/wpa-media-scope.test.cjs
+          node --check media/app.js
           python scripts/generate_wpa_media_programmes.py --repo-root . --mode all --self-test
           python scripts/materialize_wpa_news_web.py \
             --repo-root . \
             --input-dir .wpa-media-selftest/out \
-            --output-dir .wpa-media-selftest/web
-          test -s .wpa-media-selftest/web/status.json
-          test -s .wpa-media-selftest/web/teleprompter.md
+            --output-dir .wpa-media-selftest/web \
+            --expected-date 2026-10-29
+          python scripts/wpa_news_release.py verify-web .wpa-media-selftest/web --expected-date 2026-10-29
+      - name: Cross-check the web reader against materialized fixture and public legacy pack
+        run: |
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const {createHash} = require('node:crypto');
+          const {classify, verifyOutputs, localDate} = require('./media/news/app.js');
+          const assert = require('node:assert/strict');
+          (async () => {
+            const root = '.wpa-media-selftest/web';
+            const read = file => fs.readFileSync(path.join(root, file));
+            const status = JSON.parse(read('status.json')), pack = JSON.parse(read('latest.json'));
+            const view = classify(status, pack, status.product_date);
+            assert.equal(view.state, 'current');
+            await verifyOutputs(view.hashes, read('latest.json'), async url => read(path.basename(url)), async bytes => createHash('sha256').update(bytes).digest('hex'));
+            const old = JSON.parse(fs.readFileSync('media/news/production/status.json'));
+            const oldPack = JSON.parse(fs.readFileSync('media/news/production/latest.json'));
+            const actual = classify(old, oldPack, localDate(new Date()));
+            if (old.product_date < localDate(new Date())) assert.equal(actual.state, 'archive');
+            console.log('PASS: generated manifest and seven outputs match; legacy pack state =', actual.state);
+          })().catch(error => { console.error(error); process.exitCode = 1; });
+          NODE
 
-  produce:
-    if: ${{ github.event_name != 'pull_request' }}
+  live-preview:
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && !startsWith(github.head_ref, 'automation/') }}
     needs: test
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Generate current public-source candidate without publication
+        run: |
+          set -euo pipefail
+          python scripts/generate_wpa_media_programmes.py --repo-root . --output-dir .wpa-news-preview/out --mode daily
+          python scripts/materialize_wpa_news_web.py --repo-root . --input-dir .wpa-news-preview/out --output-dir .wpa-news-preview/site/media/news/production
+          python scripts/wpa_news_release.py verify-web .wpa-news-preview/site/media/news/production
+          python scripts/wpa_news_editorial_qc.py audit --web .wpa-news-preview/site/media/news/production --report .wpa-news-preview/editorial-report.json --report-only
+      - name: Real browser check of today's candidate
+        run: |
+          set -euo pipefail
+          cp media/news/index.html media/news/app.js .wpa-news-preview/site/media/news/
+          python -m http.server 8135 --bind 127.0.0.1 --directory .wpa-news-preview/site >/tmp/wpa-news-preview.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..20}; do
+            curl -fsS http://127.0.0.1:8135/media/news/ >/dev/null && break
+            sleep 0.5
+          done
+          chrome="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$chrome"
+          "$chrome" --headless --no-sandbox --disable-dev-shm-usage --virtual-time-budget=10000 --dump-dom http://127.0.0.1:8135/media/news/ > .wpa-news-preview/browser.html
+          grep -Fq 'ДЕНЕШЕН ПАКЕТ' .wpa-news-preview/browser.html
+          echo 'PASS: current Human-Gate pack rendered with integrity verification in real Chrome'
+      - name: Archive candidate for owner review only
+        uses: actions/upload-artifact@v4
+        with:
+          name: wpa-news-live-preview-${{ github.run_number }}
+          path: .wpa-news-preview/**
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+
+  produce:
+    if: ${{ github.event_name != 'pull_request' && inputs.mode != 'editorial' }}
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      actions: write
+      checks: read
+      contents: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -82,24 +189,36 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Choose production mode
+      - name: Choose DST-safe production mode and prevent duplicate daily review
         id: mode
         shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_SCHEDULE: ${{ github.event.schedule }}
+          REQUESTED_MODE: ${{ inputs.mode }}
+          GH_TOKEN: ${{ secrets.WPA_AUTOMATION_TOKEN || github.token }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "value=${{ inputs.mode }}" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event.schedule }}" = "15 5 * * 0" ]; then
-            echo "value=weekly" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event_name }}" = "push" ]; then
-            echo "value=all" >> "$GITHUB_OUTPUT"
-          else
-            local_hour="$(TZ=Europe/Skopje date +%H)"
-            if [ "$local_hour" = "06" ]; then
-              echo "value=daily" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          selected="$(python scripts/wpa_news_release.py mode --event "$EVENT_NAME" --schedule "$EVENT_SCHEDULE" --manual "$REQUESTED_MODE")"
+          today="$(TZ=Europe/Skopje date +%F)"
+          echo "date=$today" >> "$GITHUB_OUTPUT"
+          if [[ "$selected" == daily || "$selected" == all ]]; then
+            reason=''
+            if python scripts/wpa_news_release.py verify-web media/news/production > /tmp/wpa-news-existing.log 2>&1; then
+              reason='Today has an integrity-verified public pack.'
             else
-              echo "value=skip" >> "$GITHUB_OUTPUT"
+              pending="$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open --limit 500 --json title,headRefName,url | jq -r --arg title "WPA NEWS daily Human-Gate production pack · $today" '.[] | select(.title == $title and (.headRefName | startswith("automation/wpa-news-daily-"))) | .url')"
+              if [[ -n "$pending" ]]; then
+                reason="Existing same-day Human-Gate review (not a release claim): $pending"
+              fi
+            fi
+            if [[ -n "$reason" ]]; then
+              echo "$reason"
+              if [[ "$selected" == all ]]; then selected=weekly; else selected=skip; fi
             fi
           fi
+          echo "value=$selected" >> "$GITHUB_OUTPUT"
+          echo "Selected production mode: $selected for $today"
 
       - name: Generate production pack
         if: ${{ steps.mode.outputs.value != 'skip' }}
@@ -109,61 +228,122 @@ jobs:
             --output-dir wpa-media-output \
             --mode "${{ steps.mode.outputs.value }}"
 
-      - name: Materialize WPA NEWS web pack
-        if: ${{ steps.mode.outputs.value == 'daily' || steps.mode.outputs.value == 'all' }}
-        run: |
-          python scripts/materialize_wpa_news_web.py \
-            --repo-root . \
-            --input-dir wpa-media-output \
-            --output-dir media/news/production
-
       - name: Validate production boundaries
         if: ${{ steps.mode.outputs.value != 'skip' }}
-        shell: bash
         run: |
           python - <<'PY'
           import json
           from pathlib import Path
-          root=Path("wpa-media-output")
-          manifests=list(root.rglob("*.json"))
+          manifests = list(Path('wpa-media-output').rglob('*.json'))
           if not manifests:
-              raise SystemExit("No media production JSON was generated")
+              raise SystemExit('No media production JSON was generated')
           for p in manifests:
-              d=json.loads(p.read_text(encoding="utf-8"))
-              if "boundaries" in d and d["boundaries"].get("automatic_external_publication") is not False:
-                  raise SystemExit(f"Automatic publication boundary drift: {p}")
-              if "presenters" in d:
-                  aliases={v.get("public_alias") for v in d["presenters"].values()}
-                  if "Дипломатка" not in aliases or "Дипломат" not in aliases:
-                      raise SystemExit(f"Canonical presenter aliases missing: {p}")
-          print("WPA MEDIA PRODUCTION BOUNDARY GATE PASS")
+              d = json.loads(p.read_text(encoding='utf-8'))
+              if 'boundaries' in d and d['boundaries'].get('automatic_external_publication') is not False:
+                  raise SystemExit(f'Automatic publication boundary drift: {p}')
+              if 'presenters' in d:
+                  aliases = {v.get('public_alias') for v in d['presenters'].values()}
+                  if aliases != {'Дипломатка', 'Дипломат'}:
+                      raise SystemExit(f'Canonical presenter aliases missing: {p}')
+          print('WPA MEDIA PRODUCTION BOUNDARY GATE PASS')
           PY
 
-      - name: Archive ready-to-record / episode-master package
+      - name: Materialize and integrity-check daily web pack
+        if: ${{ steps.mode.outputs.value == 'daily' || steps.mode.outputs.value == 'all' }}
+        run: |
+          set -euo pipefail
+          python scripts/materialize_wpa_news_web.py --repo-root . --input-dir wpa-media-output --output-dir wpa-media-output/web
+          python scripts/wpa_news_release.py verify-web wpa-media-output/web
+
+      - name: Record editorial findings before archiving
+        if: ${{ steps.mode.outputs.value == 'daily' || steps.mode.outputs.value == 'all' }}
+        continue-on-error: true
+        run: python scripts/wpa_news_editorial_qc.py audit --web wpa-media-output/web --report wpa-media-output/editorial-report.json --report-only
+
+      - name: Archive draft and editorial findings
         if: ${{ steps.mode.outputs.value != 'skip' }}
         uses: actions/upload-artifact@v4
         with:
           name: wpa-media-${{ steps.mode.outputs.value }}-${{ github.run_number }}
-          path: |
-            wpa-media-output/**
-            media/news/production/**
+          path: wpa-media-output/**
           if-no-files-found: error
           retention-days: 90
 
-      - name: Publish WPA NEWS web pack through protected Human Gate
+      - name: Prepare protected WPA NEWS review without automatic merge
         if: ${{ steps.mode.outputs.value == 'daily' || steps.mode.outputs.value == 'all' }}
         env:
           GH_TOKEN: ${{ secrets.WPA_AUTOMATION_TOKEN || github.token }}
           PUBLISH_BRANCH_PREFIX: wpa-news-daily
-          PUBLISH_TITLE: WPA NEWS daily Human-Gate production pack
-          PUBLISH_BODY: Daily WPA NEWS production pack generated from fresh public-source inputs. The web bundle contains the teleprompter, transcript, captions, shorts, description, social copy and provenance manifest. No voice/avatar render or external social/video publication is claimed. Merge remains the Human Gate.
+          PUBLISH_TITLE: WPA NEWS daily Human-Gate production pack · ${{ steps.mode.outputs.date }}
+          PUBLISH_BODY: Fresh editorial candidate with seven integrity-checked outputs and recorded reviewer evidence. Automated preflight is not source verification. Native required checks and exact merge-tree validation apply. Owner approval of the web-pack PR is mandatory. No voice/avatar rendering or external social/video publication is claimed or attempted.
           PUBLISH_FILES: media/news/production/latest.json media/news/production/status.json media/news/production/teleprompter.md media/news/production/transcript.md media/news/production/captions.vtt media/news/production/shorts.json media/news/production/video-description.md media/news/production/social-copy.md
           PUBLISH_GIT_NAME: wpa-news-production-bot
-        run: bash scripts/publish_protected_main.sh
-
-      - name: Release boundary
+          PUBLISH_REQUIRE_HUMAN_GATE: '1'
         run: |
-          echo "Production pack generated and archived."
-          echo "No external social/video publication was attempted."
-          echo "Voice/avatar rendering remains dependent on approved canonical assets and production adapters."
-          echo "Human Gate remains required before recording/rendering release and platform delivery."
+          set -euo pipefail
+          python scripts/wpa_news_release.py verify-web wpa-media-output/web
+          python scripts/wpa_news_editorial_qc.py audit --web wpa-media-output/web --report wpa-media-output/editorial-report.json
+          cp wpa-media-output/web/* media/news/production/
+          python scripts/wpa_news_release.py verify-web media/news/production
+          bash scripts/publish_protected_main.sh
+
+      - name: Record release boundary
+        run: |
+          echo 'No external social/video publication was attempted.'
+          echo 'Any daily web-pack PR requires owner Human Gate; rendering and delivery remain separate.'
+
+  editorial-preview:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'editorial' }}
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Validate review request without evaluating its contents
+        env:
+          SOURCE_RUN: ${{ inputs.editorial_run_id }}
+          SOURCE_ARTIFACT: ${{ inputs.editorial_artifact_name }}
+          REVIEW_JSON: ${{ inputs.editorial_record_json }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_RUN" =~ ^[0-9]+$ ]]
+          [[ "$SOURCE_ARTIFACT" =~ ^wpa-(news-live-preview|media-(daily|all))-[0-9]+$ ]]
+          test -n "$REVIEW_JSON"
+          printf '%s' "$REVIEW_JSON" > .wpa-editorial-review.json
+      - name: Download existing draft data only
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.editorial_artifact_name }}
+          run-id: ${{ inputs.editorial_run_id }}
+          github-token: ${{ github.token }}
+          path: .wpa-editorial-source
+      - name: Rebuild source-bound Macedonian candidate
+        run: |
+          set -euo pipefail
+          raw=''
+          for candidate in .wpa-editorial-source/web/latest.json .wpa-editorial-source/site/media/news/production/latest.json; do
+            if [[ -f "$candidate" ]]; then
+              test -z "$raw"
+              raw="$candidate"
+            fi
+          done
+          test -n "$raw"
+          python scripts/wpa_news_editorial_qc.py apply --draft "$raw" --review .wpa-editorial-review.json --out .wpa-news-corrected
+          python scripts/materialize_wpa_news_web.py --repo-root . --input-dir .wpa-news-corrected --output-dir .wpa-news-corrected/web
+          python scripts/wpa_news_editorial_qc.py audit --web .wpa-news-corrected/web --report .wpa-news-corrected/editorial-report.json
+      - name: Archive corrected candidate for owner review only
+        uses: actions/upload-artifact@v4
+        with:
+          name: wpa-news-editorial-candidate-${{ github.run_number }}
+          path: .wpa-news-corrected/**
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14

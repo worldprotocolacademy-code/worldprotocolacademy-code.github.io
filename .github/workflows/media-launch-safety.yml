@@ -177,8 +177,25 @@ jobs:
           if(!unsafe.some(x=>x.includes("visual source URL")))
             throw new Error("Production visual gate did not reject unsafe URL.");
 
-          if(!src.includes('url=safeHttpUrl(x.url||x.link||x.source_url||"")'))
-            throw new Error("Live intake is not routed through production safeHttpUrl.");
+          // Exercise the real normalize helper, including the canonical original_url.
+          const intakeSandbox={URL, classify:()=>[], roleFor:()=>"PUBLIC_SOURCE", statusFor:()=>"UNREGISTERED_SOURCE"};
+          vm.createContext(intakeSandbox);
+          vm.runInContext(extract("function safeHttpUrl(value)","function validateVisualForApproval(v)")+
+            extract("function normalize(x)","async function load()")+";this.normalize=normalize;",intakeSandbox);
+          const cases=[
+            [{original_url:"https://example.com/original",url:"https://example.com/mirror"},"https://example.com/original"],
+            [{url:"https://example.com/legacy"},"https://example.com/legacy"],
+            [{link:"https://example.com/link"},"https://example.com/link"],
+            [{source_url:"https://example.com/source"},"https://example.com/source"],
+            [{original_url:"javascript:alert(1)",url:"https://example.com/mirror"},""],
+            [{original_url:"https://user:pass@example.com/a"},""],
+            [{original_url:"data:text/html,boom"},""],
+            [{},""]
+          ];
+          for(const [input,expected] of cases){
+            if(intakeSandbox.normalize(input).url!==expected)
+              throw new Error("Production intake URL validation/precedence failed.");
+          }
           const stateStart=src.indexOf("let languagePolicy=null");
           const jsonStart=src.indexOf("async function json",stateStart);
           if(stateStart<0||jsonStart<0)throw new Error("Sensitivity helper extraction failed.");
