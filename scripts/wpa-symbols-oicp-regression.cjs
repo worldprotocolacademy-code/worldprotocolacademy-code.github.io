@@ -29,7 +29,7 @@ const assert = require('assert');
     const r=actual.records.find(x=>x.id===c.id);
     assert.equal(c.cap,r.capital_mk); assert.equal(c.f,r.flag_summary_mk);
     assert.equal(c.g,r.coordinates_display);
-    assert.doesNotMatch(c.g,/-\d+(?:\.\d+)?°\s*[SW]\\b/);
+    assert.doesNotMatch(c.g,/-\d+(?:\.\d+)?°\s*[SW]\b/);
   }
   assert.equal(actual.records.find(x=>x.id==='gq').capital_mk,"Сиудад де ла Пас (од 02.01.2026)");
   assert.equal(actual.records.find(x=>x.id==='gd').flag_summary_mk,"Размер 3:5 на копно (висина:должина); 1:2 на море. Со црвена рамка, ѕвезди и морско оревче.");
