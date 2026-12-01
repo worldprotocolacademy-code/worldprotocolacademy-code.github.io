@@ -1,0 +1,41 @@
+name: WPA Observability Cost Policy CI
+
+on:
+  pull_request:
+    paths:
+      - 'data/wpa-observability-cost-policy.json'
+      - 'scripts/wpa_observability_plan.py'
+      - 'tests/test_wpa_observability_plan.py'
+      - 'docs/WPA_OBSERVABILITY_COST_CONTROL_2026-12.md'
+      - '.github/workflows/wpa-observability-cost-policy-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test fail-closed planning and pricing
+        run: python3 -m unittest discover -s tests -p test_wpa_observability_plan.py -v
+      - name: Verify no-snapshot plan remains read-only HOLD
+        run: |
+          python3 scripts/wpa_observability_plan.py --ingestion-gb 75 --storage-gb-month 17.5 > /tmp/wpa-observability-plan.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path('/tmp/wpa-observability-plan.json').read_text())
+          assert data['status'] == 'CANDIDATE_NOT_APPLIED'
+          assert len(data['source_inventory']) == 6
+          assert all(p['status'] == 'HOLD' and p['candidate'] is None for p in data['plan'])
+          assert data['estimated_paid_additional_observability_only']['additional_usd'] == '7.00'
+          print('PASS no-snapshot safety and cost example; no Cloudflare calls or deployment')
+          PY
