@@ -1,11 +1,11 @@
-import {PROVIDERS,MODES,mission,makePrompt,validateResponse,synthesize,exportSession,importSession,markdown} from "./synthesis-r01.mjs";
+import {PROVIDERS,MODES,mission,makePrompt,validateResponse,synthesize,exportSession,importSession,markdown,handoffDraft} from "./synthesis-r01.mjs";
 const $=id=>document.getElementById(id),qsa=s=>[...document.querySelectorAll(s)];
-let current=null,responses={},mode="balanced",active=null,epoch=0;
+let current=null,responses={},mode="balanced",active=null,epoch=0,pendingHandoff=null;
 const say=(s)=>{$("status").textContent=s;};
 function selected(){return qsa("#providerSelector input:checked").map(x=>x.value);}
 function draft(){return mission({question:$("universalPrompt").value,mode,providers:selected(),issues:$("issues").value.split("\n").filter(x=>x.trim()),lang:$("language").value});}
 function same(a,b){return a&&b&&a.question===b.question&&a.mode===b.mode&&a.lang===b.lang&&JSON.stringify(a.providers)===JSON.stringify(b.providers)&&JSON.stringify(a.issues)===JSON.stringify(b.issues);}
-function lock(){epoch++;current=null;responses={};active=null;$("entry").hidden=true;$("advisorCards").replaceChildren();$("report").textContent="";$("plan").textContent="";$("exportJson").disabled=true;$("exportMarkdownBtn").disabled=true;$("saveSessionBtn").disabled=true;$("generateConsensusBtn").disabled=true;say("Mission changed. Build the new plan before entering responses. / Мисијата е изменета.");}
+function lock(){epoch++;current=null;responses={};active=null;$("answer").value="";$("model").value="";$("positions").replaceChildren();$("promptPreview").value="";$("handoffPreview").textContent="";$("handoffPreviewBtn").disabled=true;$("handoffOpenBtn").disabled=true;pendingHandoff=null;$("entry").hidden=true;$("advisorCards").replaceChildren();$("report").textContent="";$("plan").textContent="";$("exportJson").disabled=true;$("exportMarkdownBtn").disabled=true;$("saveSessionBtn").disabled=true;$("generateConsensusBtn").disabled=true;say("Mission changed. Build the new plan before entering responses. / Мисијата е изменета.");}
 function ensure(){if(!same(current,draft())){lock();throw Error("BUILD_CURRENT_MISSION_FIRST");}return current;}
 function button(label,fn){let b=document.createElement("button");b.type="button";b.className="btn-secondary";b.textContent=label;b.addEventListener("click",guard(fn));return b;}
 function guard(fn){return async()=>{try{await fn();}catch(e){say("HOLD — "+String(e.message||e));}};}
@@ -25,9 +25,11 @@ function drawCards(){
   $("advisorCards").append(card);
  }
  $("generateConsensusBtn").disabled=!Object.keys(responses).length;
+ $("handoffPreviewBtn").disabled=!Object.keys(responses).length;
+ pendingHandoff=null;$("handoffOpenBtn").disabled=true;$("handoffPreview").textContent="";
  $("exportJson").disabled=false;$("exportMarkdownBtn").disabled=false;$("saveSessionBtn").disabled=false;
 }
-function build(){const m=draft();current=m;responses={};active=null;$("entry").hidden=true;$("report").textContent="";$("promptPreview").value="";showPlan();drawCards();say("Local plan constructed from existing WPA orchestrator. No agent or provider was called.");}
+function build(){const m=draft();epoch++;current=m;responses={};active=null;$("entry").hidden=true;$("report").textContent="";$("promptPreview").value="";showPlan();drawCards();say("Local plan constructed from existing WPA orchestrator. No agent or provider was called.");}
 function edit(id){
  const m=ensure();active=id;const r=responses[id];$("entry").hidden=false;$("entryTitle").textContent=PROVIDERS[id]+" — user-supplied response";
  $("answer").value=r?.text||"";$("model").value=r?.model||"";$("positions").replaceChildren();
@@ -46,6 +48,7 @@ function edit(id){
  $("answer").focus();$("entry").scrollIntoView({block:"start"});
 }
 function saveResponse(){
+ epoch++;
  const m=ensure();if(!active)throw Error("SELECT_ADVISOR");
  const raw={text:$("answer").value,model:$("model").value,received_at:new Date().toISOString(),positions:qsa("#positions fieldset").map(f=>({id:f.dataset.issue,...Object.fromEntries([...f.querySelectorAll("[data-field]")].map(e=>[e.dataset.field,e.value]))}))};
  validateResponse(m,active,raw);responses[active]=raw;active=null;$("entry").hidden=true;$("report").textContent="";drawCards();say("Response recorded locally. No provider identity or facts verified.");
@@ -64,4 +67,19 @@ $("clearAllBtn").addEventListener("click",()=>{if(window.confirm("Clear current 
 for(const e of [$("universalPrompt"),$("issues"),$("language"),...qsa("#providerSelector input")])e.addEventListener("input",()=>{if(current)lock();else epoch++;});
 for(const b of qsa(".mode-btn"))b.addEventListener("click",()=>{mode=b.dataset.mode;for(const x of qsa(".mode-btn"))x.setAttribute("aria-pressed",String(x===b));if(current)lock();else epoch++;});
 $("legacyDelete").addEventListener("click",guard(()=>{if(window.confirm("Delete old simulation previews from this browser? This cannot be undone.")){localStorage.removeItem("wpa_sessions");say("Old simulation archive removed.");}}));
+$("handoffTarget").addEventListener("change",()=>{pendingHandoff=null;$("handoffOpenBtn").disabled=true;$("handoffPreview").textContent="";});
+$("handoffPreviewBtn").addEventListener("click",guard(()=>{
+ const m=ensure();pendingHandoff=handoffDraft(m,responses,$("handoffTarget").value);
+ $("handoffPreview").textContent=JSON.stringify(pendingHandoff.value,null,2);
+ $("handoffOpenBtn").disabled=false;
+ say("Review the exact summary before local transfer. No response text, evidence URLs or provider request will be sent.");
+}));
+$("handoffOpenBtn").addEventListener("click",guard(()=>{
+ const m=ensure();if(!pendingHandoff)throw Error("PREVIEW_HANDOFF_FIRST");
+ const fresh=handoffDraft(m,responses,$("handoffTarget").value,pendingHandoff.value.createdAt??Date.now());
+ if(fresh.key!==pendingHandoff.key||JSON.stringify(fresh.value)!==JSON.stringify(pendingHandoff.value))throw Error("HANDOFF_CHANGED_PREVIEW_AGAIN");
+ if(!window.confirm("Transfer this displayed summary locally to the selected WPA page? Save your session first; no AI call is authorized."))return;
+ if(sessionStorage.getItem(fresh.key)!==null)throw Error("EXISTING_HANDOFF_PENDING_OPEN_TARGET_FIRST");
+ sessionStorage.setItem(fresh.key,JSON.stringify(fresh.value));location.href=fresh.path;
+}));
 lock();

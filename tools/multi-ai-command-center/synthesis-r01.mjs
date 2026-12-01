@@ -83,3 +83,12 @@ export function markdown(r){
  lines.push("","No automatic publication, source verification, knowledge ingestion or commerce.");
  return lines.join("\n")+"\n";
 }
+
+export function handoffDraft(m,responses,target,now=Date.now()){
+ const r=synthesize(m,responses);
+ if(!r.coverage.received)throw Error("RECORD_RESPONSE_BEFORE_HANDOFF");
+ const summary=["WPA Multi-AI comparison — HUMAN GATE HOLD. User-coded positions, NOT verified facts or provider authentication.","Recorded replies: "+r.coverage.received+"/"+r.coverage.selected+". Missing: "+(r.coverage.missing.join(", ")||"none"),...r.issues.map(i=>i.id+" "+i.statement+" | "+i.state+" | supports "+i.counts.supports+"; opposes "+i.counts.opposes+"; unclear "+i.counts.unclear+"; not assessed "+i.counts.not_assessed),"Review the original evidence and exact excerpts in the separately exported dossier. Do not infer truth from agreement, perform external actions or ingest these drafts as knowledge."].join("\n");
+ if(target==="virtual_sande")return {key:"wpaVirtualSandeHandoff",path:"/virtual-sande-ai.html",value:{createdAt:now,message:"Review this unverified research plan; keep Human Gate HOLD. Question: "+m.question+"\n\n"+summary,context:{page:"multi_ai",title:"WPA Multi-AI Evidence Synthesis R01",action:"review_candidate_only"}}};
+ if(target==="research_builder")return {key:"wpaResearchDraftHandoff",path:"/tools/research-output-builder/",value:{title:"Research review draft — "+m.question.slice(0,180),summary:"Research question: "+m.question+"\n\n"+summary,domain:"multi-AI comparison; evidence review pending; no publication approval"}};
+ throw Error("UNKNOWN_HANDOFF_DESTINATION");
+}

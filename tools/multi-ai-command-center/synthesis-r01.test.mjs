@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {mission,makePrompt,validateResponse,synthesize,exportSession,importSession,markdown} from "./synthesis-r01.mjs";
+import {mission,makePrompt,validateResponse,synthesize,exportSession,importSession,markdown,handoffDraft} from "./synthesis-r01.mjs";
 const m=mission({question:"Compare public protocol teaching methods.",mode:"deep",providers:["openai","claude","kimi"],issues:["A public source supports the rule."],lang:"en"});
 const r=(stance,text="Synthetic answer.",source="")=>({text,model:"synthetic",received_at:"2026-11-01T00:00:00Z",positions:[{id:"I01",stance,excerpt:stance==="not_assessed"?"":text,limitation:"Synthetic fixture only.",source,locator:source?"section 1":""}]});
 test("existing orchestrator full plan and bounded prompts",()=>{assert.equal(m.plan.council_seats.length,80);assert.ok(m.plan.wpaws_agents.length);assert.equal(m.release,"HOLD");assert.match(makePrompt(m,"claude"),/I01/);assert.throws(()=>makePrompt(m,"qwen"));});
@@ -8,3 +8,12 @@ test("disagreement, missing response and exact counts",()=>{const p=synthesize(m
 test("one answer is not consensus; missing and unclear remain explicit",()=>{assert.equal(synthesize(m,{openai:r("supports")}).issues[0].state,"INSUFFICIENT_COMPARISON");assert.equal(synthesize(m,{openai:r("supports"),claude:r("supports")}).issues[0].state,"PARTIAL_ALIGNMENT");assert.equal(synthesize(m,{openai:r("supports"),claude:r("supports"),kimi:r("unclear")}).issues[0].state,"UNRESOLVED");assert.equal(synthesize(m,{openai:r("supports"),claude:r("supports"),kimi:r("supports")}).issues[0].state,"RECORDED_ALIGNMENT_SUPPORT");});
 test("secret heuristic, wrong evidence, invalid excerpt and duplicate issue",()=>{assert.throws(()=>mission({question:"password: abcdefghijk",mode:"deep",providers:["openai"],issues:["one"]}));assert.throws(()=>validateResponse(m,"openai",r("supports","Synthetic answer.","javascript:alert(1)")));assert.throws(()=>validateResponse(m,"openai",{...r("supports"),positions:[{...r("supports").positions[0],excerpt:"invented"}]}));assert.throws(()=>mission({question:"public",mode:"deep",providers:["openai"],issues:["one","ONE"]}));});
 test("restore recomputes plan, rejects invented providers and ignores authority assertions",()=>{const raw=exportSession(m,{openai:r("supports","Synthetic answer.","https://example.org/record")});raw.mission.release="APPROVED";raw.mission.plan={};raw.responses.openai.verified=true;const x=importSession(JSON.stringify(raw));assert.equal(x.mission.release,"HOLD");assert.equal(x.mission.plan.council_seats.length,80);const p=synthesize(x.mission,x.responses);assert.equal(p.responses.openai.verified,false);assert.equal(p.responses.openai.positions[0].evidence.status,"USER_SUPPLIED_UNVERIFIED");assert.match(markdown(p),/HUMAN GATE HOLD/);assert.throws(()=>importSession(JSON.stringify({...raw,responses:{fake:r("supports")}})));});
+
+test("existing local handoff contracts transfer only bounded review summaries",()=>{
+ const answers={openai:r("supports","PRIVATE-FIXTURE-RAW-ANSWER","https://example.org/source")};
+ for(const [target,key,path] of [["virtual_sande","wpaVirtualSandeHandoff","/virtual-sande-ai.html"],["research_builder","wpaResearchDraftHandoff","/tools/research-output-builder/"]]){
+  const h=handoffDraft(m,answers,target,1234);assert.equal(h.key,key);assert.equal(h.path,path);
+  const raw=JSON.stringify(h.value);assert.match(raw,/HUMAN GATE HOLD/);assert.match(raw,/1\/3/);assert.ok(!raw.includes("PRIVATE-FIXTURE-RAW-ANSWER"));assert.ok(!raw.includes("https://example.org/source"));
+ }
+ assert.throws(()=>handoffDraft(m,{},"virtual_sande"));assert.throws(()=>handoffDraft(m,answers,"external"));
+});
