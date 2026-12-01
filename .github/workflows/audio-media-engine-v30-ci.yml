@@ -101,5 +101,8 @@ jobs:
           grep -F 'https://worldprotocolacademy-code.github.io/tools/wpa-audio-media-engine/' docs/WPA_AUDIO_MEDIA_ENGINE_REVIEW_MK.md
           test -f tools/wpa-audio-media-engine/index.html
 
+      - name: AME R01 local WAV, review manifest and growth regression
+        run: node --test audio-media-engine/ame-r01.test.cjs
+
       - name: Diff hygiene
         run: git diff --check "${{ github.event.pull_request.base.sha }}"...HEAD
