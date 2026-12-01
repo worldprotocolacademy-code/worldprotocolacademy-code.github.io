@@ -36,8 +36,34 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Install dependencies without lifecycle scripts
-        run: npm install --ignore-scripts --package-lock-only && npm ci --ignore-scripts
+      - name: Install locked dependencies without lifecycle scripts
+        run: npm ci --ignore-scripts --registry=https://registry.npmjs.org
+
+      - name: Verify locked package origin and patched Zod
+        run: |
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const lock = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
+            const manifest = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            if (lock.lockfileVersion !== 3 || manifest.dependencies.zod !== "4.6.7" || lock.packages[""].dependencies.zod !== manifest.dependencies.zod) throw Error("Zod lock mismatch");
+            const installed = JSON.parse(fs.readFileSync("node_modules/zod/package.json", "utf8"));
+            if (installed.version !== manifest.dependencies.zod) throw Error("Installed Zod mismatch");
+            for (const [name, entry] of Object.entries(lock.packages)) {
+              if (entry.resolved && (!entry.resolved.startsWith("https://registry.npmjs.org/") || !entry.integrity)) throw Error("Unexpected package origin: " + name);
+              if ((name === "node_modules/zod" || name.endsWith("/node_modules/zod")) && entry.version !== manifest.dependencies.zod) throw Error("Unexpected Zod version: " + name);
+            }
+            console.log("PASS installed Zod " + installed.version + " matches npm lock; all resolved packages have registry origin and integrity");
+          '
+          git diff --exit-code -- package-lock.json
+
+      - name: Audit production dependency tree
+        run: npm audit --omit=dev --audit-level=high --registry=https://registry.npmjs.org
+
+      - name: Audit complete dependency tree
+        run: npm audit --audit-level=high --registry=https://registry.npmjs.org
+
+      - name: Run Zod compatibility and security regression tests
+        run: npm test
 
       - name: Verify backend remains fail-closed in source config
         run: |
