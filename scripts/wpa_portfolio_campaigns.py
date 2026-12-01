@@ -8,8 +8,8 @@ import argparse
 import json
 import re
 from pathlib import Path
-from urllib.parse import urlencode, urlsplit
-from wpa_discoverability import ROOT, catalog_links
+from urllib.parse import urlencode, urlsplit, urlunsplit
+from wpa_discoverability import ROOT, catalog_links, valid_record_destination
 
 CHANNELS = ("linkedin", "facebook", "instagram", "youtube", "tiktok", "x")
 BOOKS = {"Monograph", "Handbook", "Textbook", "Casebook"}
@@ -37,10 +37,13 @@ PRODUCT_CHECKS = {
     }
 }
 
-def safe_url(url):
-    if not isinstance(url,str): return False
+def campaign_url(url, channel, rid):
     u=urlsplit(url)
-    return u.scheme=="https" and u.netloc=="worldprotocolacademy.mk" and bool(re.fullmatch(r"/scholar/[a-z0-9-]+\.html",u.path)) and not u.query and not u.fragment
+    return urlunsplit((u.scheme,u.netloc,u.path,urlencode({
+        "utm_source":channel,"utm_medium":"organic_social",
+        "utm_campaign":"wpa_global_reach_001" if rid=="PN-004" else "wpa_portfolio_"+rid.lower().replace("-","_"),
+        "utm_content":"pn004_victory_frame" if rid=="PN-004" else "reading_candidate"
+    }),u.fragment))
 
 def draft_record(r):
     rid=r["id"]
@@ -49,12 +52,10 @@ def draft_record(r):
         "Тема за стручна дискусија: "+r["title_mk"],
         "A topic for professional discussion: "+r["title_en"],
         "researchers / practitioners in protocol, diplomacy and public communication"))
-    verified=r["status"]=="SOURCE_METADATA_MATCH" and safe_url(r["url"])
+    verified=valid_record_destination(r)
     is_book=r["kind"] in BOOKS
     # Only exact source-matched canonical URLs can be used in an actionable draft.
-    links={c:r["url"]+"?"+urlencode({"utm_source":c,"utm_medium":"organic_social",
-           "utm_campaign":"wpa_global_reach_001" if rid=="PN-004" else "wpa_portfolio_"+rid.lower().replace("-","_"),"utm_content":"pn004_victory_frame" if rid=="PN-004" else "reading_candidate"})
-           for c in CHANNELS} if verified else {}
+    links={c:campaign_url(r["url"],c,rid) for c in CHANNELS} if verified else {}
     identifier=("DOI "+r["doi"]) if r.get("doi") else ("ISBN "+r["isbn"] if r.get("isbn") else rid)
     # No inference of open access, publisher permissions, peer review or commercial rights.
     if is_book:
@@ -74,7 +75,7 @@ def draft_record(r):
         "record_id":rid,"kind":r["kind"],"title_mk":r["title_mk"],"title_en":r["title_en"],
         "year":r["year"],"doi":r["doi"],"isbn":r["isbn"],
         "source_metadata":r["source_metadata"],"priority":rank,"audience_proposal":audience,
-        "metadata_status":r["status"],"issues":r["issues"],"canonical_url":r["url"] if verified else None,
+        "metadata_status":r["status"],"destination_kind":r["destination_kind"],"issues":r["issues"],"canonical_url":r["url"] if verified else None,
         "status":"HUMAN_REVIEW_PENDING" if verified else "NEEDS_VERIFICATION",
         "external_indexing":"UNVERIFIED","publication_permission":"NOT_CHECKED",
         "copy_basis":"Title and bibliographic identifiers only; no new factual interpretation of full text.",
@@ -130,9 +131,10 @@ def self_test():
         if r["status"]=="NEEDS_VERIFICATION":
             assert r["suggested_wave"] is None and r["canonical_url"] is None and not r["draft"]["links_by_channel"]
         else:
-            assert safe_url(r["canonical_url"]) and len(r["draft"]["links_by_channel"])==len(CHANNELS)
+            assert valid_record_destination({"id":r["record_id"],"url":r["canonical_url"],"status":r["metadata_status"]}) and len(r["draft"]["links_by_channel"])==len(CHANNELS)
             for c,u in r["draft"]["links_by_channel"].items():
-                assert u.startswith(r["canonical_url"]+"?") and "utm_source="+c in u
+                target=urlsplit(r["canonical_url"]); actual=urlsplit(u)
+                assert (actual.scheme,actual.netloc,actual.path,actual.fragment)==(target.scheme,target.netloc,target.path,target.fragment) and "utm_source="+c in actual.query
     assert all(sum(r["suggested_wave"]==i for r in rows)<=3 for i in range(1,len(rows)+1))
     assert next(r for r in rows if r["record_id"]=="AC-006")["commercial_route"]["status"]=="HOLD_UNPUBLISHED_PRODUCT"
     assert next(r for r in rows if r["record_id"]=="WP-009")["status"]=="NEEDS_VERIFICATION"
