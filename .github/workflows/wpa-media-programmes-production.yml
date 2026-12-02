@@ -44,6 +44,11 @@ on:
         description: Source-reviewed Macedonian KEEP/DROP JSON bound to the draft SHA-256
         required: false
         type: string
+      prepare_review_pr:
+        description: After editorial validation, prepare a protected web-pack PR (never merge)
+        required: false
+        default: false
+        type: boolean
   pull_request:
     paths:
       - 'scripts/generate_wpa_media_programmes.py'
@@ -257,11 +262,10 @@ jobs:
 
       - name: Record editorial findings before archiving
         if: ${{ steps.mode.outputs.value == 'daily' || steps.mode.outputs.value == 'all' }}
-        continue-on-error: true
         run: python scripts/wpa_news_editorial_qc.py audit --web wpa-media-output/web --report wpa-media-output/editorial-report.json --report-only
 
       - name: Archive draft and editorial findings
-        if: ${{ steps.mode.outputs.value != 'skip' }}
+        if: ${{ !cancelled() && steps.mode.outputs.value != 'skip' && steps.mode.outputs.value != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: wpa-media-${{ steps.mode.outputs.value }}-${{ github.run_number }}
@@ -347,3 +351,55 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 14
+
+  editorial-review-pr:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.mode == 'editorial' && inputs.prepare_review_pr }}
+    needs: editorial-preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      actions: write
+      checks: read
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: wpa-news-editorial-candidate-${{ github.run_number }}
+          path: .wpa-reviewed-candidate
+      - name: Verify current corrected pack and prepare owner review only
+        env:
+          GH_TOKEN: ${{ secrets.WPA_AUTOMATION_TOKEN || github.token }}
+          PUBLISH_BRANCH_PREFIX: wpa-news-daily
+          PUBLISH_REQUIRE_HUMAN_GATE: '1'
+          PUBLISH_GIT_NAME: wpa-news-production-bot
+          PUBLISH_FILES: media/news/production/latest.json media/news/production/status.json media/news/production/teleprompter.md media/news/production/transcript.md media/news/production/captions.vtt media/news/production/shorts.json media/news/production/video-description.md media/news/production/social-copy.md
+          PUBLISH_BODY: Source-bound corrected editorial candidate. Current date, output hashes and editorial preflight checked. Owner review required; no automatic merge, audio, video or external delivery.
+        run: |
+          set -euo pipefail
+          day="$(TZ=Europe/Skopje date +%F)"
+          export PUBLISH_TITLE="WPA NEWS daily Human-Gate production pack · $day"
+          web=.wpa-reviewed-candidate/web
+          python scripts/wpa_news_release.py verify-web "$web" --expected-date "$day"
+          python scripts/wpa_news_editorial_qc.py audit --web "$web" --report .wpa-reviewed-candidate/rechecked.json
+          pending="$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open --limit 500 --json title,headRefName,url | jq -r --arg title "$PUBLISH_TITLE" '.[] | select(.title == $title and (.headRefName | startswith("automation/wpa-news-daily-"))) | .url')"
+          if [[ -n "$pending" ]]; then
+            echo "Existing review must be resolved by the owner: $pending"
+            exit 1
+          fi
+          if python scripts/wpa_news_release.py verify-web media/news/production --expected-date "$day"; then
+            echo "Today already has an integrity-verified web pack; no duplicate review."
+            exit 1
+          fi
+          for file in latest.json status.json teleprompter.md transcript.md captions.vtt shorts.json video-description.md social-copy.md; do
+            cp "$web/$file" "media/news/production/$file"
+          done
+          python scripts/wpa_news_release.py verify-web media/news/production --expected-date "$day"
+          bash scripts/publish_protected_main.sh
