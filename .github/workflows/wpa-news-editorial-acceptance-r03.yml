@@ -1,0 +1,69 @@
+name: WPA NEWS R03 isolated editorial acceptance (one-off)
+on:
+  push:
+    branches: [review/wpa-news-editorial-20261202-r03]
+    paths:
+      - '.github/workflows/wpa-news-editorial-acceptance-r03.yml'
+      - 'tests/fixtures/wpa-news-editorial-20261202-r03.json'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/review/wpa-news-editorial-20261202-r03'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Retrieve immutable public-source preview data
+        uses: actions/download-artifact@v4
+        with:
+          name: wpa-news-live-preview-114
+          run-id: '46844249630'
+          github-token: ${{ github.token }}
+          path: .wpa-editorial-source
+      - name: Verify exact input bytes and rebuild with canonical editorial modules
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(TZ=Europe/Skopje date +%F)" = "2026-12-02"
+          raw=.wpa-editorial-source/site/media/news/production/latest.json
+          review=tests/fixtures/wpa-news-editorial-20261202-r03.json
+          printf '%s  %s\n' 'cc1c559f4331731f80bbf7198d63deb87903250409ebb6b50c9a9de284ff4c7c' "$raw" '5328d0b8d9d480e59e967263350982a53b91e556489abf393f28c254b4e490c8' "$review" | sha256sum -c -
+          python scripts/wpa_news_release.py verify-web .wpa-editorial-source/site/media/news/production
+          python scripts/wpa_news_editorial_qc.py apply --draft "$raw" --review "$review" --out .wpa-news-r03-check
+          python scripts/materialize_wpa_news_web.py --repo-root . --input-dir .wpa-news-r03-check --output-dir .wpa-news-r03-check/site/media/news/production
+          python scripts/wpa_news_release.py verify-web .wpa-news-r03-check/site/media/news/production
+          python scripts/wpa_news_editorial_qc.py audit --web .wpa-news-r03-check/site/media/news/production --report .wpa-news-r03-check/editorial-report.json
+      - name: Verify corrected edition in real Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp media/news/index.html media/news/app.js .wpa-news-r03-check/site/media/news/
+          python -m http.server 8136 --bind 127.0.0.1 --directory .wpa-news-r03-check/site >/tmp/wpa-news-r03.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..20}; do
+            curl -fsS http://127.0.0.1:8136/media/news/ >/dev/null && break
+            sleep 0.5
+          done
+          chrome="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$chrome"
+          "$chrome" --headless --no-sandbox --disable-dev-shm-usage --virtual-time-budget=10000 --dump-dom http://127.0.0.1:8136/media/news/ > .wpa-news-r03-check/browser.html
+          grep -Fq 'ДЕНЕШЕН ПАКЕТ' .wpa-news-r03-check/browser.html
+          echo 'PASS: corrected current-day pack displayed; human source review and release remain pending'
+      - name: Archive validation candidate only
+        uses: actions/upload-artifact@v4
+        with:
+          name: wpa-news-editorial-r03-validated
+          path: .wpa-news-r03-check/**
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
