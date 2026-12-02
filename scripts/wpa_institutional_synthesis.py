@@ -145,7 +145,7 @@ def synthesize(policy, registry, inventory, audit, previous=None):
     if not audit_valid:
         add("EXISTING_AUDIT_BLOCKED", "governance", "P0", "BLOCKED",
             "Existing self-correction audit did not pass; stop candidate release.", 
-            [{"source":AUDITOR,"returncode":audit.get("audit_returncode"),"protected_failures":audit.get("protected_failures",[])}])
+            [{"source":AUDITOR,"returncode":audit.get("audit_returncode"),"protected_failures":audit.get("protected_failures",[]),"state":audit.get("state"),"status":audit.get("status"),"reason":audit.get("reason"),"symbols":symbols_report}])
     for finding in audit.get("findings",[]) if isinstance(audit.get("findings"), list) else []:
         if not isinstance(finding,dict):
             raise ValueError("Malformed audit finding")
@@ -246,7 +246,10 @@ def run_audit(root,prepare):
             raise ValueError("Audit response is not an object")
     except (ValueError,TypeError):
         report={"status":"BLOCKED","reason":"Existing audit returned invalid structured output"}
-    # A child must not supply the parent-owned process result.\n    if "audit_returncode" in report:\n        report={"status":"BLOCKED","reason":"Child supplied reserved audit_returncode"}\n    report["audit_returncode"]=result.returncode
+    # A child must not supply the parent-owned process result.
+    if "audit_returncode" in report:
+        report={"status":"BLOCKED","reason":"Child supplied reserved audit_returncode"}
+    report["audit_returncode"]=result.returncode
     return report
 
 def main(argv=None):
