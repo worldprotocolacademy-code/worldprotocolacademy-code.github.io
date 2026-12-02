@@ -123,11 +123,30 @@ def synthesize(policy, registry, inventory, audit, previous=None):
             add("MISSING_SOURCE:"+str(item["path"]), item.get("domain","governance"),
                 "P0" if item.get("mandatory_governance") else "P1", "BLOCKED",
                 "Local source unavailable; no live-service failure is inferred.", [item])
-    if audit.get("status") == "BLOCKED" or audit.get("audit_returncode",0):
+    # The child uses state for success and status for errors. Both the
+    # process exit and the structured contract must independently pass.
+    symbols_report = audit.get("symbols")
+    audit_valid = (
+        audit.get("engine") == "WPA_SELF_CORRECTION_R01"
+        and audit.get("state") == "REVIEW_CANDIDATE"
+        and "status" not in audit
+        and type(audit.get("audit_returncode")) is int
+        and audit["audit_returncode"] == 0
+        and not audit.get("protected_failures")
+        and isinstance(audit.get("findings"), list)
+        and all(type(audit.get(k)) is int and audit[k] > 0 for k in
+                ("protected_files_verified", "publication_projections_checked", "active_text_targets"))
+        and type(audit.get("repository_candidate_count")) is int
+        and audit["repository_candidate_count"] >= 0
+        and isinstance(symbols_report, dict)
+        and symbols_report.get("status") in
+            ("PASS", "CANDIDATES_VERIFIED_IN_COPY", "DEPENDENCY_PENDING")
+    )
+    if not audit_valid:
         add("EXISTING_AUDIT_BLOCKED", "governance", "P0", "BLOCKED",
             "Existing self-correction audit did not pass; stop candidate release.", 
-            [{"source":AUDITOR,"returncode":audit.get("audit_returncode"),"protected_failures":audit.get("protected_failures",[])}])
-    for finding in audit.get("findings",[]):
+            [{"source":AUDITOR,"returncode":audit.get("audit_returncode"),"protected_failures":audit.get("protected_failures",[]),"state":audit.get("state"),"status":audit.get("status"),"reason":audit.get("reason"),"symbols":symbols_report}])
+    for finding in audit.get("findings",[]) if isinstance(audit.get("findings"), list) else []:
         if not isinstance(finding,dict):
             raise ValueError("Malformed audit finding")
         rule, path = finding.get("rule","UNKNOWN"), finding.get("path","")
@@ -142,7 +161,7 @@ def synthesize(policy, registry, inventory, audit, previous=None):
         add("CANONICAL_PROJECTION_DRIFT","academic","P1","CANDIDATE_REVIEW",
             "Existing canonical generator detected or prepared projection differences. Review the candidate manifest and rerun domain tests.",
             [{"source":AUDITOR,"candidate_count":audit["repository_candidate_count"]}])
-    symbols=audit.get("symbols",{})
+    symbols=symbols_report if isinstance(symbols_report, dict) else {}
     if symbols.get("status") not in ("PASS","CANDIDATES_VERIFIED_IN_COPY"):
         add("SYMBOLS_REGISTER_DEPENDENCY","symbols","P2" if symbols.get("status")=="DEPENDENCY_PENDING" else "P1",
             "DEPENDENCY_PENDING","Factographic register/guard is absent or not verified. Use the reviewed adapter, not unbounded rewriting.",[symbols])
@@ -208,17 +227,28 @@ def collect_inventory(root,policy,registry):
             inventory.append(r)
     return sorted(inventory,key=lambda x:(x.get("domain",""),str(x["path"]),x.get("module","")))
 
+def reject_duplicate_keys(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate audit JSON key: " + key)
+        result[key] = value
+    return result
+
 def run_audit(root,prepare):
     command=[sys.executable,"-B",str(checked_path(root,AUDITOR)),"--root",str(root)]
     if prepare is not None:
         command += ["--prepare",str(prepare)]
     result=subprocess.run(command,cwd=root,capture_output=True,text=True,timeout=180)
     try:
-        report=json.loads(result.stdout)
+        report=json.loads(result.stdout, object_pairs_hook=reject_duplicate_keys)
         if not isinstance(report,dict):
             raise ValueError("Audit response is not an object")
     except (ValueError,TypeError):
         report={"status":"BLOCKED","reason":"Existing audit returned invalid structured output"}
+    # A child must not supply the parent-owned process result.
+    if "audit_returncode" in report:
+        report={"status":"BLOCKED","reason":"Child supplied reserved audit_returncode"}
     report["audit_returncode"]=result.returncode
     return report
 
