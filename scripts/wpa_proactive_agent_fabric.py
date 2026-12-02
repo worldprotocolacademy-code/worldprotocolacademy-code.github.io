@@ -8,6 +8,7 @@ import urllib.error
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
+from wpa_discoverability import agent_reference_context
 
 AGENTS = {
     "grok": {
@@ -108,7 +109,7 @@ def classify_gate(task):
 
 def build_prompt(agent, task, evidence):
     role = AGENTS[agent]["role"]
-    return "ROLE: %s\nTASK: %s\nEVIDENCE PACKET:\n%s\nReturn a bounded specialist review." % (role, task, evidence[:24000])
+    return "ROLE: %s\nTASK: %s\nEVIDENCE PACKET:\n%s\nReturn a bounded specialist review." % (role, task, evidence[:24000]) + agent_reference_context(task)
 
 def run(task, evidence, dry_run=False):
     gate = classify_gate(task)
