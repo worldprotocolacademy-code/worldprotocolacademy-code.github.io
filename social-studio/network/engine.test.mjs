@@ -37,7 +37,8 @@ test('NEWS stale, invalid and current candidates all HOLD',()=>{
 const input={title:'Protocol and diplomacy',core:'Protocol research and responsible artificial intelligence.',source:'https://worldprotocolacademy.mk/institute/',language:'en',channels:['linkedin','signal','youtube','researchgate']};
 test('draft retains exact core, source and language and flags all review',()=>{
  const p=draftPackage(input,matrix,policy);assert.equal(p.factual_core,input.core);assert.equal(p.language,'en');assert.equal(p.variants.length,4);
- assert(p.variants.every(v=>v.draft_text.includes(input.core)&&v.draft_text.includes(input.source)&&v.review_required));
+ const expectedText=[input.title,input.core,new URL(input.source).href].join('\n\n');
+ for(const variant of p.variants){assert.equal(variant.draft_text,expectedText);assert.equal(variant.review_required,true);}
  assert(p.variants.some(v=>v.format_review.startsWith('OPT_IN_CHANNEL')));assert(p.variants.some(v=>v.format_review.startsWith('MEDIA_REVIEW')));
  assert.equal(p.state,'HUMAN_REVIEW_PENDING');assert.equal(p.automatic_publication,false);assert.equal(p.automatic_messaging,false);
 });

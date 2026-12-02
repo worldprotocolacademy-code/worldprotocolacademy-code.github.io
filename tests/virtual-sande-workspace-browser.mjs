@@ -12,8 +12,9 @@ const server=createServer(async(req,res)=>{
   const path=new URL(req.url,'http://localhost').pathname;
   if(!allowed.has(path)){res.writeHead(404);return res.end();}
   const file=resolve(process.cwd(),'.'+path+(path.endsWith('/')?'index.html':''));
-  res.writeHead(200,{'Content-Type':path.endsWith('/')?'text/html; charset=utf-8':'text/javascript; charset=utf-8','Cache-Control':'no-store'});res.end(await readFile(file));
- }catch(e){res.writeHead(500);res.end(String(e));}
+  const contents=await readFile(file);
+  res.writeHead(200,{'Content-Type':path.endsWith('/')?'text/html; charset=utf-8':'text/javascript; charset=utf-8','Cache-Control':'no-store'});res.end(contents);
+ }catch(e){console.error('Workspace browser test server error:',e);res.writeHead(500,{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'});res.end('Internal Server Error');}
 });
 async function suite(){
  const $=id=>document.getElementById(id);

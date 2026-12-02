@@ -28,7 +28,9 @@ test('exact hash-bound candidate produces ten registered channel drafts, not pub
  const result=await buildNewsHandoff(encode(fixture()),opts);
  assert.equal(result.channel_drafts.length,10);assert.equal(result.state,'HUMAN_REVIEW_PENDING');assert.equal(result.automatic_publication,false);assert.equal(result.automatic_messaging,false);
  assert.equal(result.stories[0].facts_mk,fact);assert.equal(result.stories[0].wpa_analysis_mk,analysis);assert(result.stories[0].topic_candidates.includes('artificial_intelligence'));
- assert.equal(result.channel_drafts[0].channel,'linkedin');assert(result.channel_drafts.every(x=>x.text_blocks[0].text.includes(fact)&&x.text_blocks[0].text.includes(analysis)&&x.text_blocks[0].text.includes(original)));
+ const expectedText=['ФАКТИ — Fixture source',fact,'WPA АНАЛИЗА',analysis,'Оригинален извор: '+original,'Извор за проверка: '+original].join('\n');
+ assert.equal(result.channel_drafts[0].channel,'linkedin');
+ for(const draft of result.channel_drafts){assert.equal(draft.text_blocks.length,1);assert.equal(draft.text_blocks[0].text,expectedText);}
  assert(result.channel_drafts.some(x=>x.channel==='signal'&&x.format==='MANUAL_GROUP'));assert(result.unregistered_channels.some(x=>x.id==='rumble'));
 });
 test('stable daily delivery keys, distinct revision hashes, no durable delivery claim',async()=>{const a=await buildNewsHandoff(encode(fixture()),opts);const f=fixture();f.pack.title='Revised title';const b=await buildNewsHandoff(encode(f),opts);assert.deepEqual(a.channel_drafts.map(d=>d.delivery_key),b.channel_drafts.map(d=>d.delivery_key));assert.notEqual(a.manifest_sha256,b.manifest_sha256);});
