@@ -1,0 +1,24 @@
+name: WPA Diplomatic Analysis Lab R01 CI
+on:
+  pull_request:
+    paths:
+      - 'wpaws/diplomatic-analysis-lab/**'
+      - 'diplomatic-analysis-lab/**'
+      - 'scripts/test_wpa_dal_r01.cjs'
+      - 'docs/WPA_DIPLOMATIC_ANALYSIS_GROWTH_R01.md'
+      - '.github/workflows/wpa-dal-r01-ci.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Offline evidence, queue, campaign and syntax regression
+        run: node --test scripts/test_wpa_dal_r01.cjs
