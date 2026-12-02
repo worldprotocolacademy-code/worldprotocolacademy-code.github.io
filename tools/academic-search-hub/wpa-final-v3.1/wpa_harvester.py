@@ -18,7 +18,7 @@ def write_basic_reports():
         ("WPA_External_Link_Report.html", "WPA External Link Report"),
         ("WPA_Search_Hub_Report.html", "WPA Search Hub Report"),
     ]:
-        (out / name).write_text(f"<html><body><h1>{title}</h1><p>STAGING READY test report.</p></body></html>", encoding="utf-8")
+        (out / name).write_text(f"<html><body><h1>{title}</h1><p>Synthetic staging smoke report only; no external retrieval or independent source verification.</p></body></html>", encoding="utf-8")
 
 def main():
     parser = argparse.ArgumentParser(description="WPA Academic Harvester v3.1 — STAGING READY")
@@ -34,10 +34,12 @@ def main():
         print(f"Sources mapped: {len(connectors.get('sources', {}))}")
         return
 
+    if args.query is not None or args.full:
+        parser.error("Automated retrieval is not implemented. Use wpa_search_hub.py for external discovery or the R01 local evidence ledger.")
     db = WPAStateDB()
     auth = AuthorityEngine()
 
-    if args.test or args.query or args.full:
+    if args.test:
         sample = {
             "title": args.query or "protocol diplomacy",
             "year": 2026,
