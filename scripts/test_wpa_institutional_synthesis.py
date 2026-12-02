@@ -1,8 +1,10 @@
 import copy
 import tempfile
 import unittest
+from unittest.mock import patch
+from subprocess import CompletedProcess
 from pathlib import Path
-from wpa_institutional_synthesis import DENY, affected, validate_policy, synthesize, collect_inventory, path_record, fingerprint
+from wpa_institutional_synthesis import DENY, affected, validate_policy, synthesize, collect_inventory, path_record, fingerprint, run_audit
 
 class SynthesisTests(unittest.TestCase):
     def setUp(self):
@@ -69,6 +71,24 @@ class SynthesisTests(unittest.TestCase):
                 audit = dict(self.audit)
                 del audit[key]
                 self.assertEqual(self.run_report(audit)["status"], "BLOCKED")
+
+    def test_child_process_exit_is_captured_and_cannot_be_spoofed(self):
+        import json
+        payload = dict(self.audit)
+        del payload["audit_returncode"]
+        with patch("wpa_institutional_synthesis.checked_path", return_value=Path("audit.py")):
+            for code in (0, 1, -9):
+                with self.subTest(code=code), patch("wpa_institutional_synthesis.subprocess.run",
+                        return_value=CompletedProcess([], code, json.dumps(payload), "")):
+                    report = run_audit(Path("."), None)
+                    self.assertEqual(report["audit_returncode"], code)
+                    self.assertEqual(self.run_report(report)["status"],
+                                     "REVIEW_CANDIDATE" if code == 0 else "BLOCKED")
+            for raw in ('{"state":"REVIEW_CANDIDATE","state":"BLOCKED"}',
+                        json.dumps(dict(payload, audit_returncode=0)), "not json"):
+                with patch("wpa_institutional_synthesis.subprocess.run",
+                        return_value=CompletedProcess([], 0, raw, "")):
+                    self.assertEqual(self.run_report(run_audit(Path("."), None))["status"], "BLOCKED")
 
     def test_missing_governance_blocks(self):
         self.inventory[0].update(status="SOURCE_MISSING_OR_UNAVAILABLE",mandatory_governance=True)
