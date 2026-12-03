@@ -294,12 +294,16 @@ jobs:
           grep -F 'SOURCE · publisher/author · date · Original source' media/index.html
           echo "Launch UI gates: PASS"
 
-      - name: Validate service worker launch assets
+      - name: Validate service worker launch assets and current-policy boundary
         shell: bash
         run: |
-          grep -F "/media/data/visual-rights-policy.json" media/sw.js
-          grep -F "/media/data/morning-launch.json" media/sw.js
-          echo "PWA launch cache gates: PASS"
+          # Policy decisions must never be served from an offline shell.
+          # Exercise the installed worker, including exact shell assets,
+          # failed installs, cache eviction, and network-only policy requests.
+          node --test tests/wpa-media-offline.test.cjs
+          grep -F 'await json("/media/data/visual-rights-policy.json")' media/app.js
+          grep -F 'await json("/media/data/morning-launch.json")' media/app.js
+          echo "PWA launch shell and network-only policy gates: PASS"
 
       - name: Result
         run: |
