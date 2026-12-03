@@ -73,3 +73,8 @@ The first-pilot rundown is OPEN → LEAD → PROTOCOL → DIPLOMACY → SECURITY
 `/media/data/visual-rights-policy.json` governs all still images, video, graphics and AI illustrations. Third-party visuals need a visible source strip and a documented lawful-use basis. Official embeds/original links are preferred over re-upload. Agency photography/video is not reused without an applicable licence or permission. Archive, illustration and AI-generated visuals are explicitly labelled. Public availability is not treated as an open licence.
 
 For the first pilot, no automatic external posting is claimed. Human Gate approval prepares the package; actual distribution remains manual or requires a separately authorised adapter and verified delivery result.
+
+
+## Offline shell · 3 December 2026
+
+After one successful online visit to `/media/` and service-worker activation, the versioned public shell (aggregator, Audio Library, NEWS and Protocol TV pages, their exact script/style URLs, manifest and logo) can open offline. Live Journal data, `/media/data/` policies/catalogues, `/media/news/production/` manifests/files, explicit no-store requests and non-allowlisted resources are not served from the WPA Media cache. Offline is HOLD, not a fresh or empty feed; filter changes cannot erase the HOLD. Reconnection requests a new live packet. Audio and programme release remain Human-Gated. A first visit with no connection, browser cache eviction, and pages outside this scope are not guaranteed. The worker activates normally after older controlled tabs close; each future shell change must bump CACHE and the changed asset query versions together. Do not use skipWaiting to mix releases.
