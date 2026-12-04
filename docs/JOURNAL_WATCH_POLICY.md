@@ -51,3 +51,6 @@ All AI-assisted text must be reviewed by a human editor before publication.
 ## Security-sensitive topics
 
 Security, defence diplomacy, crisis communication and state-protocol topics require additional human review before being converted into calls, briefs or articles.
+
+## R01 conservative editorial triage (candidate)
+Keep JW2.3 compatibility and a separate editorial_triage_version JW-R01. A title-level rule is only a proposal, not evidence of relevance. Unclear, multi-track, summary-only and unknown or invalid publication-date cases remain visible under classification_review. A legacy discipline is a provisional route, never confirmation. Academic infrastructure remains a support track. Local review states are not acceptance or peer review. The frontend validates paired topic/queue identity and provenance, distinguishes stale/out-of-sync snapshots, retains the last validated snapshot on failed reload, and exports its provenance. Neither new dates nor new topics are invented.
