@@ -7,6 +7,10 @@ on:
       - '.github/workflows/wpa-journal-watch.yml'
       - '.github/workflows/watch-recovery-ci.yml'
       - 'tools/wpa-watch/aggregate.mjs'
+      - 'tools/wpa-watch/item-identity.mjs'
+      - 'tools/wpa-watch/item-identity.test.mjs'
+      - 'tools/wpa-watch/items.json'
+      - 'tools/wpa-watch/status.json'
       - 'tools/wpa-watch/classification.mjs'
       - 'tools/wpa-watch/feeds.json'
       - 'tools/wpa-watch/rss-config.json'
@@ -41,6 +45,18 @@ jobs:
           node --check tools/wpa-watch/aggregate.mjs
           node --check tools/wpa-watch/classification.mjs
           node --check generate-journal-watch.mjs
+
+      - name: Stable article identities and candidate acceptance
+        run: |
+          node --test tools/wpa-watch/item-identity.test.mjs
+          node --input-type=module - <<'NODE'
+          import fs from 'node:fs';
+          import { assertWatchIdentities, WATCH_IDENTITY_POLICY } from './tools/wpa-watch/item-identity.mjs';
+          const items=JSON.parse(fs.readFileSync('tools/wpa-watch/items.json','utf8'));
+          const status=JSON.parse(fs.readFileSync('tools/wpa-watch/status.json','utf8'));
+          if(status.item_identity_policy!==WATCH_IDENTITY_POLICY || status.items_total!==items.length) throw new Error('Watch identity policy/count mismatch');
+          assertWatchIdentities(items);
+          NODE
 
       - name: Feed policy and configuration
         run: |
