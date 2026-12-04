@@ -113,6 +113,8 @@ def build_prompt(agent, task, evidence):
 
 def run(task, evidence, dry_run=False):
     gate = classify_gate(task)
+    if not dry_run and gate != "HG1":
+        raise ValueError("HOLD: provider task outside bounded HG1 scope")
     run_id = "wpaf-" + uuid.uuid4().hex[:12]
     result = {
         "schema":"wpa-proactive-agent-run/1.0",

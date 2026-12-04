@@ -48,6 +48,7 @@ jobs:
           python -m py_compile scripts/generate_wpa_institute_daily.py
           python scripts/generate_wpa_institute_daily.py --self-test
           node --check institute/daily/app.js
+          node --test scripts/wpa-truth-trust.test.mjs
 
   generate:
     if: ${{ github.event_name != 'pull_request' }}

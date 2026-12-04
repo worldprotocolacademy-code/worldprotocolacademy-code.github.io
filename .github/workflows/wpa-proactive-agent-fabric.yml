@@ -4,6 +4,11 @@ on:
   pull_request:
     paths:
       - "scripts/wpa_proactive_agent_fabric.py"
+      - "scripts/wpa_proactive_production.py"
+      - "tests/test_wpa_proactive_production.py"
+      - "data/wpa-proactive-production-policy.json"
+      - "data/wpa-bounded-algorithmic-learning.json"
+      - "data/social/network-policy.json"
       - "data/wpa-proactive-agent-fabric.json"
       - ".github/workflows/wpa-proactive-agent-fabric.yml"
   workflow_dispatch:
@@ -28,8 +33,12 @@ jobs:
           python-version: "3.12"
       - name: Self-test governance and provider fail-closed behaviour
         run: python scripts/wpa_proactive_agent_fabric.py --self-test
+      - name: Deterministic six-field production tests
+        run: python -m unittest discover -s tests -p test_wpa_proactive_production.py -v
       - name: Dry-run provider availability
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
+          WPA_TASK: ${{ github.event.inputs.task || 'Prepare the WPA Institute daily research and editorial review packet.' }}
           WPA_GROK_API_KEY: ${{ secrets.WPA_GROK_API_KEY }}
           WPA_GROK_API_URL: ${{ secrets.WPA_GROK_API_URL }}
           WPA_GROK_MODEL: ${{ secrets.WPA_GROK_MODEL }}
@@ -45,17 +54,19 @@ jobs:
           WPA_HARVEY_API_KEY: ${{ secrets.WPA_HARVEY_API_KEY }}
           WPA_HARVEY_API_URL: ${{ secrets.WPA_HARVEY_API_URL }}
           WPA_HARVEY_MODEL: ${{ secrets.WPA_HARVEY_MODEL }}
-        run: python scripts/wpa_proactive_agent_fabric.py --dry-run --task "${{ github.event.inputs.task || 'Prepare the WPA Institute daily research and editorial review packet.' }}" --output proactive-agent-dryrun.json
+        run: python scripts/wpa_proactive_agent_fabric.py --dry-run --task "$WPA_TASK" --output proactive-agent-dryrun.json
       - name: Report sanitized provider availability
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: python -c 'import json; d=json.load(open("proactive-agent-dryrun.json",encoding="utf-8")); print("PROVIDER_DRY_RUN", json.dumps(d["summary"], ensure_ascii=False)); print("HUMAN_GATE", json.dumps(d["human_gate"], ensure_ascii=False)); print("STATES", json.dumps({k:v["state"] for k,v in d["agents"].items()}, ensure_ascii=False))'
       - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
           name: wpa-proactive-agent-dryrun
           path: proactive-agent-dryrun.json
           retention-days: 7
 
   governed-run:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.WPA_PROACTIVE_PROVIDER_CALLS_ENABLED == 'true'
     needs: validate
     runs-on: ubuntu-latest
     steps:
@@ -65,6 +76,7 @@ jobs:
           python-version: "3.12"
       - name: Run configured provider seats
         env:
+          WPA_TASK: ${{ github.event.inputs.task || 'Prepare the WPA Institute daily research and editorial review packet.' }}
           WPA_GROK_API_KEY: ${{ secrets.WPA_GROK_API_KEY }}
           WPA_GROK_API_URL: ${{ secrets.WPA_GROK_API_URL }}
           WPA_GROK_MODEL: ${{ secrets.WPA_GROK_MODEL }}
@@ -80,9 +92,37 @@ jobs:
           WPA_HARVEY_API_KEY: ${{ secrets.WPA_HARVEY_API_KEY }}
           WPA_HARVEY_API_URL: ${{ secrets.WPA_HARVEY_API_URL }}
           WPA_HARVEY_MODEL: ${{ secrets.WPA_HARVEY_MODEL }}
-        run: python scripts/wpa_proactive_agent_fabric.py --task "${{ github.event.inputs.task }}" --output proactive-agent-run.json
+        run: python scripts/wpa_proactive_agent_fabric.py --task "$WPA_TASK" --output proactive-agent-run.json
       - uses: actions/upload-artifact@v4
         with:
           name: wpa-proactive-agent-human-gate-packet
           path: proactive-agent-run.json
+          retention-days: 30
+
+  produce-review-candidates:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.WPA_PROACTIVE_PRODUCTION_ENABLED == 'true' && vars.WPA_PROACTIVE_PRODUCTION_PAUSED != 'true' && vars.WPA_PROACTIVE_PUBLIC_SOURCE_ARTIFACTS_APPROVED == 'true'
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    concurrency:
+      group: wpa-proactive-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Produce source-bound six-field review bundle
+        run: python scripts/wpa_proactive_production.py --output "$RUNNER_TEMP/wpa-proactive-review"
+      - name: Archive public-source draft candidates and coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wpa-proactive-production-${{ github.run_id }}
+          path: ${{ runner.temp }}/wpa-proactive-review/
+          if-no-files-found: warn
           retention-days: 30

@@ -571,6 +571,7 @@
     panel.querySelector('.wpa-public-vs-close').before(expand);
     expand.onclick=function(){var enabled=panel.classList.toggle('wpa-vs-expanded');expand.setAttribute('aria-pressed',String(enabled));};
     var chatTools=panel.querySelector('.wpa-public-vs-tools');
+    var workspace=document.createElement('a');workspace.href='/tools/virtual-sande/workspace/';workspace.className='wpa-public-vs-clear';workspace.textContent=isEnglish()?'Evidence workspace':'Документи и проект';chatTools.append(workspace);
     function tool(label,fn,id){
       var b=document.createElement('button');b.type='button';b.className='wpa-public-vs-clear';b.textContent=label;if(id)b.id=id;b.onclick=fn;chatTools.prepend(b);return b;
     }

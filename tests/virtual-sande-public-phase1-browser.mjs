@@ -153,33 +153,71 @@ async function browserSuite(){
  }catch(e){output.textContent=JSON.stringify({pass:false,checks,error:String(e.stack||e)});output.dataset.status='fail';}
 }
 
+// Use the browser-level CDP pipe. No TCP debugging listener, port-file polling,
+// arbitrary port selection or dependency on the startup tab.
 async function runCase(name,path,width,height){
  const profile=join(temp,'chrome-'+name);
- const child=spawn(browser,['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--ignore-certificate-errors','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--user-data-dir='+profile,'--window-size='+width+','+height,'about:blank'],{stdio:['ignore','ignore','ignore']});
- let ws;
- try{
-  let port;
-  for(let i=0;i<100;i++){try{port=(await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0];if(port)break;}catch{}await delay(100);}
-  if(!port)throw Error('Chrome debugging port not available: '+name);
-  let target;
-  for(let i=0;i<100;i++){try{const list=await(await fetch('http://127.0.0.1:'+port+'/json/list')).json();target=list.find(x=>x.type==='page'&&x.url==='about:blank');if(target)break;}catch{}await delay(100);}
-  if(!target)throw Error('Chrome fixture target missing: '+name);
-  ws=new WebSocket(target.webSocketDebuggerUrl);
-  await new Promise((res,rej)=>{ws.addEventListener('open',res,{once:true});ws.addEventListener('error',rej,{once:true});});
-  let seq=0;
-  function cdp(method,params={}){
-   const id=++seq;
-   return new Promise((res,rej)=>{
-    const timeout=setTimeout(()=>{ws.removeEventListener('message',handler);rej(Error('CDP timeout '+method));},8000);
-    function handler(event){const d=JSON.parse(event.data);if(d.id!==id)return;clearTimeout(timeout);ws.removeEventListener('message',handler);d.error?rej(Error(JSON.stringify(d.error))):res(d.result);}
-    ws.addEventListener('message',handler);ws.send(JSON.stringify({id,method,params}));
-   });
+ const child=spawn(browser,['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--ignore-certificate-errors','--no-first-run','--no-default-browser-check','--remote-debugging-pipe','--user-data-dir='+profile,'about:blank'],{stdio:['ignore','ignore','pipe','pipe','pipe']});
+ const input=child.stdio[3],output=child.stdio[4];
+ const pending=new Map();
+ let seq=0,buffer='',diagnostics='',failure=null,sessionId=null,closed=false;
+ const stopped=new Promise(resolve=>child.once('close',resolve));
+ function abort(error){
+  if(!failure)failure=error;
+  for(const request of pending.values()){clearTimeout(request.timeout);request.reject(failure);}
+  pending.clear();
+ }
+ child.stderr.setEncoding('utf8');
+ child.stderr.on('data',chunk=>{diagnostics=(diagnostics+chunk).slice(-8000);});
+ child.on('error',error=>abort(error));
+ child.once('exit',(code,signal)=>abort(Error('Chrome exited: code='+code+' signal='+signal)));
+ input.on('error',error=>abort(error));
+ output.on('error',error=>abort(error));
+ output.on('end',()=>abort(Error('Chrome CDP output closed')));
+ output.setEncoding('utf8');
+ output.on('data',chunk=>{
+  buffer+=chunk;
+  if(buffer.length>4*1024*1024){abort(Error('Chrome CDP frame exceeded test limit'));return;}
+  let end;
+  while((end=buffer.indexOf('\0'))!==-1){
+   const frame=buffer.slice(0,end);buffer=buffer.slice(end+1);
+   if(!frame)continue;
+   let message;
+   try{message=JSON.parse(frame);}catch{abort(Error('Invalid Chrome CDP response'));return;}
+   if(!message||typeof message!=='object'){abort(Error('Invalid Chrome CDP message'));return;}
+   const request=pending.get(message.id);
+   if(!request)continue; // Unsolicited browser events.
+   pending.delete(message.id);clearTimeout(request.timeout);
+   if(message.error)request.reject(Error(request.method+': '+JSON.stringify(message.error)));
+   else request.resolve(message.result);
   }
+ });
+ function cdp(method,params={},session=null,timeoutMs=10000){
+  if(failure)return Promise.reject(failure);
+  if(closed)return Promise.reject(Error('Chrome CDP already closed'));
+  const id=++seq;
+  const message={id,method,params,...(session?{sessionId:session}:{})};
+  return new Promise((resolve,reject)=>{
+   const timeout=setTimeout(()=>{pending.delete(id);reject(Error('CDP timeout '+method));},timeoutMs);
+   pending.set(id,{method,resolve,reject,timeout});
+   input.write(JSON.stringify(message)+'\0',error=>{if(error)abort(error);});
+  });
+ }
+ try{
+  const version=await cdp('Browser.getVersion',{},null,30000);
+  if(!version?.product)throw Error('Chrome version missing from CDP handshake');
+  console.log(name+': '+version.product+'; direct CDP pipe ready');
+  const target=await cdp('Target.createTarget',{url:'about:blank'});
+  if(!target?.targetId)throw Error('Chrome fixture target missing: '+name);
+  const attached=await cdp('Target.attachToTarget',{targetId:target.targetId,flatten:true});
+  sessionId=attached?.sessionId;
+  if(!sessionId)throw Error('Chrome fixture session missing: '+name);
   // Real viewport emulation, including narrow mobile layout.
-  await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<500});
-  await cdp('Page.navigate',{url:origin+path});
+  await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<500},sessionId);
+  const navigation=await cdp('Page.navigate',{url:origin+path},sessionId);
+  if(navigation?.errorText)throw Error('Chrome fixture navigation: '+navigation.errorText);
   for(let i=0;i<240;i++){
-   const r=await cdp('Runtime.evaluate',{expression:"document.querySelector('#wpa-browser-test-result')?.textContent",returnByValue:true});
+   const r=await cdp('Runtime.evaluate',{expression:"document.querySelector('#wpa-browser-test-result')?.textContent",returnByValue:true},sessionId);
    const raw=r?.result?.value;
    if(raw&&raw!=='RUNNING'){
     const result=JSON.parse(raw);if(!result.pass)throw Error(name+': '+JSON.stringify(result));
@@ -188,7 +226,16 @@ async function runCase(name,path,width,height){
    await delay(150);
   }
   throw Error('Browser acceptance timed out: '+name);
- }finally{ws?.close();child.kill('SIGTERM');await delay(200);}
+ }catch(error){
+  console.error(name+' Chrome startup/runtime diagnostics:\n'+(diagnostics||'(no stderr received)'));
+  throw error;
+ }finally{
+  closed=true;abort(Error('Chrome test finished'));
+  input.destroy();output.destroy();
+  if(child.exitCode===null&&child.signalCode===null)child.kill('SIGTERM');
+  await Promise.race([stopped,delay(2000)]);
+  if(child.exitCode===null&&child.signalCode===null){child.kill('SIGKILL');await Promise.race([stopped,delay(2000)]);}
+ }
 }
 try{
  const key=join(temp,'key.pem'),cert=join(temp,'cert.pem');
@@ -204,7 +251,7 @@ try{
    }
    const content=await readFile(resolve(root,'.'+url.pathname));
    res.writeHead(200,{'Content-Type':url.pathname.endsWith('.webp')?'image/webp':'text/javascript; charset=utf-8','Cache-Control':'no-store'});res.end(content);
-  }catch(e){res.writeHead(500);res.end('TEST FIXTURE ERROR '+String(e.message));}
+  }catch(e){console.error('Public fixture server error:',e);res.writeHead(500,{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'});res.end('Internal Server Error');}
  });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));origin='https://127.0.0.1:'+server.address().port;
  await runCase('public-desktop','/public-fixture',1000,850);

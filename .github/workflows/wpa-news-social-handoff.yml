@@ -1,0 +1,71 @@
+name: WPA NEWS Social Handoff (draft only)
+on:
+  workflow_run:
+    workflows: ["WPA Media Programmes Production"]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: wpa-news-social-handoff-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+jobs:
+  handoff:
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event == 'workflow_dispatch' && vars.WPA_NEWS_SOCIAL_HANDOFF_ENABLED == 'true' && vars.WPA_NEWS_SOCIAL_HANDOFF_PAUSED != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Select only a single exact candidate from the trusted source run
+        id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ && "$RUN_NUMBER" =~ ^[0-9]+$ ]]
+          result="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" --paginate --jq '.artifacts[] | select(.expired == false) | .name')"
+          matches="$(printf '%s\n' "$result" | grep -Ex "wpa-news-editorial-candidate-$RUN_NUMBER" || true)"
+          if [[ -z "$matches" ]]; then
+            echo 'No eligible daily artifact; skip without delivery.'
+            exit 0
+          fi
+          [[ "$(printf '%s\n' "$matches" | wc -l)" == 1 ]]
+          printf 'name=%s\n' "$matches" >> "$GITHUB_OUTPUT"
+      - name: Download exact artifact from trusted main workflow run
+        if: steps.select.outputs.name != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ steps.select.outputs.name }}
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/news-source
+      - name: Rerun canonical NEWS editorial audit and build draft
+        if: steps.select.outputs.name != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f scripts/wpa_news_editorial_qc.py
+          test -f "$RUNNER_TEMP/news-source/web/latest.json"
+          test -f "$RUNNER_TEMP/news-source/editorial-report.json"
+          python scripts/verify_wpa_news_handoff.py --web "$RUNNER_TEMP/news-source/web" --report "$RUNNER_TEMP/news-source/editorial-report.json"
+          node social-studio/network/news-handoff-cli.mjs "$RUNNER_TEMP/news-source/web" "$RUNNER_TEMP/news-source/editorial-report.json" "$RUNNER_TEMP/WPA_NEWS_SOCIAL_HANDOFF.json"
+      - name: Archive review candidate only
+        if: steps.select.outputs.name != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: wpa-news-social-handoff-${{ github.event.workflow_run.id }}
+          path: ${{ runner.temp }}/WPA_NEWS_SOCIAL_HANDOFF.json
+          if-no-files-found: error
+          retention-days: 14
