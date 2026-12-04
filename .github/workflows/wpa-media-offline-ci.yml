@@ -1,0 +1,33 @@
+name: WPA Media Offline Acceptance
+on:
+  pull_request:
+    paths:
+      - 'media/**'
+      - 'tests/wpa-media-offline*.cjs'
+      - '.github/workflows/wpa-media-offline-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Verify shell and cache boundaries
+        run: |
+          node --check media/sw.js
+          node --check media/app.js
+          node --test tests/wpa-media-offline.test.cjs tests/wpa-media-scope.test.cjs tests/wpa-news-web.test.cjs
+      - name: Real Chromium online-offline-reconnect acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          chrome="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$chrome"
+          CHROME_BIN="$chrome" node tests/wpa-media-offline-browser.cjs
