@@ -62,8 +62,9 @@ jobs:
 
       - name: Health gate before write
         run: |
-          node - <<'NODE'
-          const fs=require('fs');
+          node --input-type=module - <<'NODE'
+          import fs from 'node:fs';
+          import { WATCH_IDENTITY_POLICY, assertWatchIdentities } from './item-identity.mjs';
           const status=JSON.parse(fs.readFileSync('status.json','utf8'));
           const items=JSON.parse(fs.readFileSync('items.json','utf8'));
           const generated=new Date(status.generated);
@@ -77,6 +78,8 @@ jobs:
           if(Number(status.live_ratio)<0.90) fail('fewer than 90% of configured feeds are live');
           if(Number(status.items_total)!==items.length) fail('items_total does not match items.json');
           if(status.classification_version!=='WW3.0') fail('unexpected WPA Watch classification version');
+          if(status.item_identity_policy!==WATCH_IDENTITY_POLICY) fail('unexpected Watch identity policy');
+          assertWatchIdentities(items);
           for(const [i,x] of items.entries()){
             if(!x||!String(x.title||'').trim()||!String(x.source||'').trim()||!String(x.link||'').trim()) fail(`invalid item at index ${i}`);
             if(String(x.title).length>240) fail(`title exceeds 240 characters at index ${i}`);
