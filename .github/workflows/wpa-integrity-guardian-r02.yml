@@ -4,6 +4,9 @@ on:
     paths:
       - 'scripts/wpa_integrity_guardian.py'
       - 'scripts/test_wpa_integrity_guardian.py'
+      - 'scripts/wpa_integrity_workbench.py'
+      - 'scripts/test_wpa_integrity_workbench.py'
+      - 'docs/WPA_INTEGRITY_WORKBENCH_R01.md'
       - 'data/wpaws-academic-integrity-guardian.json'
       - 'data/wpaws-integrity-external-verification-r02.json'
       - 'docs/WPA_INTEGRITY_GUARDIAN_R02.md'
@@ -52,3 +55,19 @@ jobs:
           python-version: '3.12'
       - name: Live official API acceptance (two fixed published DOI identifiers only)
         run: python scripts/wpa_integrity_guardian.py public-probe
+  desktop-workbench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Real local Tk workbench and offline R02 subprocess acceptance
+        run: |
+          python -m py_compile scripts/wpa_integrity_workbench.py
+          python -c 'import tkinter'
+          command -v xvfb-run
+          xvfb-run -a python scripts/test_wpa_integrity_workbench.py
