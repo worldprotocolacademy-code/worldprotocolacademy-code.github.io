@@ -20,10 +20,32 @@
     "EXTERNAL_SOURCE_VERIFIED": "Source-specific comparison against legally accessible, independently verified external evidence.",
     "EXTERNAL_DISCOVERY_ONLY": "Candidate source discovery; not full-text similarity clearance."
   },
-  "match_classes": ["EXACT","NEAR","SEMANTIC","TRANSLATED","SELF_REUSE","ATTRIBUTION_RISK"],
-  "source_statuses": ["VERIFIED","CANDIDATE","NOT_IDENTIFIED","NOT_SEARCHED"],
-  "attribution_statuses": ["CORRECT","MISSING","INCOMPLETE","UNCLEAR","NOT_APPLICABLE"],
-  "final_screening_statuses": ["CLEAR_WITHIN_COVERAGE","REVIEW","HIGH_RISK_CANDIDATE"],
+  "match_classes": [
+    "EXACT",
+    "NEAR",
+    "SEMANTIC",
+    "TRANSLATED",
+    "SELF_REUSE",
+    "ATTRIBUTION_RISK"
+  ],
+  "source_statuses": [
+    "VERIFIED",
+    "CANDIDATE",
+    "NOT_IDENTIFIED",
+    "NOT_SEARCHED"
+  ],
+  "attribution_statuses": [
+    "CORRECT",
+    "MISSING",
+    "INCOMPLETE",
+    "UNCLEAR",
+    "NOT_APPLICABLE"
+  ],
+  "final_screening_statuses": [
+    "CLEAR_WITHIN_COVERAGE",
+    "REVIEW",
+    "HIGH_RISK_CANDIDATE"
+  ],
   "proactive_triggers": [
     "new manuscript or chapter enters review workflow",
     "substantial revision after editor or stylist",
@@ -42,7 +64,17 @@
     "titles, DOI, ISBN and identifiers",
     "authorised reuse or licence-compliant material"
   ],
-  "workflow": ["Draft Gate","Document-only screening","Verified source/corpus check when an approved adapter exists","Attribution review","Reviewer","Editor","Final Integrity Gate","Human Gate","Publication or correction route"],
+  "workflow": [
+    "Draft Gate",
+    "Document-only screening",
+    "Verified source/corpus check when an approved adapter exists",
+    "Attribution review",
+    "Reviewer",
+    "Editor",
+    "Final Integrity Gate",
+    "Human Gate",
+    "Publication or correction route"
+  ],
   "quarantine_rule": "A serious but unverified match is routed to Academic Integrity Review Queue. It must not be labelled plagiarism until source-specific evidence and human academic review support that conclusion.",
   "rights_rule": "Discovery is not permission to ingest. No paywall bypass, credential circumvention or unauthorised full-text harvesting.",
   "current_runtime": {
@@ -52,5 +84,13 @@
     "cross_language_external_verification": false,
     "automatic_verdict": false,
     "human_review_required": true
+  },
+  "external_verification_candidate": {
+    "version": "2.0.0-rc1",
+    "status": "CANDIDATE_PENDING_RUNTIME_ACCEPTANCE",
+    "contract": "data/wpaws-integrity-external-verification-r02.json",
+    "runner": "scripts/wpa_integrity_guardian.py",
+    "activates_current_runtime": false,
+    "coverage": "Explicit public DOI metadata and supplied rights-confirmed TXT snapshots only. No external full-text retrieval, semantic or translated matching. Human review required."
   }
 }
