@@ -12,8 +12,8 @@ on:
         type: string
 
 permissions:
-  actions: write
-  checks: write
+  actions: read
+  checks: read
   contents: write
   pull-requests: write
 
@@ -98,8 +98,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.WPA_AUTOMATION_TOKEN || github.token }}
           PUBLISH_BRANCH_PREFIX: wpa-watch
+          PUBLISH_NATIVE_WATCH_GATE: "1"
           PUBLISH_TITLE: WPA Watch automated refresh
-          PUBLISH_BODY: Automated WPA Watch refresh. The generated feed passed freshness, minimum-source, minimum-item and item-integrity gates. This PR is merged only after the repository's required public-site and translator checks pass on the exact generated commit.
+          PUBLISH_BODY: Automated WPA Watch refresh. The generated feed passed freshness, minimum-source, minimum-item and item-integrity gates. This candidate requires all eight native PR workflow runs on its exact head, the required head checks and strict merge-tree validation before any automated merge. If GitHub requests workflow approval, review the PR and approve the native workflows; manually dispatched checks cannot substitute for them.
           PUBLISH_FILES: tools/wpa-watch/items.json tools/wpa-watch/status.json
           PUBLISH_GIT_NAME: wpa-watch-bot
         run: bash scripts/publish_protected_main.sh

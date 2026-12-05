@@ -19,6 +19,9 @@ on:
       - '.github/workflows/rss-registry-audit.yml'
       - 'generate-journal-watch.mjs'
       - 'scripts/publish_protected_main.sh'
+      - 'scripts/wpa_watch_native_ci_gate.py'
+      - 'tests/test_wpa_watch_native_ci_gate.py'
+      - 'tests/test_wpa_protected_publisher.py'
       - 'journal/watch/index.html'
       - 'scripts/wpa-watch-freshness.js'
   workflow_dispatch:
@@ -183,6 +186,9 @@ jobs:
           grep -F 'Validate public site' scripts/publish_protected_main.sh
           grep -F 'Validate translator system' scripts/publish_protected_main.sh
           grep -F 'merge_method=squash' scripts/publish_protected_main.sh
+          grep -F 'PUBLISH_NATIVE_WATCH_GATE: "1"' .github/workflows/wpa-watch.yml
+          python3 -m unittest discover -s tests -p 'test_wpa_protected_publisher.py' -v
+          python3 -m unittest discover -s tests -p 'test_wpa_watch_native_ci_gate.py' -v
 
       - name: Historical RSS registry remains candidate-only
         run: |
