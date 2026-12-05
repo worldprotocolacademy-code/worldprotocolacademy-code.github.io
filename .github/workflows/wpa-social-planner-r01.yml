@@ -1,0 +1,19 @@
+name: WPA Social Planner R01
+on:
+  pull_request:
+    paths:
+      - 'social-studio/planner/**'
+      - 'social-studio/index.html'
+      - '.github/workflows/wpa-social-planner-r01.yml'
+permissions:
+  contents: read
+jobs:
+  planner-model:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test social-studio/planner/model.test.mjs
+      - run: node --check social-studio/planner/app.mjs
