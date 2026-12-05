@@ -102,7 +102,7 @@
     var brand = document.querySelector(".nav-wrap nav .brand");
     if (!brand || brand.classList.contains("wpa-institute-brand")) return;
     brand.classList.add("wpa-institute-brand");
-    brand.setAttribute("aria-label", "Институт за протокол, дипломатија, јавна комуникација, безбедносни студии и вештачка интелигенција — Institute for Protocol, Diplomacy, Public Communication, Security Studies and Artificial Intelligence");
+    brand.setAttribute("aria-label", "Институт за протокол, дипломатија, односи со јавноста, безбедност, комуникологија и вештачка интелигенција — Institute for Protocol, Diplomacy, Public Relations, Security, Communicology and Artificial Intelligence");
 
     var mark = brand.querySelector(".brand-mark");
     if (mark) {
@@ -120,9 +120,9 @@
     var brandText = brand.querySelector(".brand-text");
     if (brandText) {
       brandText.innerHTML = '<span class="wpa-institute-title-row">' +
-        '<span class="wpa-institute-name-mk">Институт за протокол, дипломатија, јавна комуникација, безбедносни студии и вештачка интелигенција</span>' +
+        '<span class="wpa-institute-name-mk">Институт за протокол, дипломатија, односи со јавноста, безбедност, комуникологија и вештачка интелигенција</span>' +
         '<span class="wpa-institute-name-separator" aria-hidden="true">•</span>' +
-        '<span class="wpa-institute-name-en" lang="en">Institute for Protocol, Diplomacy, Public Communication, Security Studies and Artificial Intelligence</span>' +
+        '<span class="wpa-institute-name-en" lang="en">Institute for Protocol, Diplomacy, Public Relations, Security, Communicology and Artificial Intelligence</span>' +
         '</span><span class="wpa-institute-parent">Светска академија за протокол · World Protocol Academy</span>';
     }
   }

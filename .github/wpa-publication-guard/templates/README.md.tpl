@@ -3,10 +3,10 @@ World Protocol Academy is an **independent digital educational, research and aut
 **Current institutional status:** Development, testing and pilot phase — 2026. WPA is not presented as a university, state academy, accreditation body or degree-granting institution.
 ## Canonical institutional identity
 **Светска академија за протокол — World Protocol Academy (WPA)**
-**Институт за протокол, дипломатија, јавна комуникација, безбедносни студии и вештачка интелигенција**
+**Институт за протокол, дипломатија, односи со јавноста, безбедност, комуникологија и вештачка интелигенција**
 Независна дигитална образовна, истражувачка и авторска платформа.
 **World Protocol Academy (WPA)**
-**Institute for Protocol, Diplomacy, Public Communication, Security Studies and Artificial Intelligence**
+**Institute for Protocol, Diplomacy, Public Relations, Security, Communicology and Artificial Intelligence**
 Independent digital educational, research and authorial platform.
 ## Institutional and professional status — 30 September 2026
 Основачот и раководител на World Protocol Academy, доц. д-р Санде Смиљанов, има добиено официјална согласност од Министерството за внатрешни работи на Република Северна Македонија за вршење дополнителна дејност што опфаќа авторски, академски, образовни, научноистражувачки, издавачки и дигитални професионални активности преку World Protocol Academy (WPA), како независна дигитална образовна, истражувачка и авторска платформа.

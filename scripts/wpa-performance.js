@@ -33,14 +33,14 @@
     if (lang === 'en') {
       return {
         lang: 'en',
-        instituteName: 'Institute for Protocol, Diplomacy, Public Communication, Security Studies and Artificial Intelligence',
+        instituteName: 'Institute for Protocol, Diplomacy, Public Relations, Security, Communicology and Artificial Intelligence',
         openSublimate: 'Open WPA Sublimate',
         openJournal: 'Open WPA Journal Live'
       };
     }
     return {
       lang: 'mk',
-      instituteName: 'Институт за протокол, дипломатија, јавна комуникација, безбедносни студии и вештачка интелигенција',
+      instituteName: 'Институт за протокол, дипломатија, односи со јавноста, безбедност, комуникологија и вештачка интелигенција',
       openSublimate: 'Отвори WPA Sublimate',
       openJournal: 'Отвори WPA Journal Live'
     };
