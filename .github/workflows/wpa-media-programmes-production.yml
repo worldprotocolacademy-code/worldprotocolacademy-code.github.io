@@ -167,7 +167,7 @@ jobs:
           grep -Fq 'ДЕНЕШЕН ПАКЕТ' .wpa-news-preview/browser.html
           echo 'PASS: current Human-Gate pack rendered with integrity verification in real Chrome'
       - name: Archive candidate for owner review only
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: wpa-news-live-preview-${{ github.run_number }}
           path: .wpa-news-preview/**
@@ -266,7 +266,7 @@ jobs:
 
       - name: Archive draft and editorial findings
         if: ${{ !cancelled() && steps.mode.outputs.value != 'skip' && steps.mode.outputs.value != '' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: wpa-media-${{ steps.mode.outputs.value }}-${{ github.run_number }}
           path: wpa-media-output/**
@@ -344,7 +344,7 @@ jobs:
           python scripts/materialize_wpa_news_web.py --repo-root . --input-dir .wpa-news-corrected --output-dir .wpa-news-corrected/web
           python scripts/wpa_news_editorial_qc.py audit --web .wpa-news-corrected/web --report .wpa-news-corrected/editorial-report.json
       - name: Archive corrected candidate for owner review only
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: wpa-news-editorial-candidate-${{ github.run_number }}
           path: .wpa-news-corrected/**
