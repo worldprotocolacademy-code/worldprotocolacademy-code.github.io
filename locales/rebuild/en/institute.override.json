@@ -65,10 +65,10 @@
   "_static_text": {
     "Прескокни до главната содржина / Skip to main content": "Skip to main content",
     "СВЕТСКА АКАДЕМИЈА ЗА ПРОТОКОЛ": "WORLD PROTOCOL ACADEMY",
-    "Институт за протокол, дипломатија, јавна комуникација и безбедносни студии · Institute for Protocol, Diplomacy, Public Communication and Security Studies": "Institute for Protocol, Diplomacy, Public Communication and Security Studies",
+    "Институт за протокол, дипломатија, јавна комуникација, безбедносни студии и вештачка интелигенција · Institute for Protocol, Diplomacy, Public Communication, Security Studies and Artificial Intelligence": "Institute for Protocol, Diplomacy, Public Communication, Security Studies and Artificial Intelligence",
     "РАЗВОЈНА, ТЕСТ И ПРОБНА ФАЗА — 2026": "DEVELOPMENT, TESTING AND PILOT PHASE — 2026",
     "Независна дигитална образовна, истражувачка и авторска платформа · Independent digital educational, research and authorial platform": "Independent digital educational, research and authorial platform",
-    "Институт за протокол, дипломатија, јавна комуникација и безбедносни студии": "Institute for Protocol, Diplomacy, Public Communication and Security Studies",
+    "Институт за протокол, дипломатија, јавна комуникација, безбедносни студии и вештачка интелигенција": "Institute for Protocol, Diplomacy, Public Communication, Security Studies and Artificial Intelligence",
     "Почетна": "Home",
     "За Институтот": "About the Institute",
     "Истражување": "Research",
@@ -157,7 +157,7 @@
     "уредничката анализа за идни теми, брифови и научни прилози.": "editorial analysis for future topics, briefs and scholarly contributions.",
     "WPA DOI индекс →": "WPA DOI index →",
     "Светска академија за протокол — World Protocol Academy": "World Protocol Academy",
-    "Институт за протокол, дипломатија, јавна комуникација и безбедносни студии — Institute for Protocol, Diplomacy, Public Communication and Security Studies": "Institute for Protocol, Diplomacy, Public Communication and Security Studies",
+    "Институт за протокол, дипломатија, јавна комуникација, безбедносни студии и вештачка интелигенција — Institute for Protocol, Diplomacy, Public Communication, Security Studies and Artificial Intelligence": "Institute for Protocol, Diplomacy, Public Communication, Security Studies and Artificial Intelligence",
     "Независна дигитална образовна, истражувачка и авторска платформа. Развојна, тест и пробна фаза — 2026.": "Independent digital educational, research and authorial platform. Development, testing and pilot phase — 2026.",
     "Последно ажурирање: 26 август 2026 · Last updated: 26 August 2026": "Last updated: 26 August 2026"
   }

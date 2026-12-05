@@ -36,10 +36,10 @@
     },
     "canonical_identity": {
       "name_mk": "Светска академија за протокол — World Protocol Academy (WPA)",
-      "institute_mk": "Институт за протокол, дипломатија, јавна комуникација и безбедносни студии",
+      "institute_mk": "Институт за протокол, дипломатија, јавна комуникација, безбедносни студии и вештачка интелигенција",
       "positioning_mk": "Независна дигитална образовна, истражувачка и авторска платформа",
       "name_en": "World Protocol Academy (WPA)",
-      "institute_en": "Institute for Protocol, Diplomacy, Public Communication and Security Studies",
+      "institute_en": "Institute for Protocol, Diplomacy, Public Communication, Security Studies and Artificial Intelligence",
       "positioning_en": "Independent digital educational, research and authorial platform"
     }
   },

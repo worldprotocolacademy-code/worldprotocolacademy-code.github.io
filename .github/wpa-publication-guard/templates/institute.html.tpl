@@ -6,7 +6,7 @@
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <link rel="canonical" href="https://worldprotocolacademy.mk/institute.html"/>
 <title data-i18n="institute.meta.title">WPA Institute | Research, Protocol, Diplomacy & AI Governance</title>
-<meta content="World Protocol Academy — Institute for Protocol, Diplomacy, Public Communication & Security Studies: independent digital research, authorial, analytical, professional and educational platform with Protocolometry, WPAWS, Virtual Sande, publications and human-governed AI workflows." data-i18n-attr="content:institute.meta.description" name="description"/>
+<meta content="World Protocol Academy — Institute for Protocol, Diplomacy, Public Communication, Security Studies and Artificial Intelligence: independent digital research, authorial, analytical, professional and educational platform with Protocolometry, WPAWS, Virtual Sande, publications and human-governed AI workflows." data-i18n-attr="content:institute.meta.description" name="description"/>
 <meta name="author" content="Доц. д-р Санде Смиљанов"/>
 <meta property="og:title" content="WPA Institute | Research, Protocol, Diplomacy & AI Governance"/>
 <meta property="og:description" content="Independent digital research, authorial, analytical, professional and educational platform with Protocolometry, WPAWS, Virtual Sande and human-governed AI workflows."/>
@@ -1072,14 +1072,14 @@ html[data-wpa-page="institute"] .hero-cta a[href="/journal/index.html"]:hover{
 
 <div class="wpa-test-phase-header" role="note" aria-label="WPA development and test phase notice">
   <strong><span class="wpa-name-mk">СВЕТСКА АКАДЕМИЈА ЗА ПРОТОКОЛ</span><span class="wpa-name-en">WORLD PROTOCOL ACADEMY</span></strong>
-  <span>Институт за протокол, дипломатија, јавна комуникација и безбедносни студии · Institute for Protocol, Diplomacy, Public Communication and Security Studies</span>
+  <span>Институт за протокол, дипломатија, јавна комуникација, безбедносни студии и вештачка интелигенција · Institute for Protocol, Diplomacy, Public Communication, Security Studies and Artificial Intelligence</span>
   <span class="wpa-status-line"><span class="wpa-status-mk">РАЗВОЈНА, ТЕСТ И ПРОБНА ФАЗА — 2026</span><span class="wpa-status-en">DEVELOPMENT, TESTING AND PILOT PHASE — 2026</span></span>
   <span class="wpa-platform-line">Независна дигитална образовна, истражувачка и авторска платформа · Independent digital educational, research and authorial platform</span>
 </div>
 
 
 <div class="topbar">
-<span data-i18n="institute.topbar.text">Институт за протокол, дипломатија, јавна комуникација и безбедносни студии · Institute for Protocol, Diplomacy, Public Communication and Security Studies</span> · <a data-i18n="a_main.1" href="mailto:institute@worldprotocolacademy.mk">institute@worldprotocolacademy.mk</a>
+<span data-i18n="institute.topbar.text">Институт за протокол, дипломатија, јавна комуникација, безбедносни студии и вештачка интелигенција · Institute for Protocol, Diplomacy, Public Communication, Security Studies and Artificial Intelligence</span> · <a data-i18n="a_main.1" href="mailto:institute@worldprotocolacademy.mk">institute@worldprotocolacademy.mk</a>
 <span class="topbar-quicklinks" data-wpa-lock="20260826">
 <a class="topbar-icon-btn" href="protocol-notes/" title="WPA Protocol Notes" aria-label="WPA Protocol Notes"><span aria-hidden="true">📘</span><span>Protocol Notes</span></a>
 <a class="topbar-icon-btn" href="bibliography/" title="WPA Official Bibliography" aria-label="WPA Official Bibliography"><span aria-hidden="true">📚</span><span>Bibliography</span></a>
@@ -1112,8 +1112,8 @@ html[data-wpa-page="institute"] .hero-cta a[href="/journal/index.html"]:hover{
 <img class="wpa-institute-logo" src="/logo.webp" alt="World Protocol Academy logo" width="48" height="48" loading="eager" decoding="sync" fetchpriority="high">
 <div class="brand-text">
 <span class="wpa-institute-label">WPA Institute</span>
-<span class="wpa-institute-name-mk">Институт за протокол, дипломатија, јавна комуникација и безбедносни студии</span>
-<span class="wpa-institute-name-en" lang="en">Institute for Protocol, Diplomacy, Public Communication and Security Studies</span>
+<span class="wpa-institute-name-mk">Институт за протокол, дипломатија, јавна комуникација, безбедносни студии и вештачка интелигенција</span>
+<span class="wpa-institute-name-en" lang="en">Institute for Protocol, Diplomacy, Public Communication, Security Studies and Artificial Intelligence</span>
 </div>
 </a>
 <div class="nav-links" data-wpa-nav="institute-20261112">
@@ -1130,7 +1130,7 @@ html[data-wpa-page="institute"] .hero-cta a[href="/journal/index.html"]:hover{
 <header class="hero" id="top">
 <div class="hero-inner">
 <span class="hero-tagline" data-i18n="institute.hero.tagline">WPA Institute · v2.0</span>
-<h1 data-i18n="institute.hero.title">Светска академија за протокол<br><span style="color:var(--gold-soft)">World Protocol Academy</span><br><small style="font-size:.45em;display:block;margin-top:.55em;color:var(--cream)">Институт за протокол, дипломатија, јавна комуникација и безбедносни студии<br>Institute for Protocol, Diplomacy, Public Communication and Security Studies</small></h1>
+<h1 data-i18n="institute.hero.title">Светска академија за протокол<br><span style="color:var(--gold-soft)">World Protocol Academy</span><br><small style="font-size:.45em;display:block;margin-top:.55em;color:var(--cream)">Институт за протокол, дипломатија, јавна комуникација, безбедносни студии и вештачка интелигенција<br>Institute for Protocol, Diplomacy, Public Communication, Security Studies and Artificial Intelligence</small></h1>
 <p class="hero-lead" data-i18n="institute.hero.lead">Независна дигитална образовна, истражувачка и авторска платформа. Во фаза на развој, тестирање и пилот-примена — 2026.<br>Independent digital educational, research and authorial platform. Development, testing and pilot phase — 2026.</p>
 <div class="hero-formula">
 <div class="hero-formula-label" data-i18n="institute.hero.formula_label">Институционална формула</div>
@@ -2287,7 +2287,7 @@ html[data-wpa-page="institute"] .hero-cta a[href="/journal/index.html"]:hover{
 
 <div class="wpa-legal-disclaimer">
   <strong>Светска академија за протокол — World Protocol Academy</strong><br>
-  Институт за протокол, дипломатија, јавна комуникација и безбедносни студии — Institute for Protocol, Diplomacy, Public Communication and Security Studies<br>
+  Институт за протокол, дипломатија, јавна комуникација, безбедносни студии и вештачка интелигенција — Institute for Protocol, Diplomacy, Public Communication, Security Studies and Artificial Intelligence<br>
   Независна дигитална образовна, истражувачка и авторска платформа. Развојна, тест и пробна фаза — 2026.<br>Independent digital educational, research and authorial platform. Development, testing and pilot phase — 2026.<br>
   WPA is not a university, governmental institution, accreditation body, registered academy or degree-granting institution. The views expressed in WPA publications are solely those of the respective authors and do not represent the views, policies or positions of any governmental institution, ministry, agency or employer.
 </div>
@@ -2297,7 +2297,7 @@ html[data-wpa-page="institute"] .hero-cta a[href="/journal/index.html"]:hover{
 <div class="footer-grid">
 <div class="footer-col">
 <div class="footer-heading" data-i18n="institute.footer.about_label">Светска академија за протокол<br>World Protocol Academy</div>
-<p data-i18n="institute.footer.about_text">Институт за протокол, дипломатија, јавна комуникација и безбедносни студии · Institute for Protocol, Diplomacy, Public Communication and Security Studies. Независна дигитална образовна, истражувачка и авторска платформа во развојна, тест и пробна фаза — 2026.</p>
+<p data-i18n="institute.footer.about_text">Институт за протокол, дипломатија, јавна комуникација, безбедносни студии и вештачка интелигенција · Institute for Protocol, Diplomacy, Public Communication, Security Studies and Artificial Intelligence. Независна дигитална образовна, истражувачка и авторска платформа во развојна, тест и пробна фаза — 2026.</p>
 </div>
 <div class="footer-col">
 <div class="footer-heading" data-i18n="institute.footer.institute_label">Институт</div>
@@ -2344,7 +2344,7 @@ html[data-wpa-page="institute"] .hero-cta a[href="/journal/index.html"]:hover{
 </div>
 </div>
 <p style="font-size:11px;color:rgba(255,255,255,.28);margin-bottom:10px;font-family:'Inter',sans-serif">Последно ажурирање: 11 ноември 2026 · Last updated: 11 November 2026</p>
-<div class="footer-bottom" data-i18n="institute.footer.bottom">© 2026 World Protocol Academy · Институт за протокол, дипломатија, јавна комуникација и безбедносни студии · Протоколот обезбедува ред, легитимност и институционална јасност.</div>
+<div class="footer-bottom" data-i18n="institute.footer.bottom">© 2026 World Protocol Academy · Институт за протокол, дипломатија, јавна комуникација, безбедносни студии и вештачка интелигенција · Протоколот обезбедува ред, легитимност и институционална јасност.</div>
 </div>
 </footer>
 <!-- ============================================================

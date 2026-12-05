@@ -24,7 +24,7 @@ ALLOWED_EN_PREFIXES = (
     "Protocol of Artificial Intelligence and State Sovereignty",
     "World Protocol Academy — Global Strategic Plan 2026",
     "Les Invalides 2026 — The Coalition of the Willing Summit and Bastille Day, Paris, 13–14 July 2026",
-    "World Protocol Academy — Institute for Protocol, Diplomacy, Public Communication & Security Studies",
+    "World Protocol Academy — Institute for Protocol, Diplomacy, Public Communication, Security Studies and Artificial Intelligence",
 )
 FORBIDDEN_SHORT = {
     "Institutional map","Evidence & Benchmark","Learning & Access","Programme Architecture","Certification Logic",
