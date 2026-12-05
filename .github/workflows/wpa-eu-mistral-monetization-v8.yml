@@ -78,7 +78,7 @@ jobs:
       - name: Proactive bounded planning with zero payments and zero paid AI calls
         run: |
           python scripts/wpa_eu_monetization_agent.py --output wpa-eu-monetization-review.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: wpa-eu-monetization-review-only
           path: wpa-eu-monetization-review.json
@@ -102,7 +102,7 @@ jobs:
           WPA_EU_MISTRAL_MODEL: ${{ vars.WPA_EU_MISTRAL_MODEL }}
         run: |
           python scripts/wpa_eu_mistral_specialists.py --role '${{ inputs.role }}' --live --output mistral-specialist-private-review.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: wpa-eu-mistral-private-review-only
           path: mistral-specialist-private-review.json
