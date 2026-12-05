@@ -155,6 +155,11 @@ def apply_edits(raw, review, now):
         url = item['original_url']
         lines.extend((reports[url], analyses[url]))
     lines.extend(copy.deepcopy(old_lines[positions[-1]+1:]))
+    # The same dated edition may be prepared after the target; never call it morning delivery.
+    from wpa_news_release import edition_timing
+    pack['edition_timing'] = edition_timing(pack['generated_at'], now.isoformat())
+    if lines and lines[0].get('kind') == 'speech' and lines[0].get('text', '').startswith('Добро утро. Ова е WPA NEWS'):
+        lines[0]['text'] = lines[0]['text'].replace('Добро утро.', 'Добредојдовте.', 1)
     pack['source_items'], pack['script_lines'] = retained, lines
     pack['shorts'] = []
     for i, item in enumerate(retained[:3], 1):
@@ -172,7 +177,7 @@ def apply_edits(raw, review, now):
 
 
 def main():
-    from wpa_news_release import validate_pack, validate_web
+    from wpa_news_release import validate_pack, validate_web, validate_fresh
     p = argparse.ArgumentParser()
     sub = p.add_subparsers(dest='command', required=True)
     audit = sub.add_parser('audit')
@@ -205,10 +210,12 @@ def main():
         print('WPA NEWS EDITORIAL:', result['status'], ', '.join(result['issues']))
         return 0 if result['status'] == 'PREFLIGHT_PASS' or (a.report_only and result['status'] == 'REVISE') else 1
     from generate_wpa_media_programmes import daily_markdown, daily_description, vtt
-    raw = a.draft.read_bytes()
+    from wpa_news_editorial_synthesis import read_bounded, MAX_DRAFT, MAX_RECORD
+    raw = read_bounded(a.draft, MAX_DRAFT)
     validate_pack(json.loads(raw), day)
-    revised = apply_edits(raw, json.loads(a.review.read_bytes()), now)
+    revised = apply_edits(raw, json.loads(read_bounded(a.review, MAX_RECORD)), now)
     validate_pack(revised, day)
+    validate_fresh(revised, now)
     out = a.out.resolve()
     if out.exists() or 'media' in out.parts or '.git' in out.parts:
         raise ValueError('Use a new isolated output directory, never the public media tree')
