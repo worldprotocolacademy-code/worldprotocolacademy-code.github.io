@@ -5,6 +5,7 @@ on:
       - 'social-studio/planner/**'
       - 'social-studio/index.html'
       - '.github/workflows/wpa-social-planner-r01.yml'
+      - 'tests/wpa-social-planner-browser.mjs'
 permissions:
   contents: read
 jobs:
@@ -17,3 +18,9 @@ jobs:
           node-version: '22'
       - run: node --test social-studio/planner/model.test.mjs
       - run: node --check social-studio/planner/app.mjs
+      - name: Desktop and mobile Chromium acceptance
+        shell: bash
+        run: |
+          chrome="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$chrome"
+          CHROME_BIN="$chrome" node tests/wpa-social-planner-browser.mjs

@@ -13,3 +13,6 @@ Run `node --test social-studio/planner/model.test.mjs` and `node --check social-
 
 ## Release / rollback
 Files: index.html, style.css, model.mjs, seed.mjs, app.mjs, model.test.mjs, README.md; a single navigation insertion in social-studio/index.html and scoped CI workflow. Existing draft PR #775 also changes social-studio/index.html: preserve its work and reconcile the navigation insertion when refreshing branches. Do not merge either blindly. Review native CI, visual QA on desktop/mobile, link smoke test, current main and exact merge tree; Human Gate approval required for deployment. Roll back via reverting this PR; local storage key wpa-social-planner-r01 remains independent of existing Social Studio storage. Export backup before removal. No account or external publication is modified by rollout or rollback.
+
+### R01 browser acceptance addendum (2026-12-06)
+Native CI now includes the same dependency-free Chromium DevTools harness pattern as the WPA workspace. The new test exercises the exact planner URL with a query parameter, seeded records, monthly navigation, responsive width, filter, draft validation, evidence gate, metrics, backup round-trip, persistence after reload and CSP. Results are governed by the exact commit's native PR CI. No live social accounts are used. Visual screenshots and public HTTPS deployment are not verified by this test.
