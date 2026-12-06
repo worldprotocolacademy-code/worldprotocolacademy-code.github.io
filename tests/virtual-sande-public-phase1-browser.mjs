@@ -1,7 +1,7 @@
 // Public phase 1 Chrome acceptance using loopback HTTPS and mock providers.
 // No public network/model calls, no real microphone, no deployment. Test-only server.
 import {createServer} from 'node:https';
-import {readFile,mkdtemp,rm} from 'node:fs/promises';
+import {readFile,mkdtemp,mkdir,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {spawn,execFileSync} from 'node:child_process';
@@ -155,12 +155,14 @@ async function browserSuite(){
 
 async function runCase(name,path,width,height){
  const profile=join(temp,'chrome-'+name);
- const child=spawn(browser,['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--ignore-certificate-errors','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--user-data-dir='+profile,'--window-size='+width+','+height,'about:blank'],{stdio:['ignore','ignore','ignore']});
- let ws;
+ await mkdir(profile,{recursive:true});
+ const child=spawn(browser,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--disable-background-networking','--ignore-certificate-errors','--no-first-run','--no-default-browser-check','--remote-debugging-address=127.0.0.1','--remote-debugging-port=0','--user-data-dir='+profile,'--window-size='+width+','+height,'about:blank'],{stdio:['ignore','ignore','pipe']});
+ let ws,stderr='',spawnError=null;
+ child.stderr.setEncoding('utf8');child.stderr.on('data',chunk=>{stderr=(stderr+chunk).slice(-16000)});child.on('error',e=>{spawnError=e});
  try{
   let port;
-  for(let i=0;i<100;i++){try{port=(await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0];if(port)break;}catch{}await delay(100);}
-  if(!port)throw Error('Chrome debugging port not available: '+name);
+  for(let i=0;i<300;i++){if(spawnError)throw spawnError;try{port=(await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0];if(/^\d+$/.test(port))break;port=null;}catch{}if(child.exitCode!==null||child.signalCode!==null)break;await delay(100);}
+  if(!port)throw Error('Chrome DevTools startup failed ('+name+'; exit='+child.exitCode+'; signal='+child.signalCode+'): '+stderr);
   let target;
   for(let i=0;i<100;i++){try{const list=await(await fetch('http://127.0.0.1:'+port+'/json/list')).json();target=list.find(x=>x.type==='page'&&x.url==='about:blank');if(target)break;}catch{}await delay(100);}
   if(!target)throw Error('Chrome fixture target missing: '+name);
