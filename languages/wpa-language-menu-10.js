@@ -175,7 +175,7 @@
 
   function updateMetadata(){
     if (!isRelevantPage()) return;
-    var desc = "World Protocol Academy — Institute for Protocol, Diplomacy, Public Communication & Security Studies: independent digital research, authorial, analytical, professional and educational platform with Protocolometry, governed AI workflows, WPAWS, Virtual Sande, publications and human-reviewed institutional tools. Development, testing and pilot phase — 2026.";
+    var desc = "World Protocol Academy — Institute for Protocol, Diplomacy, Public Relations, Security, Communicology and Artificial Intelligence: independent digital research, authorial, analytical, professional and educational platform with Protocolometry, governed AI workflows, WPAWS, Virtual Sande, publications and human-reviewed institutional tools. Development, testing and pilot phase — 2026.";
     setMeta('meta[name="description"]',desc);
     setMeta('meta[property="og:description"]',desc);
     setMeta('meta[name="twitter:description"]',desc);
