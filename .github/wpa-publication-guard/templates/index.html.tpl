@@ -2427,7 +2427,7 @@ body.wpa-menu-open .wpa-mobile-nav-target button:hover{
       </div>
       <div class="brand-text" translate="no" data-no-i18n="true">
         <h1 class="wpa-home-brand-title"><span class="wpa-brand-mk">Светска академија за протокол</span></h1>
-        <p class="wpa-home-brand-sub">Протокол · Дипломатија · Односи со јавност · Безбедност · Комуникологија</p>
+        <p class="wpa-home-brand-sub">Протокол · Дипломатија · Односи со јавноста · Безбедност · Комуникологија · Вештачка интелигенција</p>
       </div>
     </a>
     <div class="nav-center" id="siteNav">
@@ -3612,8 +3612,7 @@ body.wpa-menu-open .wpa-mobile-nav-target button:hover{
     </h2>
 
     <p class="wpa-cultural-lead" data-i18n-html="a_cultural_diplomacy_coo.2">
-      <strong>World Protocol Academy — Institute for Protocol, Diplomacy,
-      Public Communication &amp; Security Studies</strong> развива посебна
+      <strong>World Protocol Academy — Institute for Protocol, Diplomacy, Public Relations, Security, Communicology and Artificial Intelligence</strong> развива посебна
       програмска линија за културна дипломатија, комуникологија, филмска
       култура, фестивалска организација и меѓународна академска соработка.
       Овој модул ги поврзува протоколот, дипломатијата, јавната комуникација,
@@ -4194,8 +4193,7 @@ body.wpa-menu-open .wpa-mobile-nav-target button:hover{
     </h2>
 
     <p class="wpa-humanism-lead" data-i18n-html="a_ohrid_academy_humanism.2">
-      <strong>World Protocol Academy — Institute for Protocol, Diplomacy,
-      Public Communication &amp; Security Studies</strong> ја препознава
+      <strong>World Protocol Academy — Institute for Protocol, Diplomacy, Public Relations, Security, Communicology and Artificial Intelligence</strong> ја препознава
       Охридската академија на хуманизмот како значајна хуманистичка,
       културна и меѓународна референтна точка поврзана со дијалогот меѓу
       цивилизациите, културната дипломатија, хуманистичката мисла и
@@ -4272,7 +4270,7 @@ body.wpa-menu-open .wpa-mobile-nav-target button:hover{
 
 <div class="wpa-legal-disclaimer">
   <strong>Светска академија за протокол — World Protocol Academy</strong><br>
-  Институт за протокол, дипломатија, односи со јавноста, безбедност, комуникологија и вештачка интелигенција — Институт за протокол, дипломатија, односи со јавноста, безбедност, комуникологија и вештачка интелигенција<br>
+  Институт за протокол, дипломатија, односи со јавноста, безбедност, комуникологија и вештачка интелигенција — Institute for Protocol, Diplomacy, Public Relations, Security, Communicology and Artificial Intelligence<br>
   Независна дигитална образовна, истражувачка и авторска платформа. Во фаза на развој, тестирање и пилот-примена — 2026.<br>Независна дигитална образовна, истражувачка и авторска платформа. Во фаза на развој, тестирање и пилот-примена — 2026.<br>
   WPA не е универзитет, државна институција, тело за акредитација, регистрирана академија или институција што доделува академски степени. Ставовите изразени во WPA публикациите им припаѓаат исклучиво на соодветните автори и не ги претставуваат ставовите, политиките или позициите на ниту една државна институција, министерство, агенција или работодавач.
 </div>
@@ -4816,7 +4814,7 @@ if(document.readyState==='loading'){
     ''+
     '<span class="wpa-platform-line"><span class="wpa-platform-mk">Независна дигитална образовна, истражувачка и авторска платформа</span></span>'+
     '<span class="wpa-status-line"><span class="wpa-status-mk">РАЗВОЈНА, ТЕСТ И ПРОБНА ФАЗА — 2026</span></span>';
-  var BRAND_HTML = '<h1 class="wpa-home-brand-title"><span class="wpa-brand-mk">Светска академија за протокол</span></h1><p class="wpa-home-brand-sub">Протокол · Дипломатија · Односи со јавност · Безбедност · Комуникологија</p>';
+  var BRAND_HTML = '<h1 class="wpa-home-brand-title"><span class="wpa-brand-mk">Светска академија за протокол</span></h1><p class="wpa-home-brand-sub">Протокол · Дипломатија · Односи со јавноста · Безбедност · Комуникологија · Вештачка интелигенција</p>';
   function nt(el){ if(el){ el.setAttribute('translate','no'); el.setAttribute('data-no-i18n','true'); } }
   function run(){
     var notices = Array.prototype.slice.call(document.querySelectorAll('.wpa-test-phase-header'));
@@ -4842,7 +4840,7 @@ if(document.readyState==='loading'){
 (function(){
   function run(){
     var sub=document.querySelector('.wpa-home-brand-sub');
-    if(sub){ sub.textContent='Протокол · Дипломатија · Односи со јавност · Безбедност · Комуникологија'; sub.setAttribute('translate','no'); }
+    if(sub){ sub.textContent='Протокол · Дипломатија · Односи со јавноста · Безбедност · Комуникологија · Вештачка интелигенција'; sub.setAttribute('translate','no'); }
     var brand=document.querySelector('.brand-name');
     if(brand && !brand.querySelector('.wpa-brand-mk')){
       brand.innerHTML='<span class="wpa-brand-mk">Светска академија за протокол</span>';

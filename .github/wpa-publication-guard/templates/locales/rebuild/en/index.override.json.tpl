@@ -56,7 +56,7 @@
     "Независна дигитална образовна, истражувачка и авторска платформа": "Independent digital educational, research and authorial platform",
     "РАЗВОЈНА, ТЕСТ И ПРОБНА ФАЗА — 2026": "DEVELOPMENT, TESTING AND PILOT PHASE — 2026",
     "независна дигитална образовна, истражувачка и авторска платформа во развојна, тест и пробна фаза — 2026.": "independent digital educational, research and authorial platform in development, testing and pilot phase — 2026.",
-    "Протокол · Дипломатија · Односи со јавност · Безбедност · Комуникологија": "Protocol · Diplomacy · Public Relations · Security · Communication Studies",
+    "Протокол · Дипломатија · Односи со јавноста · Безбедност · Комуникологија · Вештачка интелигенција": "Protocol · Diplomacy · Public Relations · Security · Communicology · Artificial Intelligence",
     "За WPA": "About WPA",
     "Програми": "Programmes",
     "Истражување & публикации": "Research & Publications",

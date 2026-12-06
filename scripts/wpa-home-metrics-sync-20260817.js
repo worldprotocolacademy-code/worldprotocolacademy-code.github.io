@@ -37,7 +37,7 @@
 
     var description = document.querySelector('meta[name="description"]');
     if (description) {
-      description.setAttribute('content', 'World Protocol Academy — Institute for Protocol, Diplomacy, Public Relations, Security, Communicology and Artificial Intelligence. Академски корпус: 28 публикации. Најнова WPA Protocol Note: WPA-PN-009, AI Transparency and the Protocol of Authorship, DOI 10.5281/zenodo.21933739. Нова книга 2026: Protocol of State Symbols, Anthems and National Days, ISBN 978-608-66168-5-4.');
+      description.setAttribute('content', 'World Protocol Academy — Institute for Protocol, Diplomacy, Public Communication & Security Studies. Академски корпус: 28 публикации. Најнова WPA Protocol Note: WPA-PN-009, AI Transparency and the Protocol of Authorship, DOI 10.5281/zenodo.21933739. Нова книга 2026: Protocol of State Symbols, Anthems and National Days, ISBN 978-608-66168-5-4.');
     }
 
     var keywords = document.querySelector('meta[name="keywords"]');
