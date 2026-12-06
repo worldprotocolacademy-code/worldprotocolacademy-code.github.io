@@ -1,4 +1,4 @@
-import {STORAGE_KEY,ZONE,CHANNELS,FIELDS,STATES,METRICS,createDraft,editDraft,approve,transitions,recordStatus,recordMetrics,validateStore,monthCells,shiftMonth,duplicate,summary,validMonth} from './model.mjs';
+import {STORAGE_KEY,ROUTES_KEY,validateRoutes,ZONE,CHANNELS,FIELDS,STATES,METRICS,createDraft,editDraft,approve,transitions,recordStatus,recordMetrics,validateStore,monthCells,shiftMonth,duplicate,summary,validMonth} from './model.mjs';
 import {initialStore} from './seed.mjs';
 const $=id=>document.getElementById(id);
 const now=()=>new Date().toISOString();
@@ -20,7 +20,30 @@ const channelEntries=Object.entries(CHANNELS);
 options($('channel'),channelEntries.map(([k,v])=>[k,v.label]));
 options($('filter'),[['','Сите'],...channelEntries.map(([k,v])=>[k,v.label])]);
 options($('field'),FIELDS.map(x=>[x,x]));
-for(const [key,ch] of channelEntries){const card=node('div',undefined,'channel');const a=node('a',ch.label);a.href=ch.route;a.target='_blank';a.rel='noopener noreferrer';card.append(a,node('small',ch.mode));$('channels').append(card);}
+let routes={facebook:'',metricool:''};
+try{const raw=localStorage.getItem(ROUTES_KEY);if(raw)routes=validateRoutes(JSON.parse(raw));}catch{message('Поставките за линкови не се прочитани. Внеси ги повторно.',true);}
+function link(label,url,id){const a=node('a',label);if(id)a.id=id;a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;}
+function channelRoute(key){return key==='facebook'?routes.facebook:CHANNELS[key].route;}
+function renderChannels(){
+ $('channels').replaceChildren();
+ for(const [key,ch] of channelEntries){
+  const card=node('div',undefined,'channel');const href=channelRoute(key);
+  if(href)card.append(link(ch.label,href,'channel-link-'+key));else{const b=node('button',ch.label+' · постави линк');b.type='button';b.id='channel-link-'+key;b.onclick=()=>{$('facebook-route').focus();};card.append(b);}
+  card.append(node('small',key==='facebook'&&href?'WPA · локално внесена страница':ch.mode));
+  if(ch.publicRoute)card.append(link('Јавна WPA страница',ch.publicRoute,'linkedin-public'));
+  if(key==='facebook')card.append(link('Meta Business Suite','https://business.facebook.com/','facebook-meta'));
+  $('channels').append(card);
+ }
+ const card=node('div',undefined,'channel');card.append(link('Metricool',routes.metricool||'https://app.metricool.com/','metricool-link'),node('small',routes.metricool?'WPA · локално внесена табла':'Планер · внеси ја WPA таблата'));$('channels').append(card);
+}
+$('facebook-route').value=routes.facebook;$('metricool-route').value=routes.metricool;
+$('routes-form').onsubmit=guarded(()=>{
+ const next=validateRoutes({facebook:$('facebook-route').value,metricool:$('metricool-route').value});
+ localStorage.setItem(ROUTES_KEY,JSON.stringify(next));routes=next;
+ $('facebook-route').value=routes.facebook;$('metricool-route').value=routes.metricool;
+ renderChannels();if(current())renderDetail();message('Линковите се зачувани само во овој прелистувач.');
+});
+renderChannels();
 for(const [key,label] of Object.entries(METRICS)){const l=node('label',label);const i=node('input');i.type='number';i.min='0';i.step='1';i.id='metric-'+key;l.append(i);$('metric-fields').append(l);}
 function renderCalendar(){
  const month=$('month').value;if(!validMonth(month)){message('Избери валиден месец.',true);return;}
@@ -44,7 +67,9 @@ function renderDetail(){
  $('detail-meta').textContent=CHANNELS[r.channel].label+' · '+r.campaign+' · '+r.date+' '+(r.time||'—')+' · '+STATES[r.status];
  $('evidence').textContent=r.evidence?'Доказ: '+r.evidence.date+' · '+r.evidence.note+' (пријавено од оператор; нема независна API проверка).':r.approval?'Локално човечко одобрување: '+r.approval.at:'Сè уште нема одобрување или доказ.';
  $('copy-body').textContent=r.body;
- $('route').href=CHANNELS[r.channel].route;
+ const route=channelRoute(r.channel);$('route').hidden=!route;if(route)$('route').href=route;else $('route').removeAttribute('href');
+ $('route').textContent=r.channel==='linkedin'?'Отвори WPA LinkedIn табла':'Отвори канал';
+ $('metricool-record').hidden=r.channel!=='facebook';$('metricool-record').href=routes.metricool||'https://app.metricool.com/';
  $('edit').hidden=!['draft','ready'].includes(r.status);$('delete').hidden=r.status!=='draft';
  $('gate').hidden=r.status!=='draft';$('gate').reset();
  const allowed=transitions(r.status);$('status-form').hidden=!allowed.length;options($('status-choice'),allowed.map(s=>[s,STATES[s]]));$('status-date').value=today();$('status-note').value='';

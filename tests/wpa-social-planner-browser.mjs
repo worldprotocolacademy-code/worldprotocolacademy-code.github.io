@@ -29,6 +29,12 @@ async function suite(){
  try{
   await wait(()=>!!$('export')?.onclick);
   ok($('month').value==='2026-12'&&document.querySelectorAll('.entry').length===2,'seeded December calendar');
+  ok($('channel-link-linkedin').href==='https://www.linkedin.com/company/144955033/admin/dashboard/'&&$('linkedin-public').href==='https://www.linkedin.com/company/144955033/','WPA LinkedIn admin and public links');
+  ok($('channel-link-facebook').tagName==='BUTTON'&&$('metricool-link').href==='https://app.metricool.com/','Facebook and Metricool separate before configuration');
+  $('facebook-route').value='https://www.facebook.com/profile.php?id=123456';$('metricool-route').value='https://app.metricool.com/evolution/facebookPage?blogId=1&userId=2';submit('routes-form');
+  ok($('channel-link-facebook').href==='https://www.facebook.com/profile.php?id=123456'&&$('metricool-link').href==='https://app.metricool.com/evolution/facebookPage?blogId=1&userId=2','separate configured destinations');
+  ok(JSON.parse(localStorage.getItem('wpa-social-planner-r02-routes')).facebook.includes('123456'),'route preferences persist separately');
+  $('facebook-route').value='https://example.org/wrong';submit('routes-form');ok($('message').classList.contains('error')&&$('channel-link-facebook').href==='https://www.facebook.com/profile.php?id=123456','wrong host blocked');$('facebook-route').value='https://www.facebook.com/profile.php?id=123456';
   ok(document.documentElement.scrollWidth<=innerWidth+1,'no horizontal page overflow');
   ok(entry('LinkedIn').closest('.day').firstChild.textContent==='05'&&entry('Facebook').closest('.day').firstChild.textContent==='06','correct calendar placement');
   choose('filter','facebook');ok(document.querySelectorAll('.entry').length===1&&!!entry('Facebook'),'channel filter');choose('filter','');
@@ -72,7 +78,7 @@ async function runCase(width,height){
   console.log('PASS Social Planner '+width+'px: '+r.result.value.checks.join('; '));
   await cdp('Page.reload',{ignoreCache:true});
   let restored=false;
-  for(let i=0;i<100;i++){const q=await cdp('Runtime.evaluate',{expression:"Boolean(document.getElementById('export')?.onclick)&&JSON.parse(localStorage.getItem('wpa-social-planner-r01')).records[0].metrics.impressions===0&&document.querySelectorAll('.entry').length===2",returnByValue:true});if(q.result?.value){restored=true;break}await delay(100)}
+  for(let i=0;i<100;i++){const q=await cdp('Runtime.evaluate',{expression:"Boolean(document.getElementById('export')?.onclick)&&JSON.parse(localStorage.getItem('wpa-social-planner-r01')).records[0].metrics.impressions===0&&document.querySelectorAll('.entry').length===2&&document.getElementById('channel-link-facebook')?.href==='https://www.facebook.com/profile.php?id=123456'",returnByValue:true});if(q.result?.value){restored=true;break}await delay(100)}
   if(!restored)throw Error('Local persistence after reload failed');
   console.log('PASS reload '+width+'px');
  }finally{ws?.close();child.kill('SIGTERM');await delay(200)}
