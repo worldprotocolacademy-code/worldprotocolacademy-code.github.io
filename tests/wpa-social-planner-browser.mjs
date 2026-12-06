@@ -1,6 +1,6 @@
 // Browser acceptance for Social Planner; synthetic local data only.
 import {createServer} from 'node:http';
-import {readFile,mkdtemp,rm} from 'node:fs/promises';
+import {readFile,mkdtemp,mkdir,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {spawn} from 'node:child_process';
@@ -39,7 +39,7 @@ async function suite(){
   ok(entry('LinkedIn').closest('.day').firstChild.textContent==='05'&&entry('Facebook').closest('.day').firstChild.textContent==='06','correct calendar placement');
   choose('filter','facebook');ok(document.querySelectorAll('.entry').length===1&&!!entry('Facebook'),'channel filter');choose('filter','');
   $('next').click();ok($('month').value==='2027-01'&&document.querySelectorAll('.entry').length===0,'next month');$('prev').click();
-  entry('LinkedIn').click();ok(!$('metrics-form').hidden&&$('metric-impressions').value==='','unknown metrics not fabricated');
+  entry('LinkedIn').click();ok($('route').href==='https://www.linkedin.com/company/144955033/admin/dashboard/'&&!$('route').hidden,'LinkedIn record opens WPA admin, not personal feed');ok(!$('metrics-form').hidden&&$('metric-impressions').value==='','unknown metrics not fabricated');
   $('metric-impressions').value='0';$('metric-note').value='Synthetic native dashboard';$('metric-date').value='2026-12-06';submit('metrics-form');
   ok(saved().records[0].metrics.impressions===0&&saved().records[0].metrics.clicks===null,'zero and unknown preserved');
   entry('Facebook').click();ok(!$('status-form').hidden&&$('status-choice').value==='published'&&$('detail-meta').textContent.includes('10:00'),'scheduled seed status');
@@ -61,11 +61,13 @@ async function suite(){
 }
 async function runCase(width,height){
  const profile=join(temp,'chrome-'+width);
- const child=spawn(process.env.CHROME_BIN||'google-chrome',['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--no-first-run','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
- let ws;
+ await mkdir(profile,{recursive:true});
+ const child=spawn(process.env.CHROME_BIN||'google-chrome',['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--disable-background-networking','--no-first-run','--no-default-browser-check','--remote-debugging-address=127.0.0.1','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:['ignore','ignore','pipe']});
+ let ws,stderr='',spawnError=null;
+ child.stderr.setEncoding('utf8');child.stderr.on('data',chunk=>{stderr=(stderr+chunk).slice(-16000)});child.on('error',e=>{spawnError=e});
  try{
-  let port;for(let i=0;i<100;i++){try{port=(await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0];if(port)break}catch{}await delay(100)}
-  if(!port)throw Error('Chrome port missing');
+  let port;for(let i=0;i<300;i++){if(spawnError)throw spawnError;try{port=(await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0];if(/^\d+$/.test(port))break;port=null}catch{}if(child.exitCode!==null||child.signalCode!==null)break;await delay(100)}
+  if(!port)throw Error('Chrome DevTools startup failed ('+width+'px; exit='+child.exitCode+'; signal='+child.signalCode+'): '+stderr);
   let target;for(let i=0;i<100;i++){try{target=(await(await fetch('http://127.0.0.1:'+port+'/json/list')).json()).find(x=>x.type==='page');if(target)break}catch{}await delay(100)}
   ws=new WebSocket(target.webSocketDebuggerUrl);await new Promise((res,rej)=>{ws.addEventListener('open',res,{once:true});ws.addEventListener('error',rej,{once:true})});
   let seq=0;
