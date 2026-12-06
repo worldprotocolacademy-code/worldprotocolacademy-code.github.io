@@ -31,6 +31,8 @@ async function suite(){
   ok($('month').value==='2026-12'&&document.querySelectorAll('.entry').length===2,'seeded December calendar');
   ok($('channel-link-linkedin').href==='https://www.linkedin.com/company/144955033/admin/dashboard/'&&$('linkedin-public').href==='https://www.linkedin.com/company/144955033/','WPA LinkedIn admin and public links');
   ok($('channel-link-facebook').tagName==='BUTTON'&&$('metricool-link').href==='https://app.metricool.com/','Facebook and Metricool separate before configuration');
+  ok($('channel-link-x').href==='https://x.com/WPA_Institute'&&$('channel-link-instagram').href==='https://www.instagram.com/world.protocol.academy/'&&$('channel-link-tiktok').href==='https://www.tiktok.com/@world.protocol.academy'&&$('channel-link-youtube').href==='https://studio.youtube.com/channel/UCf82uwq54yYdZY1X-uzqyMg'&&$('youtube-public').href==='https://www.youtube.com/@worldprotocolacademy','exact WPA X Instagram TikTok YouTube routes');
+  ok($('channel').options.length===6&&$('filter').options.length===7&&[...$('channel').options].some(o=>o.value==='x')&&[...$('filter').options].some(o=>o.value==='x'),'six channels in draft and filter');
   $('facebook-route').value='https://www.facebook.com/profile.php?id=123456';$('metricool-route').value='https://app.metricool.com/evolution/facebookPage?blogId=1&userId=2';submit('routes-form');
   ok($('channel-link-facebook').href==='https://www.facebook.com/profile.php?id=123456'&&$('metricool-link').href==='https://app.metricool.com/evolution/facebookPage?blogId=1&userId=2','separate configured destinations');
   ok(JSON.parse(localStorage.getItem('wpa-social-planner-r02-routes')).facebook.includes('123456'),'route preferences persist separately');
@@ -43,8 +45,10 @@ async function suite(){
   $('metric-impressions').value='0';$('metric-note').value='Synthetic native dashboard';$('metric-date').value='2026-12-06';submit('metrics-form');
   ok(saved().records[0].metrics.impressions===0&&saved().records[0].metrics.clicks===null,'zero and unknown preserved');
   entry('Facebook').click();ok(!$('status-form').hidden&&$('status-choice').value==='published'&&$('detail-meta').textContent.includes('10:00'),'scheduled seed status');
-  $('channel').value='linkedin';$('campaign').value='Synthetic test';$('field').value='Протокол';$('date').value='2026-12-08';$('time').value='11:00';$('source').value='https://example.org/source';$('title').value='Synthetic draft';$('body').value='Literal <svg onload=alert(1)> text';submit('draft-form');
-  ok(saved().records.length===3&&saved().records[2].status==='draft'&&$('copy-body').textContent.includes('<svg')&&!$('copy-body').querySelector('svg'),'draft persists and text inert');
+  $('channel').value='x';$('campaign').value='Synthetic test';$('field').value='Протокол';$('date').value='2026-12-08';$('time').value='11:00';$('source').value='https://example.org/source';$('title').value='Synthetic draft';$('body').value='Literal <svg onload=alert(1)> text';submit('draft-form');
+  ok(saved().records.length===3&&saved().records[2].channel==='x'&&saved().records[2].status==='draft'&&$('copy-body').textContent.includes('<svg')&&!$('copy-body').querySelector('svg'),'X draft persists and text inert');
+  ok($('route').href==='https://x.com/WPA_Institute'&&!$('route').hidden,'X record opens exact WPA profile');
+  choose('filter','x');ok(document.querySelectorAll('.entry').length===1&&!!entry('X (Twitter)'),'X calendar filter');choose('filter','');
   submit('gate');ok(saved().records[2].status==='draft'&&$('message').classList.contains('error'),'incomplete approval blocked');
   for(const id of ['facts','rights','identity','human'])$(id).checked=true;submit('gate');ok(saved().records[2].status==='ready','explicit four checks approve locally');
   $('edit').click();$('body').value='Edited synthetic draft';submit('draft-form');ok(saved().records[2].status==='draft'&&saved().records[2].approval===null,'editing resets approval');
