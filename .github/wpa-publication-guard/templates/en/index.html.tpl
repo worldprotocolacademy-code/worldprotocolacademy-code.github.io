@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="google" content="notranslate">
 <meta http-equiv="Content-Language" content="en">
-<title>World Protocol Academy | Protocol · Diplomacy · Research · Human-Governed AI</title>
+<title>World Protocol Academy | Protocol · Diplomacy · Public Relations · Security · Communicology · Artificial Intelligence</title>
 <meta name="description" content="World Protocol Academy is an independent digital educational, research and authorial platform in development, testing and pilot phase — 2026, focused on protocol, diplomacy, public communication, security studies, publications, Protocolometry, WPAWS and human-governed AI workflows.">
 <link rel="canonical" href="https://worldprotocolacademy.mk/en/">
 <meta property="og:url" content="https://worldprotocolacademy.mk/en/">
@@ -18,7 +18,7 @@
 <div class="topline"><div class="wrap"><span>World Protocol Academy · Independent digital educational, research and authorial platform</span><span>Development, testing and pilot phase — 2026</span></div></div>
 <header class="site-head">
   <div class="wrap head-inner">
-    <div class="brandline"><div class="brandmark"><img src="/logo.webp" alt="World Protocol Academy logo"></div><div class="brandcopy"><strong>World Protocol Academy</strong><span>Protocol · Diplomacy · Security · Communication · Professional Readiness</span></div></div>
+    <div class="brandline"><div class="brandmark"><img src="/logo.webp" alt="World Protocol Academy logo"></div><div class="brandcopy"><strong>World Protocol Academy</strong><span>Protocol · Diplomacy · Public Relations · Security · Communicology · Artificial Intelligence</span></div></div>
     <span class="badge">English · Canonical WPA mirror</span>
     <nav data-en-nav aria-label="Main navigation"></nav>
     <div class="hero-grid hero">
