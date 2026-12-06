@@ -29,6 +29,7 @@ test('R03 six exact WPA channels and X round trip',async()=>{
  const {CHANNELS}=await import('./model.mjs');
  assert.deepEqual(Object.keys(CHANNELS),['linkedin','facebook','instagram','youtube','tiktok','x']);
  assert.equal(CHANNELS.instagram.route,'https://www.instagram.com/world.protocol.academy/');
+ assert.equal(CHANNELS.instagram.mode,'WPA · објава потврдена од сопственикот');
  assert.equal(CHANNELS.youtube.route,'https://studio.youtube.com/channel/UCf82uwq54yYdZY1X-uzqyMg');
  assert.equal(CHANNELS.youtube.publicRoute,'https://www.youtube.com/@worldprotocolacademy');
  assert.equal(CHANNELS.tiktok.route,'https://www.tiktok.com/@world.protocol.academy');
