@@ -1,14 +1,38 @@
 // WPA Social Planner R01 — pure model, no network or publication adapters.
-export const VERSION = '1.0.0';
+export const VERSION = '1.0.1';
+export const ROUTES_KEY = 'wpa-social-planner-r02-routes';
 export const STORAGE_KEY = 'wpa-social-planner-r01';
 export const ZONE = 'Europe/Skopje';
 export const CHANNELS = Object.freeze({
-  linkedin: {label:'LinkedIn',route:'https://www.linkedin.com/',mode:'Рачно · сопствен планер'},
-  facebook: {label:'Facebook',route:'https://app.metricool.com/',mode:'Metricool · рачно пренесување'},
+  linkedin: {label:'LinkedIn',route:'https://www.linkedin.com/company/144955033/admin/dashboard/',publicRoute:'https://www.linkedin.com/company/144955033/',mode:'WPA · административна табла'},
+  facebook: {label:'Facebook',route:'',mode:'WPA · внеси директна адреса'},
   instagram: {label:'Instagram',route:'https://business.facebook.com/',mode:'Поврзување непотврдено'},
   youtube: {label:'YouTube',route:'https://studio.youtube.com/',mode:'Поврзување непотврдено'},
   tiktok: {label:'TikTok',route:'https://www.tiktok.com/',mode:'Поврзување непотврдено'}
 });
+// Operator-only route preferences; no account identifiers embedded in the public source.
+export function validateRoute(kind,raw){
+ const input=String(raw??'').trim();
+ if(!input)return '';
+ let u;try{u=new URL(input)}catch{throw Error('Невалидна адреса.');}
+ if(u.protocol!=='https:'||u.username||u.password||u.port||u.hash)throw Error('Потребна е HTTPS адреса без лозинки или фрагменти.');
+ if(kind==='facebook'){
+  if(!['facebook.com','www.facebook.com','m.facebook.com'].includes(u.hostname))throw Error('Внеси директна Facebook адреса.');
+  const p=u.pathname.replace(/\/+$/,'');
+  if(p==='/profile.php'&&/^\d+$/.test(u.searchParams.get('id')||'')){return 'https://www.facebook.com/profile.php?id='+u.searchParams.get('id');}
+  if(/^\/[A-Za-z0-9.]+$/.test(p)&&!['/login','/home.php','/profile.php','/pages','/me','/share','/watch','/groups','/marketplace','/search','/help','/settings','/reel','/stories','/business'].includes(p.toLowerCase()))return 'https://www.facebook.com'+p+'/';
+  throw Error('Копирај ја адресата на WPA страницата, не линк до објава или општа Facebook адреса.');
+ }
+ if(kind==='metricool'){
+  if(u.hostname!=='app.metricool.com'||u.pathname!=='/evolution/facebookPage'||!/^\d+$/.test(u.searchParams.get('blogId')||'')||!/^\d+$/.test(u.searchParams.get('userId')||''))throw Error('Копирај ја WPA Facebook таблата од Metricool.');
+  return 'https://app.metricool.com/evolution/facebookPage?blogId='+u.searchParams.get('blogId')+'&userId='+u.searchParams.get('userId');
+ }
+ throw Error('Непозната рута.');
+}
+export function validateRoutes(data){
+ if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Невалидни поставки.');
+ return {facebook:validateRoute('facebook',data.facebook),metricool:validateRoute('metricool',data.metricool)};
+}
 export const FIELDS = ['Протокол','Дипломатија','Односи со јавноста','Безбедност','Комуникологија','Вештачка интелигенција'];
 export const STATES = Object.freeze({draft:'Нацрт',ready:'Човечки одобрен · локално',scheduled:'Закажано · пријавено',published:'Објавено · пријавено',failed:'Неуспешно · пријавено',cancelled:'Откажано · пријавено'});
 export const METRICS = Object.freeze({impressions:'Прикажувања',clicks:'Кликови на линк',reactions:'Реакции',comments:'Коментари',shares:'Споделувања',downloads:'Преземања (атрибуирани)'});

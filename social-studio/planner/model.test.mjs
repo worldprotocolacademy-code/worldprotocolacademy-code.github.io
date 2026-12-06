@@ -13,3 +13,14 @@ test('external status is evidence-only and cannot be assigned directly from a dr
 test('scheduled time required',()=>{const r=approve(createDraft({...p,time:''},'x',stamp),{facts:true,rights:true,identity:true,human:true},stamp);assert.throws(()=>recordStatus(r,'scheduled','Pending','2026-12-05',stamp));});
 test('unknown metrics stay null; zero is measured; noninteger/negative rejected',()=>{const r=recordStatus(approved(),'published','Published','2026-12-06',stamp);assert.throws(()=>recordMetrics(draft(),{clicks:1},'source','2026-12-06',stamp));const m=recordMetrics(r,{impressions:'0',clicks:''},'native dashboard','2026-12-06',stamp);assert.equal(m.metrics.impressions,0);assert.equal(m.metrics.clicks,null);assert.throws(()=>recordMetrics(r,{clicks:-1},'source','2026-12-06',stamp));assert.throws(()=>recordMetrics(r,{clicks:1.5},'source','2026-12-06',stamp));});
 test('backup schema, evidence, duplicate identity and counts',()=>{const s=initialStore();assert.deepEqual(validateStore(JSON.parse(JSON.stringify(s))),s);assert.throws(()=>validateStore({schema:s.schema,records:[s.records[0],s.records[0]]}));assert.throws(()=>validateStore({schema:s.schema,records:[{...s.records[1],evidence:null}]}));assert.equal(duplicate([draft()],p),true);assert.equal(duplicate([draft()],p,'test'),false);assert.equal(summary(s.records,'2026-12').scheduled,1);assert.equal(summary(s.records,'2026-12').published,1);});
+
+test('WPA route identity and private per-browser route settings',async()=>{
+ const {CHANNELS,validateRoutes,validateRoute}=await import('./model.mjs');
+ assert.equal(CHANNELS.linkedin.route,'https://www.linkedin.com/company/144955033/admin/dashboard/');
+ assert.equal(CHANNELS.linkedin.publicRoute,'https://www.linkedin.com/company/144955033/');
+ assert.equal(CHANNELS.facebook.route,'');
+ assert.deepEqual(validateRoutes({facebook:'https://www.facebook.com/profile.php?id=123456&ref=example',metricool:'https://app.metricool.com/evolution/facebookPage?blogId=1&userId=2&extra=3'}),{facebook:'https://www.facebook.com/profile.php?id=123456',metricool:'https://app.metricool.com/evolution/facebookPage?blogId=1&userId=2'});
+ for(const u of ['https://facebook.com/','https://facebook.com/me','https://facebook.com/share/p/abc','https://evil.example/facebook.com','javascript:alert(1)','https://user:secret@facebook.com/WPA'])assert.throws(()=>validateRoute('facebook',u));
+ assert.throws(()=>validateRoute('metricool','https://app.metricool.com/'));
+ assert.throws(()=>validateRoute('metricool','https://evil.example/evolution/facebookPage?blogId=1&userId=2'));
+});
