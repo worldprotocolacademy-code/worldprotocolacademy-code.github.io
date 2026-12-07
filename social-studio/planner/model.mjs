@@ -1,5 +1,5 @@
 // WPA Social Planner R03.1 — pure model, no network or publication adapters.
-export const VERSION = '1.0.3';
+export const VERSION = '1.0.4';
 export const ROUTES_KEY = 'wpa-social-planner-r02-routes';
 export const STORAGE_KEY = 'wpa-social-planner-r01';
 export const ZONE = 'Europe/Skopje';
