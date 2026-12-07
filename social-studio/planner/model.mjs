@@ -1,12 +1,12 @@
-// WPA Social Planner R03 — pure model, no network or publication adapters.
-export const VERSION = '1.0.2';
+// WPA Social Planner R03.1 — pure model, no network or publication adapters.
+export const VERSION = '1.0.4';
 export const ROUTES_KEY = 'wpa-social-planner-r02-routes';
 export const STORAGE_KEY = 'wpa-social-planner-r01';
 export const ZONE = 'Europe/Skopje';
 export const CHANNELS = Object.freeze({
   linkedin: {label:'LinkedIn',route:'https://www.linkedin.com/company/144955033/admin/dashboard/',publicRoute:'https://www.linkedin.com/company/144955033/',mode:'WPA · административна табла'},
   facebook: {label:'Facebook',route:'',mode:'WPA · внеси директна адреса'},
-  instagram: {label:'Instagram',route:'https://www.instagram.com/world.protocol.academy/',mode:'WPA · пристап блокиран; објава непотврдена'},
+  instagram: {label:'Instagram',route:'https://www.instagram.com/world.protocol.academy/',mode:'WPA · објава потврдена од сопственикот'},
   youtube: {label:'YouTube',route:'https://studio.youtube.com/channel/UCf82uwq54yYdZY1X-uzqyMg',publicRoute:'https://www.youtube.com/@worldprotocolacademy',mode:'WPA · Studio; поврзување пријавено од оператор'},
   tiktok: {label:'TikTok',route:'https://www.tiktok.com/@world.protocol.academy',mode:'WPA · поврзување пријавено од оператор'},
   x: {label:'X (Twitter)',route:'https://x.com/WPA_Institute',mode:'WPA · рачно објавување; интеграција непотврдена'}

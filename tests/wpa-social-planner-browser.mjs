@@ -28,9 +28,10 @@ async function suite(){
  const importFile=(content)=>{const dt=new DataTransfer();dt.items.add(new File([content],'test.json',{type:'application/json'}));$('import').files=dt.files;$('import').dispatchEvent(new Event('change'));};
  try{
   await wait(()=>!!$('export')?.onclick);
-  ok($('month').value==='2026-12'&&document.querySelectorAll('.entry').length===2,'seeded December calendar');
+  ok($('month').value==='2026-12'&&document.querySelectorAll('.entry').length===3,'seeded December calendar');
   ok($('channel-link-linkedin').href==='https://www.linkedin.com/company/144955033/admin/dashboard/'&&$('linkedin-public').href==='https://www.linkedin.com/company/144955033/','WPA LinkedIn admin and public links');
   ok($('channel-link-facebook').tagName==='BUTTON'&&$('metricool-link').href==='https://app.metricool.com/','Facebook and Metricool separate before configuration');
+  ok($('channels').textContent.includes('WPA · објава потврдена од сопственикот')&&document.body.textContent.includes('поврзувањето со Metricool не се независно проверени')&&!document.body.textContent.includes('Instagram има нерешена безбедносна пречка'),'Instagram evidence status and integration caveat rendered');
   ok($('channel-link-x').href==='https://x.com/WPA_Institute'&&$('channel-link-instagram').href==='https://www.instagram.com/world.protocol.academy/'&&$('channel-link-tiktok').href==='https://www.tiktok.com/@world.protocol.academy'&&$('channel-link-youtube').href==='https://studio.youtube.com/channel/UCf82uwq54yYdZY1X-uzqyMg'&&$('youtube-public').href==='https://www.youtube.com/@worldprotocolacademy','exact WPA X Instagram TikTok YouTube routes');
   ok($('channel').options.length===6&&$('filter').options.length===7&&[...$('channel').options].some(o=>o.value==='x')&&[...$('filter').options].some(o=>o.value==='x'),'six channels in draft and filter');
   $('facebook-route').value='https://www.facebook.com/profile.php?id=123456';$('metricool-route').value='https://app.metricool.com/evolution/facebookPage?blogId=1&userId=2';submit('routes-form');
@@ -44,20 +45,26 @@ async function suite(){
   entry('LinkedIn').click();ok($('route').href==='https://www.linkedin.com/company/144955033/admin/dashboard/'&&!$('route').hidden,'LinkedIn record opens WPA admin, not personal feed');ok(!$('metrics-form').hidden&&$('metric-impressions').value==='','unknown metrics not fabricated');
   $('metric-impressions').value='0';$('metric-note').value='Synthetic native dashboard';$('metric-date').value='2026-12-06';submit('metrics-form');
   ok(saved().records[0].metrics.impressions===0&&saved().records[0].metrics.clicks===null,'zero and unknown preserved');
+  entry('Instagram').click();ok($('detail-meta').textContent.includes('2026-12-06')&&$('detail-meta').textContent.includes('Објавено')&&$('evidence').textContent.includes('7 декември 2026')&&$('metric-impressions').value===''&&$('gate').hidden,'Instagram owner-reported publication and unknown metrics');
+  const preReconcile=JSON.stringify(saved());$('reconcile-instagram').click();ok(JSON.stringify(saved())===preReconcile,'reconcile existing Instagram idempotent');
+  const legacy=JSON.parse(preReconcile);legacy.records.pop();window.confirm=()=>true;importFile(JSON.stringify(legacy));await wait(()=>$('import').value===''&&saved().records.length===2);
+  window.confirm=()=>false;$('reconcile-instagram').click();ok(saved().records.length===2,'cancel reconciliation preserves legacy');
+  window.confirm=()=>true;$('reconcile-instagram').click();ok(saved().records.length===3&&saved().records[2].id==='reach001-instagram'&&JSON.stringify(saved().records.slice(0,2))===JSON.stringify(legacy.records),'legacy calendar additive reconciliation');
+  ok(JSON.parse(localStorage.getItem('wpa-social-planner-r02-routes')).facebook.includes('123456'),'route preferences untouched');
   entry('Facebook').click();ok(!$('status-form').hidden&&$('status-choice').value==='published'&&$('detail-meta').textContent.includes('10:00'),'scheduled seed status');
   $('channel').value='x';$('campaign').value='Synthetic test';$('field').value='Протокол';$('date').value='2026-12-08';$('time').value='11:00';$('source').value='https://example.org/source';$('title').value='Synthetic draft';$('body').value='Literal <svg onload=alert(1)> text';submit('draft-form');
-  ok(saved().records.length===3&&saved().records[2].channel==='x'&&saved().records[2].status==='draft'&&$('copy-body').textContent.includes('<svg')&&!$('copy-body').querySelector('svg'),'X draft persists and text inert');
+  ok(saved().records.length===4&&saved().records[3].channel==='x'&&saved().records[3].status==='draft'&&$('copy-body').textContent.includes('<svg')&&!$('copy-body').querySelector('svg'),'X draft persists and text inert');
   ok($('route').href==='https://x.com/WPA_Institute'&&!$('route').hidden,'X record opens exact WPA profile');
   choose('filter','x');ok(document.querySelectorAll('.entry').length===1&&!!entry('X (Twitter)'),'X calendar filter');choose('filter','');
-  submit('gate');ok(saved().records[2].status==='draft'&&$('message').classList.contains('error'),'incomplete approval blocked');
-  for(const id of ['facts','rights','identity','human'])$(id).checked=true;submit('gate');ok(saved().records[2].status==='ready','explicit four checks approve locally');
-  $('edit').click();$('body').value='Edited synthetic draft';submit('draft-form');ok(saved().records[2].status==='draft'&&saved().records[2].approval===null,'editing resets approval');
+  submit('gate');ok(saved().records[3].status==='draft'&&$('message').classList.contains('error'),'incomplete approval blocked');
+  for(const id of ['facts','rights','identity','human'])$(id).checked=true;submit('gate');ok(saved().records[3].status==='ready','explicit four checks approve locally');
+  $('edit').click();$('body').value='Edited synthetic draft';submit('draft-form');ok(saved().records[3].status==='draft'&&saved().records[3].approval===null,'editing resets approval');
   for(const id of ['facts','rights','identity','human'])$(id).checked=true;submit('gate');
-  $('status-choice').value='scheduled';$('status-date').value='2026-12-06';$('status-note').value='Synthetic external Pending screen';submit('status-form');ok(saved().records[2].status==='scheduled'&&$('edit').hidden,'external status evidence and edit guard');
+  $('status-choice').value='scheduled';$('status-date').value='2026-12-06';$('status-note').value='Synthetic external Pending screen';submit('status-form');ok(saved().records[3].status==='scheduled'&&$('edit').hidden,'external status evidence and edit guard');
   const backup=JSON.stringify(saved());window.confirm=()=>false;importFile(backup);await wait(()=>$('import').value==='');ok(JSON.stringify(saved())===backup,'cancel import preserves state');
   window.confirm=()=>true;importFile('{"schema":"wrong","records":[]}');await wait(()=>$('message').classList.contains('error')&&$('import').value==='');ok(JSON.stringify(saved())===backup,'invalid import does not overwrite');
-  const replacement=JSON.parse(backup);replacement.records.pop();importFile(JSON.stringify(replacement));await wait(()=>saved().records.length===2);ok(saved().records.length===2,'valid confirmed backup restores');
-  let captured;const original=URL.createObjectURL;URL.createObjectURL=(blob)=>{captured=blob;return original(blob)};$('export').click();ok(captured&&JSON.parse(await captured.text()).records.length===2,'JSON backup export');
+  const replacement=JSON.parse(backup);replacement.records.pop();importFile(JSON.stringify(replacement));await wait(()=>saved().records.length===3);ok(saved().records.length===3,'valid confirmed backup restores');
+  let captured;const original=URL.createObjectURL;URL.createObjectURL=(blob)=>{captured=blob;return original(blob)};$('export').click();ok(captured&&JSON.parse(await captured.text()).records.length===3,'JSON backup export');
   let blocked=false;try{await fetch(location.href)}catch{blocked=true}ok(blocked,'CSP blocks network requests');
   ok(document.documentElement.scrollWidth<=innerWidth+1,'no overflow after interactions');
   return {pass:true,checks};
@@ -84,7 +91,7 @@ async function runCase(width,height){
   console.log('PASS Social Planner '+width+'px: '+r.result.value.checks.join('; '));
   await cdp('Page.reload',{ignoreCache:true});
   let restored=false;
-  for(let i=0;i<100;i++){const q=await cdp('Runtime.evaluate',{expression:"Boolean(document.getElementById('export')?.onclick)&&JSON.parse(localStorage.getItem('wpa-social-planner-r01')).records[0].metrics.impressions===0&&document.querySelectorAll('.entry').length===2&&document.getElementById('channel-link-facebook')?.href==='https://www.facebook.com/profile.php?id=123456'",returnByValue:true});if(q.result?.value){restored=true;break}await delay(100)}
+  for(let i=0;i<100;i++){const q=await cdp('Runtime.evaluate',{expression:"Boolean(document.getElementById('export')?.onclick)&&JSON.parse(localStorage.getItem('wpa-social-planner-r01')).records[0].metrics.impressions===0&&document.querySelectorAll('.entry').length===3&&document.getElementById('channel-link-facebook')?.href==='https://www.facebook.com/profile.php?id=123456'",returnByValue:true});if(q.result?.value){restored=true;break}await delay(100)}
   if(!restored)throw Error('Local persistence after reload failed');
   console.log('PASS reload '+width+'px');
  }finally{ws?.close();child.kill('SIGTERM');await delay(200)}
