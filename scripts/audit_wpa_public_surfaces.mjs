@@ -112,7 +112,8 @@ check(metrics.academic_publications?.total === academic.length, "metrics status 
 check(metrics.academic_publications?.scientific_papers_and_contributions === papers, "metrics status papers match registry");
 check(metrics.master_list_current?.canonical_version === "v1.0-CORRECTED-4F-REV7", "metrics current pointer = REV7");
 check(metrics.master_list_current?.total_records === 250, "metrics current records = 250");
-check(exists("scholar/p21.html") && metrics.academic_publications?.latest_addition?.scholar_record === "/scholar/p21.html", "P21 Scholar evidence retained");
+check(exists("scholar/p21.html") && metrics.academic_publications?.reference_addition_p21?.scholar_record === "/scholar/p21.html", "P21 Scholar evidence retained");
+check(exists("scholar/p22.html") && metrics.academic_publications?.latest_addition?.scholar_record === "/scholar/p22.html", "P22 Scholar evidence present");
 
 const home = read("index.html");
 

@@ -16,7 +16,7 @@ class DiscoverabilityTests(unittest.TestCase):
         self.assertEqual(len(self.rows),len(self.by_id))
         self.assertTrue(all(r["external_indexing"]=="UNVERIFIED" for r in self.rows))
     def test_recent_records_in_primary_and_secondary_sitemaps(self):
-        for id in ("AC-028","WP-016"):
+        for id in ("AC-028","AC-029","WP-016"):
             r=self.by_id[id]
             self.assertTrue(r["in_primary_sitemap"])
             self.assertTrue(r["in_scholar_sitemap"])

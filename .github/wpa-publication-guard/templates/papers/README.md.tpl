@@ -22,3 +22,5 @@ The **P21 PDF** includes the front cover, publisher/editorial and rights pages, 
 **WPA WP-016** (*The Visible Mandate*) is a **distinct Zenodo working paper**, DOI [10.5281/zenodo.24446404](https://doi.org/10.5281/zenodo.24446404). It is **not** an academic P16 or P21 file, and is not stored in this folder.
 
 **Separate public corpus counts:** [[WPA:academic]] academic publications ([[WPA:books]] books/handbooks, [[WPA:dissertation]] doctoral dissertation, [[WPA:papers]] scholarly papers/contributions); [[WPA:total]] public Zenodo records ([[WPA:wp]] Working Papers, [[WPA:pn]] Protocol Notes, [[WPA:sr]] strategic plan). These are never added together.
+
+**P22:** Defence Diplomacy Models of the Five Permanent Members of the UN Security Council Through the Prism of Protocol: A Comparative Analysis. SeCMan 2026, pp. 99–106. DOI 10.70995/conf2026.08 (as printed; resolution unverified). [Scholar record](https://worldprotocolacademy.mk/scholar/p22.html). Metadata only; no full-text PDF republication authorised.

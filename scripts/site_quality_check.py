@@ -230,8 +230,10 @@ def check_latest_publication_20261118(errors):
             if a.get("total") != current["academic"] or a.get("scientific_papers_and_contributions") != current["papers"]:
                 add_error(errors,"Canonical academic metrics must match the derived public registry")
             latest=a.get("latest_addition") or {}
-            if latest.get("scholar_record") != "/scholar/p21.html":
-                add_error(errors,"Canonical metrics latest_addition does not point to Scholar P21")
+            if latest.get("scholar_record") != "/scholar/p22.html" or latest.get("academic_record") != "AC-029":
+                add_error(errors,"Canonical metrics latest_addition does not point to Scholar P22")
+            if (a.get("reference_addition_p21") or {}).get("scholar_record") != "/scholar/p21.html":
+                add_error(errors,"Historical P21 Scholar evidence must be retained")
         except Exception as exc:
             add_error(errors,f"Cannot validate canonical metrics JSON: {exc}")
     if not bibliography.exists() or 'id="pub-28"' not in read_text(bibliography):
@@ -461,18 +463,30 @@ def check_canonical_academic_pdf_archive(errors):
     page=read_text(ROOT/"papers.html")
     academic=page.split('id="papers-list"',1)[-1].split('id="wpa-working-papers"',1)[0]
     cards=re.findall(r'<span class="small-kicker">P(\d{2})',academic)
-    expected=[f"{n:02d}" for n in range(1,22)]
+    from wpa_publication_guard import counts as publication_counts
+    paper_total=publication_counts(json.loads(read_text(ROOT/"data/bibliography-public.json")))["papers"]
+    expected=[f"{n:02d}" for n in range(1,paper_total+1)]
     if sorted(cards)!=sorted(expected):
         add_error(errors,f"Academic visible cards are duplicated/missing: {cards}")
     if page.count('id="academic-p21"')!=1 or page.count('id="wpa-wp-016"')!=1:
         add_error(errors,"P21 academic and WP-016 Zenodo must have distinct single cards")
     bib=read_text(ROOT/"bibliography"/"index.html")
-    if bib.count('id="pub-28"')!=1 or bib.count('id="wp-016"')!=1:
-        add_error(errors,"Bibliography P21 publication 28 and separate WP016 must be unique")
+    if bib.count('id="pub-28"')!=1 or bib.count('id="pub-29"')!=1 or bib.count('id="wp-016"')!=1:
+        add_error(errors,"Bibliography P21, P22 and separate WP016 must be unique")
     records=json.loads(read_text(ROOT/"wpa-scholar-records-2026.json"))
-    for ident in ("P16","P17","P18","P19","P20","P21","WP-016"):
+    for ident in ("P16","P17","P18","P19","P20","P21","P22","WP-016"):
         if sum(x.get("id")==ident for x in records)!=1:
             add_error(errors,f"Duplicate/missing Scholar record: {ident}")
+    if page.count('id="academic-p22"')!=1:
+        add_error(errors,"P22 academic card must be unique")
+    p22=next((x for x in records if x.get("id")=="P22"),{})
+    if p22.get("doi")!="10.70995/conf2026.08" or p22.get("pdf_url") or p22.get("pdf_republication_status")!="NOT_REPUBLISHED__PUBLISHER_PERMISSION_UNVERIFIED":
+        add_error(errors,"P22 metadata or publisher rights boundary drift")
+    if (ROOT/"scholar/p22.html").exists() and "citation_pdf_url" in read_text(ROOT/"scholar/p22.html"):
+        add_error(errors,"P22 must not advertise an unauthorised PDF")
+    for extension in ("html","bib","ris","txt"):
+        if not (ROOT/("scholar/p22."+extension)).is_file():
+            add_error(errors,"Missing P22 export: "+extension)
     if next(x for x in records if x.get("id")=="WP-016").get("doi")!="10.5281/zenodo.24446404":
         add_error(errors,"WP016 Zenodo DOI changed")
 

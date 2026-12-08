@@ -1,6 +1,6 @@
 {
   "schema_version": "1.4",
-  "updated": "2026-11-22",
+  "updated": "2026-12-08",
   "public_path": "/wpa-metrics-status.html",
   "purpose": "Single public reference for current WPA headline metrics, development status and selected module readiness. Where a downstream public surface disagrees, the named canonical source for that metric governs and the downstream surface must be corrected.",
   "institutional_status": {
@@ -46,6 +46,24 @@
   "academic_publications": {
     "canonical_source": "/bibliography/",
     "latest_addition": {
+      "id": "P22",
+      "academic_record": "AC-029",
+      "title": "Defence Diplomacy Models of the Five Permanent Members of the UN Security Council Through the Prism of Protocol: A Comparative Analysis",
+      "title_en": "Defence Diplomacy Models of the Five Permanent Members of the UN Security Council Through the Prism of Protocol: A Comparative Analysis",
+      "title_mk": "Модели на одбранбената дипломатија на петте постојани членки на Советот за безбедност на ОН низ призмата на протоколот: компаративна анализа",
+      "title_mk_status": "Descriptive translation",
+      "year": 2026,
+      "kind": "Conference paper",
+      "conference": "SeCMan 2026 · Safety for the Future",
+      "pages": "99-106",
+      "doi": "10.70995/conf2026.08",
+      "doi_status": "AS_PRINTED_RESOLUTION_UNVERIFIED",
+      "parent_proceedings_isbn": "978-86-80698-17-5",
+      "scholar_record": "/scholar/p22.html",
+      "pdf_republication_status": "NOT_REPUBLISHED__PUBLISHER_PERMISSION_UNVERIFIED",
+      "scope_note": "Latest catalogue addition, 8 December 2026; exact publication date unverified."
+    },
+    "reference_addition_p21": {
       "title_mk": "Институционалниот протокол и дипломатската симболика: од СФРЈ до постмодерната македонска дипломатска практика",
       "title_en": "Institutional Protocol and Diplomatic Symbolism: From SFRY to Postmodern Macedonian Diplomatic Practice",
       "year": 2026,
