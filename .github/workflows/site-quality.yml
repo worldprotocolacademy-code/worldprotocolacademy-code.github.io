@@ -39,3 +39,10 @@ jobs:
 
       - name: Run institutional synthesis and existing self-correction audit (read only)
         run: python scripts/wpa_institutional_synthesis.py
+      - name: Verify bounded product value loop
+        run: python -m unittest discover -s scripts -p 'test_wpa_value_loop.py' -v
+
+      - name: Evaluate product portfolio against institutional synthesis (read only)
+        run: |
+          python scripts/wpa_institutional_synthesis.py --report "$RUNNER_TEMP/wpa-value-synthesis.json"
+          python scripts/wpa_value_loop.py --synthesis "$RUNNER_TEMP/wpa-value-synthesis.json"
