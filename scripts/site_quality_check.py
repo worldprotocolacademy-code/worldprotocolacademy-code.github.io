@@ -482,6 +482,12 @@ def check_canonical_academic_pdf_archive(errors):
     p22=next((x for x in records if x.get("id")=="P22"),{})
     if p22.get("doi")!="10.70995/conf2026.08" or p22.get("pdf_url") or p22.get("pdf_republication_status")!="NOT_REPUBLISHED__PUBLISHER_PERMISSION_UNVERIFIED":
         add_error(errors,"P22 metadata or publisher rights boundary drift")
+    publisher_proceedings = "https://en.bekmen.rs/wp-content/uploads/2026/12/ZBORNIK-2026.pdf"
+    if p22.get("publisher_proceedings_url") != publisher_proceedings or p22.get("publisher_proceedings_link_status") != "AUTHOR_CONFIRMED_LINK__INDEPENDENT_ACCESS_UNVERIFIED":
+        add_error(errors,"P22 publisher proceedings link provenance drift")
+    for rel in ("bibliography/index.html","en/bibliography/index.html","papers.html","en/papers.html","scholar/index.html","scholar/p22.html"):
+        if publisher_proceedings not in read_text(ROOT/rel):
+            add_error(errors,"P22 publisher proceedings link missing: "+rel)
     if (ROOT/"scholar/p22.html").exists() and "citation_pdf_url" in read_text(ROOT/"scholar/p22.html"):
         add_error(errors,"P22 must not advertise an unauthorised PDF")
     for extension in ("html","bib","ris","txt"):
