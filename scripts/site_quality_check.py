@@ -230,8 +230,10 @@ def check_latest_publication_20261118(errors):
             if a.get("total") != current["academic"] or a.get("scientific_papers_and_contributions") != current["papers"]:
                 add_error(errors,"Canonical academic metrics must match the derived public registry")
             latest=a.get("latest_addition") or {}
-            if latest.get("scholar_record") != "/scholar/p21.html":
-                add_error(errors,"Canonical metrics latest_addition does not point to Scholar P21")
+            if latest.get("scholar_record") != "/scholar/p22.html" or latest.get("academic_record") != "AC-029":
+                add_error(errors,"Canonical metrics latest_addition does not point to Scholar P22")
+            if (a.get("reference_addition_p21") or {}).get("scholar_record") != "/scholar/p21.html":
+                add_error(errors,"Historical P21 Scholar evidence must be retained")
         except Exception as exc:
             add_error(errors,f"Cannot validate canonical metrics JSON: {exc}")
     if not bibliography.exists() or 'id="pub-28"' not in read_text(bibliography):
