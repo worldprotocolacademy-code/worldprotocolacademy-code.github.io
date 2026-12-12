@@ -66,6 +66,9 @@ async function browserSuite(){
   await wait(()=>q('[data-wpa-public-voice]')&&q('[data-wpa-proactive]')&&q('[data-wpa-protocol-planner]')&&q('[data-wpa-local-preview]'),'modules mounted');
   byId('wpaPublicVsFab').click();
   ok(byId('wpaPublicVsPanel').classList.contains('open'),'chat opens');
+  const panelBounds=byId('wpaPublicVsPanel').getBoundingClientRect();
+  ok(panelBounds.left>=-1&&panelBounds.right<=innerWidth+1&&panelBounds.top>=-1&&panelBounds.bottom<=innerHeight+1,'panel fits viewport');
+  ok(byId('wpaPublicVsSend').getBoundingClientRect().width>=44,'touch-sized send control');
   ok(byId('wpaPublicVsPanel').dataset.wpaPublicRelease==='phase1-20261124','phase 1 release marker');
   const planner=q('[data-wpa-protocol-planner]');
   ok(planner.tagName==='DETAILS'&&!planner.open,'planner is collapsed by default');
@@ -207,7 +210,10 @@ try{
   }catch(e){res.writeHead(500);res.end('TEST FIXTURE ERROR '+String(e.message));}
  });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));origin='https://127.0.0.1:'+server.address().port;
- await runCase('public-desktop','/public-fixture',1000,850);
+ await runCase('public-desktop','/public-fixture',1440,900);
+ await runCase('public-tablet','/public-fixture',768,1024);
  await runCase('public-mobile','/public-fixture',390,740);
+ await runCase('public-small-mobile','/public-fixture',320,640);
+ await runCase('public-landscape','/public-fixture',844,390);
  console.log('PASS: real Chromium public phase 1; mocked AI and voice; no deployment.');
 }finally{if(server)await new Promise(r=>server.close(r));await rm(temp,{recursive:true,force:true});}
