@@ -9,7 +9,7 @@ const mk='Добра вечер, почитуван професоре. При �
 const en='During an official visit, which national anthem is played first, the guest or the host anthem?';
 const query=(message,lang,origin='https://worldprotocolacademy.mk')=>new Request('https://worker.example/ask',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({message,lang})});
 test('full polite question, typo variants and English classify as procedure',()=>{
- for(const q of [mk,mk.replace('државник','државник').replace('дали прво','дал иможете да кажете дали прво'),en,'Химната на гостинот или домаќинот: која се интонира прва?','Which flag is displayed first at an official visit, guest or host?']){
+ for(const q of [mk,mk.replace('странски државник','странскидржавник').replace('дали прво','дал иможете да кажете дали прво'),en,'Химната на гостинот или домаќинот: која се интонира прва?','Which flag is displayed first at an official visit, guest or host?']){
   assert.equal(isProceduralSymbolQuestion(q),true,q);
  }
  for(const q of ['Химната на ОН','Која е химната на Франција?','What is the anthem of France?','Which countries have instrumental anthems?','Capital of Equatorial Guinea','What is the flag of Russia?']){
@@ -59,5 +59,7 @@ test('existing active data keeps explicit fact lookup and no accidental short-co
  const verified=JSON.parse(readFileSync(new URL('../../wpaws/protocol-symbols/data/countries.json',import.meta.url),'utf8'));
  assert.equal(findNamedEntity(runtime.records,mk),null);
  assert.equal(findNamedEntity(verified.records,mk),null);
- assert.equal(findNamedEntity(runtime.records,'What is the capital of France?')?.id.toLowerCase(),'fr');
+ assert.equal(active.findRecord(runtime.records,'What is the capital of France?',verified.records)?.id.toLowerCase(),'fr');
+ assert.equal(active.findRecord(runtime.records,mk,verified.records),null);
+ assert.equal(active.findRecord(runtime.records,'Кој е главниот град на Франција?',verified.records)?.id.toLowerCase(),'fr');
 });

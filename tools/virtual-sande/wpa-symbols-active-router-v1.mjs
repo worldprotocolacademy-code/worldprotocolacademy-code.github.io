@@ -82,8 +82,18 @@ function isSymbolsIntent(message = '') {
   ].some(k => q.includes(k));
 }
 
-function findRecord(records, message) {
-  return findNamedEntity(records, message);
+function findRecord(records, message, verified = []) {
+  // Active records do not carry English names. Join the existing overlay
+  // by canonical identifier; never fabricate missing names or map by similarity.
+  const enriched = records.map(r => {
+    const v = findVerified(verified,r);
+    const dayNames = (Array.isArray(r.national_days)?r.national_days:[])
+      .filter(d=>String(d.countryId||'').toLowerCase()===String(r.id||'').toLowerCase())
+      .map(d=>d.countryName).filter(n=>typeof n==='string'&&n.trim());
+    return {...r,name_en:r.name_en||v?.name_en,aliases:[...(r.aliases||[]),...(v?.aliases||[]),...dayNames]};
+  });
+  const match=findNamedEntity(enriched,message);
+  return match?records.find(r=>r.id===match.id)||null:null;
 }
 
 function findVerified(verified, activeRecord) {
@@ -112,7 +122,7 @@ function fullProfile(r, v, mk) {
     `${mk ? '⛏️ Природни / рудни ресурси' : '⛏️ Natural / mineral resources'}: ${r.resources_mk || '—'}`,
     `${mk ? '🏳️ Знаме' : '🏳️ Flag'}: ${v?.flag_description_mk || r.flag_summary_mk || '—'}`,
     `${mk ? '🛡️ Грб / амблем' : '🛡️ Coat of arms / emblem'}: ${v?.coat_of_arms_summary_mk || (mk ? 'Нема подлабок верифициран опис во overlay-слојот.' : 'No deeper verified description in the overlay layer.')}`,
-    `${mk ? '🎼 Химна' : '🎼 Anthem'}: ${v?.anthem_title || (r.instrumental_anthem?.name || r.instrumental_anthem?.title) || (r.anthem_code ? `WPA code: ${r.anthem_code}` : '—')}`,
+    `${mk ? '🎼 Химна' : '🎼 Anthem'}: ${presentAnthemTitle(v?.anthem_title) || presentAnthemTitle(r.instrumental_anthem?.name) || presentAnthemTitle(r.instrumental_anthem?.title) || (r.anthem_code ? `WPA code: ${r.anthem_code}` : (mk?'Нема потврден наслов':'No confirmed title'))}`,
     `${mk ? '🎵 Инструментална' : '🎵 Instrumental'}: ${v ? (v.anthem_officially_instrumental ? (mk ? 'Да' : 'Yes') : (mk ? 'Не' : 'No')) : (r.instrumental_anthem ? (mk ? 'Да — означено во активниот слој' : 'Yes — marked in active layer') : (mk ? 'Не е посебно означено' : 'Not specially marked'))}`,
     `${mk ? '🦅 Орел на знамето' : '🦅 Eagle on flag'}: ${v ? (v.has_eagle_on_flag ? (mk ? 'Да' : 'Yes') : (mk ? 'Не' : 'No')) : (r.eagle_on_flag_note ? (mk ? 'Да — ' : 'Yes — ') + r.eagle_on_flag_note : (mk ? 'Не е означено како потврден пример' : 'Not marked as a confirmed example'))}`,
     `${mk ? '📅 Национален ден' : '📅 National day'}: ${Array.isArray(r.national_days) && r.national_days.length ? r.national_days.map(d => `${d.date || `${d.month}-${d.day}`} — ${d.title || ''}`).join('; ') : (mk ? 'Нема активен запис во овој feed' : 'No active record in this feed')}`
@@ -304,7 +314,7 @@ export async function tryHandleSymbols(request, env) {
   const rev = reverseId(d.records, q, mk);
   if (rev) return symbolsResponse(rev, request, env, { reasoning: 'reverse_identification' });
 
-  const r = findRecord(d.records, p.message);
+  const r = findRecord(d.records, p.message, d.verified);
   if (r) {
     const v = findVerified(d.verified, r);
     const wantsAll = /кажи ми с[еè]|кажи ми сè|с[еè] за|all about|country profile|целосен профил|complete profile|се за|сè за/.test(q);
