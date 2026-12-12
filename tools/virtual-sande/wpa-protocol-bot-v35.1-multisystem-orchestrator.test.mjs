@@ -76,3 +76,14 @@ test('preserve original procedural route for operational and mixed security ques
   assert.equal(isProceduralQuestion(q),true,q);
  }
 });
+
+import safeEntrypoint from './wpa-protocol-bot-v35.1-safe-entrypoint.mjs';
+test('WPA-AV-002: canonical /ask abstains before dataset routing for MK and EN audiovisual requests',async()=>{
+ for(const [message,lang,pattern] of [
+  ['Анализирај го видеото и дај ми ги главните поенти од истото, однапред многу ти благодарам, Со почит Петар','mk',/Видеото\/аудиозаписот не е анализиран/],
+  ['Analyse this video','en',/Video\/audio not analysed/]
+ ]){
+  const r=await safeEntrypoint.fetch(new Request('https://example.test/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message,lang})}),{});
+  assert.equal(r.status,200);const d=await r.json();assert.equal(d.mode,'unsupported_media');assert.equal(d.hasContext,false);assert.deepEqual(d.sources,[]);assert.match(d.answer,pattern);
+ }
+});
