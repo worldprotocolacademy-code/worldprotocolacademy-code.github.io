@@ -47,6 +47,9 @@ class PositiveSynthesisTests(unittest.TestCase):
     def test_core_maintenance_preserved_and_no_automatic_release(self):
         report = self.run_rows()
         self.assertEqual(report["maintenance"], [self.task])
+        self.assertEqual(report["maintenance_opportunities"][0]["task_id"], self.task["id"])
+        self.assertFalse(report["maintenance_opportunities"][0]["automatically_applied"])
+        self.assertEqual(report["maintenance_opportunities"][0]["core_report_sha256"], self.core["report_sha256"])
         self.assertEqual(report["governance"], {k: False for k in DENY})
         self.assertFalse(report["release_authorised"])
         self.assertFalse(report["live_verified"])
