@@ -15,6 +15,11 @@ binding = "AI"
 
 [vars]
 PILOT_ENABLED = "false"
+SYNTHESIS_PROVIDER = "openai"
+OPENAI_ENABLED = "false"
+OPENAI_MODEL = "gpt-6.2-sol"
+# Set approved daily call cap (1..100) and OPENAI_API_KEY in Worker secret manager before enabling.
+# No key or billing approval is included; keep a separate provider project and budget.
 CORPUS_ENABLED = "false"
 AI_SEARCH_NAME = "protocol-ai-v4-final"
 # VISION_MODEL = "@cf/meta/llama-3.2-11b-vision-instruct" (only after authorised licence acceptance)
@@ -33,3 +38,11 @@ AI_SEARCH_NAME = "protocol-ai-v4-final"
 # WPA_CORPUS_SOURCE_MANIFEST: reviewed server-side exact filename -> author, title,
 # canonical bibliography ID where applicable, source identity, provenance, rights,
 # permissions and review timestamp. No default allowlist. Corpus remains disabled.
+
+[[durable_objects.bindings]]
+name = "OPENAI_QUOTA"
+class_name = "OpenAIQuota"
+
+[[migrations]]
+tag = "openai-quota-v1"
+new_sqlite_classes = ["OpenAIQuota"]
