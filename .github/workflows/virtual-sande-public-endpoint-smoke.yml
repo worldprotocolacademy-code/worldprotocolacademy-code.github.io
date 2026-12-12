@@ -86,5 +86,13 @@ jobs:
                   "нема доволно детали", "консултирајте ја соодветната wpa публикација",
                   "привремено не може да се поврзе", "овој асистент е наменет за прашања",
               )), "No-context/service-error response cannot pass as recovery"
-              print("PASS: current live canonical endpoint returned a relevant Macedonian answer within the 30-second browser limit")
+              print("PASS: public transport returned a topic-relevant response within the 30-second browser limit")
+              served = str(data.get("servedBy", "")).lower()
+              mode = str(data.get("mode", "")).lower()
+              if (re.search(r"(?:^|[-_])(?:no[-_]context|insufficient[-_]evidence)$", served)
+                  or served == "mk-purity-fallback" or mode in ("no_context", "no-context", "topic_boundary")
+                  or (data.get("hasContext") is False and mode in ("author", "fallback", "limited"))):
+                  print("::warning::LIVE CORPUS CONTEXT HOLD: server metadata marks insufficient evidence; transport PASS is not academic/source verification")
+              else:
+                  print("Live response not explicitly marked no-context; independent source/answer verification still required")
           PY

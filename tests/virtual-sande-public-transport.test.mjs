@@ -92,3 +92,20 @@ test('remote success takes precedence and non-definition PR requests are not rep
   await assert.rejects(bad.requestAnswer(q,new AbortController().signal),/fixture unavailable/);
  }
 });
+
+test('strategically reformatted no-context responses cannot be promoted to live verified answers',async()=>{
+ const answer='Цел: Да се објасни концептот на Односите со јавноста. Факти: Односите со јавноста се комуникациска функција.';
+ for(const data of [
+  {ok:true,mode:'author',servedBy:'llm-no-context',answer},
+  {ok:true,mode:'author',servedBy:'timeout-no-context',answer},
+  {ok:true,mode:'author',hasContext:false,answer},
+  {ok:false,answer}
+ ]){
+  const t=await loadPublicTransport(async()=>({ok:true,json:async()=>data}));
+  const r=await t.requestAnswer('Што претставуваат Односите со јавноста?',new AbortController().signal);
+  assert.equal(r.local,true);assert.match(r.answer,/Локален референтен одговор/);
+  assert.doesNotMatch(r.answer,/Цел: Да се објасни/);
+ }
+ const greeting=await loadPublicTransport(async()=>({ok:true,json:async()=>({ok:true,mode:'greeting',hasContext:false,answer:'Здраво!'})}));
+ assert.equal((await greeting.requestAnswer('Здраво',new AbortController().signal)).local,false);
+});

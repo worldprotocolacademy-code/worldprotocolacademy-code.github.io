@@ -401,7 +401,13 @@
     }
   }
 
-  function isNoContextAnswer(answer) {
+  function isNoContextAnswer(answer, data) {
+    // Strategic formatting cannot promote an insufficient-evidence server response.
+    var servedBy = String(data?.servedBy || '').toLowerCase();
+    var mode = String(data?.mode || '').toLowerCase();
+    if (data?.ok === false || /(?:^|[-_])(?:no[-_]context|insufficient[-_]evidence)$/.test(servedBy) ||
+        servedBy === 'mk-purity-fallback' || ['no_context','no-context','topic_boundary'].includes(mode) ||
+        (data?.hasContext === false && ['author','fallback','limited'].includes(mode))) return true;
     var q = normalizeQuestion(answer);
     return !q ||
       q.indexOf('нема доволно информации') !== -1 ||
@@ -451,7 +457,7 @@
       try {
         if(signal?.aborted)throw new DOMException('Aborted','AbortError');
         var remote = await callEndpoint(ENDPOINTS[i], payload, signal);
-        if (!isNoContextAnswer(remote.answer)) {
+        if (!isNoContextAnswer(remote.answer, remote.data)) {
           return { answer: remote.answer, local: false, data: remote.data };
         }
         lastError = new Error('Academic backend returned no-context after retrieval/proactive path');
