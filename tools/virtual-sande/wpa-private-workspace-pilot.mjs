@@ -7,6 +7,7 @@ import {loadSourceManifest,selectLibraryRows,MK_GUIDANCE,SOURCE_GUIDANCE} from '
 import {usesOpenAI,requireOpenAI,runOpenAI,OPENAI_MODEL} from './wpa-openai-responses-r01.mjs';
 import {startupReport,requireEngine,fileEngine,TASK_GUIDANCE,HYBRID_PROFILE} from './wpa-startup-engine-r01.mjs';
 import {compareTextVersions} from './wpa-text-comparison-engine-r01.mjs';
+import {PROFILE_VERSION,presentHybridAnswer} from './wpa-hybrid-profile-v1.mjs';
 export const MAX_FILES=20, MAX_FILE_BYTES=15*1024*1024, MAX_DOC_CHARS=100000;
 export const MAX_IMAGE_BYTES=5*1024*1024;
 const VISION_MODEL='@cf/meta/llama-3.2-11b-vision-instruct';
@@ -246,8 +247,10 @@ export function createWorker({authorize=verifyAccess,openaiFetch=fetch}={}){
     }
     const index=evidenceIndex(evidence,corpus);
     const rawAnswer=await runModel(env,[{role:'system',content:SYSTEM+' '+HYBRID_PROFILE+' '+SOURCE_GUIDANCE+(lang==='Macedonian'?' '+MK_GUIDANCE:'')+' Response mode: '+taskGuidance+' Language: '+lang+'.'},{role:'user',content:JSON.stringify({question,history,comparison:comparison?{granularity:comparison.granularity,old_chars:comparison.old_chars,new_chars:comparison.new_chars,changed_ranges:comparison.changed_ranges,extracted_text_roundtrip_verified:true,automatic_merge:false}:null,...promptEvidence(evidence,corpus)})}],openaiFetch);
-    const {answer,semantic}=evaluateModelOutput(rawAnswer,index,lang);
-    return json({answer,semantic,source_selection:sourceSelection,external_search_performed:false,task_mode:taskMode,comparison,human_gate:'HOLD',coverage:evidence.map(({excerpts,...meta})=>meta),corpus,corpus_status:data.publicCorpusQuery?(corpus.length?'retrieved_not_independently_verified':'no_matching_excerpts'):'not_requested',model:usesOpenAI(env)?OPENAI_MODEL:env.SYNTHESIS_MODEL,model_provider:usesOpenAI(env)?'openai':'workers_ai',limitations:['model_output_requires_review','vision_report_is_not_verified_ocr','excerpt_ranges_refer_to_extracted_text_not_original_pages','private_pilot_no_public_corpus_ingestion']});
+    const reviewed=evaluateModelOutput(rawAnswer,index,lang);
+    const {answer,presentation}=presentHybridAnswer(reviewed,{mode:taskMode,hasEvidence:documents.length>0||!!data.publicCorpusQuery});
+    const {semantic}=reviewed;
+    return json({answer,semantic,profile_version:PROFILE_VERSION,presentation,source_selection:sourceSelection,external_search_performed:false,task_mode:taskMode,comparison,human_gate:'HOLD',coverage:evidence.map(({excerpts,...meta})=>meta),corpus,corpus_status:data.publicCorpusQuery?(corpus.length?'retrieved_not_independently_verified':'no_matching_excerpts'):'not_requested',model:usesOpenAI(env)?OPENAI_MODEL:env.SYNTHESIS_MODEL,model_provider:usesOpenAI(env)?'openai':'workers_ai',limitations:['model_output_requires_review','vision_report_is_not_verified_ocr','excerpt_ranges_refer_to_extracted_text_not_original_pages','private_pilot_no_public_corpus_ingestion']});
   }catch(e){return json({error:e?.code||'PROCESSING_FAILED'},e?.status||502);}
  }};
 }
