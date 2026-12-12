@@ -13,7 +13,7 @@ WPA is an independent digital educational, research and authorial platform in de
 ## Five connected mechanisms / Пет поврзани механизми
 
 1. Truth & Evidence — check R01 report integrity, current registered source paths, file SHA-256 and exact excerpt presence; hold missing evidence or contested records. Exact evidence linkage is NOT verification of a factual claim, source independence or reviewer identity. No truth percentage or domain-name trust score.
-2. Constructive Opportunity — preserve every R01 maintenance finding and derive a bounded proposed next step from its existing priority and state. Rank explicitly supplied critical public-interest candidates first, then linked non-contested constructive proposals, then other linked candidates, then held/contested noncritical items. No deletion or penalty by sentiment, popularity, likes or repetition. Duplicate claims require reconciliation. Criticality and proposed solutions are supplied by the operator, not inferred by machine learning.
+2. Constructive Opportunity — preserve every R01 maintenance finding and derive a bounded proposed next step from its existing priority and state. Preserve critical alerts first for triage. Apply the R03 review policy below for constructive priority. No sentiment score. Operators supply criticality and proposed responses.
 3. Predictive Scenario — ordered low/base/high integer assumptions with unit and basis. No probability or forecasting accuracy claim.
 4. Institutional Impact — baseline, reported observation, target, direction, delta and target comparison only with linked evidence; missing observations remain null. Evidence linkage is not independent measurement or causality.
 5. Adaptive Learning — content fingerprints, new/changed/unchanged/not-observed comparison and evidence-linked proposed lessons. Nothing is automatically closed, promoted, ingested or applied.
@@ -72,3 +72,24 @@ Next gated phases: curated public-source Journal Live/Watch input mapping, prosp
 ## Journal Watch discovery extension — 12 December 2026
 
 Optional `--journal-as-of YYYY-MM-DD` attaches the existing local Journal Watch topics and editorial queue to the R02 review report, with their SHA-256 digests and exact identifier reconciliation. All records are preserved; criticality and constructive relevance are unassessed until editorial review. A snapshot older than two UTC calendar days is marked STALE_HOLD. The age limit is an explicit pilot policy assumption, not a scientific validation threshold. No local snapshot, recent timestamp or title proves factual accuracy or live external connectivity. Stale discovery is held without concealing unrelated maintenance findings. An editor must inspect the original sources and supply evidence-linked candidates to R02; this is discovery, not automatic promotion. Tests cover fresh/stale data, duplicate IDs, future and mismatched snapshots, and the actual repository snapshot. No new network request or publication. Independent editorial validation, comparative originality study and public UI remain separate gates.
+
+## R03 · Проверка на релевантноста / Relevance review
+
+Доказната врска и оценката за поткрепеност се одделни. Критичните предупредувања остануваат видливи. За нив е задолжително образложение пред влез во прегледаната листа. Не се одобрува објавување.
+
+Keep the R02 transport and R01 contract. Use ranking_policy=R03 to distinguish results. First run without a ledger. All records remain visible for triage in candidates, including unsupported critical alerts in critical_review_queue. Only reviewed_order represents eligible items. Within each tier domain and ID determine order. The legacy truth.state reports linkage or dispute only. No inferred semantic verification. All unreviewed items lack constructive priority.
+
+Before review set critical_reason for critical items. Two independent editors must separately examine the original source, context, currency, units, contradictions, critical rationale and proposed response. Record pseudonymous IDs only. An editor should reject unrelated evidence even when the numbers match. Supply a separate local ledger with this shape, replacing the placeholder with relevance.binding from the first pass:
+
+```json
+{"policy":"R03","decisions":[{"binding":"<64 lowercase hex>","votes":[
+ {"reviewer":"editor-a","decision":"SUPPORT","basis":"Illustrative only, replace with source reasoning"},
+ {"reviewer":"editor-b","decision":"UNKNOWN","basis":"Original context unavailable"}
+]}]}
+```
+
+This example holds. Use --ledger FILE --ledger-digest HEX. The custodian supplies HEX separately using wpa_institutional_synthesis.fingerprint on the parsed ledger, not the raw file. Protect the digest outside candidate intake. This is integrity checking only. It cannot authenticate reviewers, prevent aliasing, establish independence or stop someone controlling both inputs. Never treat a local ledger as publication authority.
+
+Two to eight distinct reviewer IDs must unanimously SUPPORT the entire bound row. REJECT or UNKNOWN, a changed row, missing evidence, dispute, missing critical reason or unmatched numeric token prevents eligibility. A stale binding has no effect. Literal numeric matching is conservative, can reject translations and cannot detect swapped units, time periods, negation or unsupported causality. Impact and learning remain separate reported fields outside this check.
+
+Validation target: 99.99% precision among eligible claims against blinded independent adjudication. Track coverage, critical recall, abstentions, false promotions and uncertainty separately. Empty reviewed_order has undefined precision. Do not count automated tests or repeated variants as independent observations. No measured accuracy or release claim.
