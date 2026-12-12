@@ -338,12 +338,19 @@ def main(argv=None):
     p.add_argument("--input", type=Path, help="Explicit public-source candidate JSON")
     p.add_argument("--value", type=Path, help="Optional full Value Loop R01 report")
     p.add_argument("--previous", type=Path, help="Previous R02 review report")
+    p.add_argument("--journal-as-of", help="Explicit UTC review date YYYY-MM-DD for the local Journal Watch snapshot")
     p.add_argument("--report", type=Path, help="New output file outside repository")
     a = p.parse_args(argv)
     try:
         root = a.root.resolve(strict=True)
         result = evaluate(root, read_input(a.synthesis), read_input(a.input) if a.input else None,
                           read_input(a.value) if a.value else None, read_input(a.previous) if a.previous else None)
+        if a.journal_as_of:
+            from datetime import date
+            from wpa_positive_journal_input import evaluate as journal_input
+            result["journal_watch_discovery"] = journal_input(root, date.fromisoformat(a.journal_as_of))
+            result.pop("report_sha256")
+            result["report_sha256"] = fingerprint(result)
         if a.report:
             output = reserve_output(root, a.report)
             with output.open("xb") as stream:
@@ -351,6 +358,8 @@ def main(argv=None):
         # Console carries status and counts, not candidate text.
         print(dump({"algorithm": ENGINE, "status": result["status"], "authority": result["authority"],
                     "candidate_count": len(result["candidates"]), "maintenance_count": len(result["maintenance"]),
+                    "journal_watch_status": result.get("journal_watch_discovery", {}).get("status", "NOT_PROVIDED"),
+                    "journal_watch_candidate_count": result.get("journal_watch_discovery", {}).get("candidate_count", 0),
                     "report_sha256": result["report_sha256"]}).decode(), end="")
         return int(result["status"] == "BLOCKED")
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
