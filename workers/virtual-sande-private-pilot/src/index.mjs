@@ -1,7 +1,7 @@
 export {OpenAIQuota} from '../../../tools/virtual-sande/wpa-openai-responses-r01.mjs';
 import {createWorker,verifyAccess} from '../../../tools/virtual-sande/wpa-private-workspace-pilot.mjs';
 
-const apiPaths=new Set(['/private-api/convert','/private-api/analyze','/private-api/suggest']);
+const apiPaths=new Set(['/private-api/readiness','/private-api/convert','/private-api/analyze','/private-api/suggest']);
 export const ASSETS=new Set(['/','/index.html','/en','/en/','/en/index.html','/logo.webp',
  '/scripts/virtual-sande-public-widget.js','/scripts/virtual-sande-public-voice.mjs','/scripts/virtual-sande-protected-voice-r01.mjs','/scripts/virtual-sande-local-preview.mjs','/scripts/virtual-sande-multimodal-workspace.mjs',
  '/scripts/virtual-sande-private-workspace-client.mjs','/scripts/virtual-sande-proactive-intent.mjs',
