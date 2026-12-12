@@ -25,7 +25,7 @@ jobs:
           payload='{"message":"ШТО ПРЕТСТАВУВА итинерар?","question":"ШТО ПРЕТСТАВУВА итинерар?","query":"ШТО ПРЕТСТАВУВА итинерар?","lang":"mk","language":"mk","history":[],"quality":"3layer_academic","context":"World Protocol Academy public page: /"}'
           headers=/tmp/primary-headers.txt
           body=/tmp/primary-body.txt
-          code="$(curl --silent --show-error --location --max-time 20 \
+          code="$(curl --silent --show-error --max-time 30 \
             --output "$body" --dump-header "$headers" --write-out '%{http_code}' \
             --request POST "$primary" \
             --header 'Origin: https://worldprotocolacademy.mk' \
@@ -37,3 +37,62 @@ jobs:
           grep -Eiq '^access-control-allow-origin:.*(worldprotocolacademy\.mk|\*)' "$headers"
           grep -Eiq 'answer|response|text|message' "$body"
           head -c 3000 "$body"
+
+      - name: Verify exact reported public-relations question within browser budget
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, pathlib, re, subprocess, tempfile
+          url = "https://wpa-virtual-sande-v35-1-production.worldprotocolacademy.workers.dev/ask"
+          origin = "https://worldprotocolacademy.mk"
+          question = "Што претставуваат Односите со јавноста?"
+          payload = json.dumps({
+              "message": question, "question": question, "query": question,
+              "lang": "mk", "language": "mk",
+              "history": [{"role": "user", "content": question}],
+              "quality": "3layer_academic", "source_priority": "sande_author_corpus_first",
+              "proactive_fallback": True, "context": "World Protocol Academy public page: /",
+          }, ensure_ascii=False)
+          with tempfile.TemporaryDirectory() as work:
+              headers = pathlib.Path(work) / "headers.txt"
+              body = pathlib.Path(work) / "body.json"
+              result = subprocess.run([
+                  "curl", "--silent", "--show-error", "--max-time", "30",
+                  "--dump-header", str(headers), "--output", str(body),
+                  "--write-out", "%{http_code} %{time_total}", "--request", "POST",
+                  "--header", "Origin: " + origin,
+                  "--header", "Content-Type: application/json",
+                  "--header", "Accept: application/json",
+                  "--data", payload, url,
+              ], capture_output=True, text=True, timeout=35, check=False)
+              print("Exact PR question: curl exit=%d HTTP/time=%s" % (result.returncode, result.stdout))
+              if result.returncode:
+                  raise SystemExit("Canonical /ask transport failed: " + result.stderr[:250])
+              status, elapsed = result.stdout.split()
+              assert status == "200" and float(elapsed) < 30, "Public endpoint exceeded browser budget or returned non-200"
+              cors = re.findall(r"^access-control-allow-origin:\s*([^\r\n]+)", headers.read_text(), re.I | re.M)
+              assert cors and cors[-1].strip() in (origin, "*"), "CORS origin mismatch"
+              data = json.loads(body.read_text())
+              answer = data.get("answer")
+              print("Runtime:", data.get("runtime"), "mode:", data.get("mode"), "servedBy:", data.get("servedBy"))
+              print("Answer sample:", answer[:300] if isinstance(answer, str) else "<absent>")
+              assert data.get("ok") is True and isinstance(answer, str), "Unsuccessful response"
+              assert len(answer.strip()) >= 60, "Response is empty or too short for a substantive definition"
+              lower = answer.lower()
+              assert "јавност" in lower and "комуникац" in lower, "Answer did not address the reported topic"
+              assert not any(x in lower for x in (
+                  "нема доволно информации", "не е доволно опфатено",
+                  "нема доволно детали", "консултирајте ја соодветната wpa публикација",
+                  "привремено не може да се поврзе", "овој асистент е наменет за прашања",
+              )), "No-context/service-error response cannot pass as recovery"
+              print("PASS: public transport returned a topic-relevant response within the 30-second browser limit")
+              served = str(data.get("servedBy", "")).lower()
+              mode = str(data.get("mode", "")).lower()
+              if (re.search(r"(?:^|[-_])(?:no[-_]context|insufficient[-_]evidence)$", served)
+                  or served == "mk-purity-fallback" or mode in ("no_context", "no-context", "topic_boundary")
+                  or (data.get("hasContext") is False and mode in ("author", "fallback", "limited"))):
+                  print("::warning::LIVE CORPUS CONTEXT HOLD: server metadata marks insufficient evidence; transport PASS is not academic/source verification")
+              else:
+                  print("Live response not explicitly marked no-context; independent source/answer verification still required")
+          PY
