@@ -44,6 +44,75 @@ class PositiveSynthesisTests(unittest.TestCase):
         return evaluate(self.root, kwargs.pop("core", self.core),
                         {"schema_version": 1, "candidates": list(rows)}, **kwargs)
 
+    def ledger_for(self, row):
+        binding = self.run_rows([row])["candidates"][0]["relevance"]["binding"]
+        return {"policy": "R03", "decisions": [{"binding": binding, "votes": [
+            {"reviewer": name, "decision": "SUPPORT", "basis": "Test fixture only"}
+            for name in ("editor-a", "editor-b")]}]}
+
+    def reviewed(self, row, ledger):
+        return self.run_rows([row], ledger=ledger, ledger_digest=fingerprint(ledger))["candidates"][0]
+
+    def test_r03_two_votes_and_binding(self):
+        row = self.row()
+        ledger = self.ledger_for(row)
+        self.assertEqual(self.reviewed(row, ledger)["opportunity"]["state"], "CONSTRUCTIVE_CANDIDATE")
+        for change in (dict(claim="No flood occurred."), dict(id="replacement"),
+                       dict(evidence=[dict(self.ref, excerpt="Count: 12.")]),
+                       dict(response=dict(row["response"], action="Changed action"))):
+            self.assertFalse(self.reviewed(dict(row, **change), ledger)["relevance"]["eligible"])
+        with self.assertRaises(ValueError):
+            self.run_rows([row], ledger=ledger, ledger_digest="0"*64)
+
+    def test_r03_disagreement_and_duplicate(self):
+        row = self.row()
+        for decision in ("UNKNOWN", "REJECT"):
+            ledger = self.ledger_for(row)
+            votes = ledger["decisions"][0]["votes"]
+            votes[1]["decision"] = decision
+            self.assertFalse(self.reviewed(row, ledger)["relevance"]["eligible"])
+            votes.pop()
+            self.assertFalse(self.reviewed(row, ledger)["relevance"]["eligible"])
+        ledger = self.ledger_for(row)
+        ledger["decisions"][0]["votes"][1]["reviewer"] = "EDITOR-A"
+        with self.assertRaises(ValueError):
+            self.reviewed(row, ledger)
+
+    def test_r03_no_self_promotion(self):
+        for claim in ("Довербата порасна за 90%.", "Сите се задоволни."):
+            row = self.row(claim=claim, review="SUPPORT_RECORDED")
+            self.assertFalse(self.run_rows([row])["candidates"][0]["relevance"]["eligible"])
+        with self.assertRaises(ValueError):
+            self.run_rows([self.row(ledger=self.ledger_for(self.row()))])
+
+    def test_r03_numeric_mismatch_even_with_votes(self):
+        for value in ("90%", "12%", "−12", "2", "12,5"):
+            row = self.row(claim="Доверба " + value, evidence=[dict(self.ref, excerpt="Count: 12.")])
+            self.assertIn("NUMBER_NOT_IN_EXCERPT", self.reviewed(row, self.ledger_for(row))["relevance"]["holds"])
+
+    def test_r03_critical_remains_visible(self):
+        row = self.row(critical=True, id="z")
+        out = self.run_rows([self.row(id="a", claim="Other"), row])
+        self.assertEqual(out["candidates"][0]["id"], "z")
+        self.assertIn("CRITICAL_REASON_REQUIRED", out["candidates"][0]["relevance"]["holds"])
+        self.assertEqual(out["status"], "BLOCKED")
+        self.assertEqual(out["critical_review_queue"], ["z"])
+        self.assertEqual(out["reviewed_order"], [])
+        row["critical_reason"] = "Public flood warning"
+        self.assertTrue(self.reviewed(row, self.ledger_for(row))["relevance"]["eligible"])
+
+    def test_r03_no_hype_bonus(self):
+        for prefix in ("", "ШОКАНТНО!!! ", "BREAKING! "):
+            out = self.run_rows([self.row(id="z", claim=prefix+"Trust improved."),
+                                 self.row(id="a", evidence=[])])
+            self.assertEqual([r["id"] for r in out["candidates"]], ["a", "z"])
+
+    def test_r03_veto_and_stale_evidence(self):
+        for change in (dict(review="REFUTATION_RECORDED"), dict(review="DISPUTE_RECORDED"),
+                       dict(evidence=[]), dict(evidence=[dict(self.ref, sha256="0"*64)])):
+            row = self.row(**change)
+            self.assertFalse(self.reviewed(row, self.ledger_for(row))["relevance"]["eligible"])
+
     def test_core_maintenance_preserved_and_no_automatic_release(self):
         report = self.run_rows()
         self.assertEqual(report["maintenance"], [self.task])

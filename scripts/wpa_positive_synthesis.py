@@ -184,9 +184,37 @@ def impact(root, inventory, record, cache):
             "evidence": links, "independently_verified": False}
 
 
-def candidate(root, inventory, domains, row, cache):
+def review_index(ledger, expected):
+    """Pin independently supplied editorial decisions, never candidate self-attestation."""
+    if ledger is None and expected is None:
+        return {}
+    if not isinstance(ledger, dict) or fingerprint(ledger) != expected:
+        raise ValueError("Missing or mismatched editorial digest")
+    fields(ledger, ("policy", "decisions"))
+    if ledger["policy"] != "R03":
+        raise ValueError("Unknown editorial policy")
+    index = {}
+    for item in array(ledger["decisions"], 100):
+        fields(item, ("binding", "votes"))
+        key = text(item["binding"], 64)
+        if not SHA.fullmatch(key) or key in index:
+            raise ValueError("Invalid or duplicate review binding")
+        reviewers = set()
+        votes = array(item["votes"], 8)
+        for vote in votes:
+            fields(vote, ("reviewer", "decision", "basis"))
+            reviewer = identifier(vote["reviewer"]).casefold()
+            if reviewer in reviewers or vote["decision"] not in ("SUPPORT", "REJECT", "UNKNOWN"):
+                raise ValueError("Invalid review vote")
+            text(vote["basis"], 1000)
+            reviewers.add(reviewer)
+        index[key] = len(votes) >= 2 and all(v["decision"] == "SUPPORT" for v in votes)
+    return index
+
+
+def candidate(root, inventory, domains, row, cache, reviews):
     fields(row, ("id", "domain", "claim", "critical", "evidence", "review"),
-           ("response", "scenario", "impact", "feedback"))
+           ("response", "scenario", "impact", "feedback", "critical_reason"))
     cid = identifier(row["id"])
     domain = identifier(row["domain"])
     claim = text(row["claim"])
@@ -199,7 +227,27 @@ def candidate(root, inventory, domains, row, cache):
     if response is not None:
         fields(response, ("action", "owner_role", "expected_outcome"))
         response = {k: text(response[k]) for k in ("action", "owner_role", "expected_outcome")}
-    constructive = linked and not contested and response is not None
+    reason = text(row["critical_reason"], 1000) if "critical_reason" in row else None
+    binding = fingerprint({"policy": "R03", "candidate": row})
+    # Conservative literal check. Numeric presence alone never establishes support.
+    number = r"(?<![0-9])[-+−]?\d+(?:[.,]\d+)*(?:\s*[%‰])?"
+    def numbers(value):
+        return {re.sub(r"\s", "", n) for n in re.findall(number, value)}
+    cited = set()
+    for ref in row["evidence"]:
+        cited.update(numbers(ref["excerpt"]))
+    holds = []
+    if not linked:
+        holds.append("NO_EXACT_LINK")
+    if contested:
+        holds.append("CONTESTED")
+    if row["critical"] and not reason:
+        holds.append("CRITICAL_REASON_REQUIRED")
+    if numbers(claim) - cited:
+        holds.append("NUMBER_NOT_IN_EXCERPT")
+    if not reviews.get(binding):
+        holds.append("TWO_CONCORDANT_REVIEWS_REQUIRED")
+    constructive = not holds and response is not None
     truth = ("CONTESTED_REVIEW_REQUIRED" if contested else
              "EXACT_EVIDENCE_LINKED_REVIEW_REQUIRED" if linked else "EVIDENCE_HOLD")
     feedback = row.get("feedback")
@@ -210,6 +258,9 @@ def candidate(root, inventory, domains, row, cache):
                     "state": "LEARNING_REVIEW_REQUIRED" if all_linked(feedback_links) else "LEARNING_EVIDENCE_HOLD",
                     "automatically_applied": False}
     return {"id": cid, "domain": domain, "claim": claim, "critical": row["critical"],
+            "critical_reason": reason,
+            "relevance": {"binding": binding, "holds": holds, "eligible": not holds,
+                          "reviewer_identity_authenticated": False},
             "truth": {"state": truth, "evidence": links, "review_record_supplied": row["review"],
                       "fact_verified": False, "reviewer_identity_authenticated": False},
             "opportunity": {"state": "CONSTRUCTIVE_CANDIDATE" if constructive else "HOLD_OR_CONTEXT_ONLY",
@@ -273,7 +324,7 @@ def maintenance_opportunities(tasks, core_hash):
     return rows
 
 
-def evaluate(root, core, records=None, value=None, previous=None):
+def evaluate(root, core, records=None, value=None, previous=None, *, ledger=None, ledger_digest=None):
     core_hash, domains, inventory, tasks = core_context(core)
     if records is None:
         records = {"schema_version": 1, "candidates": []}
@@ -281,7 +332,8 @@ def evaluate(root, core, records=None, value=None, previous=None):
     if type(records["schema_version"]) is not int or records["schema_version"] != 1:
         raise ValueError("Unknown input schema")
     cache = {}
-    rows = [candidate(root, inventory, domains, r, cache) for r in array(records["candidates"], 100)]
+    reviews = review_index(ledger, ledger_digest)
+    rows = [candidate(root, inventory, domains, r, cache, reviews) for r in array(records["candidates"], 100)]
     if len({r["id"] for r in rows}) != len(rows):
         raise ValueError("Duplicate candidate identifier")
     normalized_claims = {" ".join(r["claim"].casefold().split()) for r in rows}
@@ -290,9 +342,9 @@ def evaluate(root, core, records=None, value=None, previous=None):
     def order(r):
         # Critical public-interest information stays first, even if negative or disputed.
         # Constructiveness breaks ties only for evidence-linked, non-contested candidates.
-        truth = r["truth"]["state"]
+        eligible = r["relevance"]["eligible"]
         tier = 0 if r["critical"] else (1 if r["opportunity"]["state"] == "CONSTRUCTIVE_CANDIDATE" else
-                                        2 if truth == "EXACT_EVIDENCE_LINKED_REVIEW_REQUIRED" else 3)
+                                        2 if eligible else 3)
         return (tier, r["domain"], r["id"])
     rows.sort(key=order)
     current = {r["id"]: fingerprint(r) for r in rows}
@@ -309,11 +361,14 @@ def evaluate(root, core, records=None, value=None, previous=None):
     value_link = value_context(value, tasks, core["status"])
     blocked = (core["status"] == "BLOCKED" or
                (value is not None and value["status"] == "BLOCKED") or
-               any(r["critical"] and r["truth"]["state"] != "EXACT_EVIDENCE_LINKED_REVIEW_REQUIRED" for r in rows))
+               any(r["critical"] and not r["relevance"]["eligible"] for r in rows))
     result = {"algorithm": ENGINE, "schema_version": 1, "status": "BLOCKED" if blocked else "REVIEW_CANDIDATE",
               "authority": "HUMAN_GATE_HOLD", "core_report_sha256": core_hash, "core_status": core["status"],
               "governance": {k: False for k in DENY}, "release_authorised": False, "live_verified": False,
-              "ranking_basis": "CRITICAL_PUBLIC_INTEREST_THEN_EVIDENCE_LINKED_CONSTRUCTIVE_RESPONSE; NO_SENTIMENT_SCORE",
+              "critical_review_queue": [r["id"] for r in rows if r["critical"] and not r["relevance"]["eligible"]],
+              "reviewed_order": [r["id"] for r in rows if r["relevance"]["eligible"]],
+              "ranking_policy": "R03", "ledger_digest": ledger_digest,
+              "ranking_basis": "CRITICAL_THEN_REVIEWED_CONSTRUCTIVE_THEN_REVIEWED_CONTEXT_THEN_HOLD; NO_SENTIMENT_SCORE",
               "maintenance": sorted(tasks.values(), key=lambda t: (RANK[t["priority"]], t["domain"], t["id"])),
               "candidates": rows, "maintenance_opportunities": maintenance_opportunities(tasks, core_hash), "value_loop": value_link,
               "learning": {"baseline_provided": previous is not None,
@@ -360,6 +415,8 @@ def main(argv=None):
     p.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     p.add_argument("--synthesis", type=Path, required=True, help="Full local R01 report, not console summary")
     p.add_argument("--input", type=Path, help="Explicit public-source candidate JSON")
+    p.add_argument("--ledger", type=Path, help="Separate editorial decisions")
+    p.add_argument("--ledger-digest", help="Independent canonical ledger fingerprint")
     p.add_argument("--value", type=Path, help="Optional full Value Loop R01 report")
     p.add_argument("--previous", type=Path, help="Previous R02 review report")
     p.add_argument("--journal-as-of", help="Explicit UTC review date YYYY-MM-DD for the local Journal Watch snapshot")
@@ -368,8 +425,11 @@ def main(argv=None):
     a = p.parse_args(argv)
     try:
         root = a.root.resolve(strict=True)
+        if (a.ledger is None) != (a.ledger_digest is None):
+            raise ValueError("Supply both ledger and digest")
         result = evaluate(root, read_input(a.synthesis), read_input(a.input) if a.input else None,
-                          read_input(a.value) if a.value else None, read_input(a.previous) if a.previous else None)
+                          read_input(a.value) if a.value else None, read_input(a.previous) if a.previous else None,
+                          ledger=read_input(a.ledger) if a.ledger else None, ledger_digest=a.ledger_digest)
         if a.journal_as_of:
             from datetime import date
             from wpa_positive_journal_input import evaluate as journal_input
