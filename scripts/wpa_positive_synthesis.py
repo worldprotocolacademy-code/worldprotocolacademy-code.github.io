@@ -281,7 +281,7 @@ def evaluate(root, core, records=None, value=None, previous=None):
     if type(records["schema_version"]) is not int or records["schema_version"] != 1:
         raise ValueError("Unknown input schema")
     cache = {}
-    rows = [candidate(root, inventory, r, cache) for r in array(records["candidates"], 100)]
+    rows = [candidate(root, inventory, domains, r, cache) for r in array(records["candidates"], 100)]
     if len({r["id"] for r in rows}) != len(rows):
         raise ValueError("Duplicate candidate identifier")
     normalized_claims = {" ".join(r["claim"].casefold().split()) for r in rows}
