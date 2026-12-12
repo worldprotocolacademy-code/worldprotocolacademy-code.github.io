@@ -12,6 +12,8 @@ on:
       - '.github/workflows/wpa-institute-daily-product.yml'
   pull_request:
     paths:
+      - 'scripts/wpa_daily_aggregator.py'
+      - 'scripts/test_wpa_daily_aggregator.py'
       - 'scripts/generate_wpa_institute_daily.py'
       - '.github/workflows/wpa-institute-daily-product.yml'
       - 'institute/daily/**'
@@ -117,3 +119,44 @@ jobs:
           echo "Daily product generated, health-gated and archived."
           echo "Public /institute/daily/ is generated live from the same Journal Live canonical input."
           echo "No PR, DOI, scientific publication, doctrine change or external social posting was created."
+
+  attributed-digest:
+    name: Attributed digest R05
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Offline attribution tests
+        run: python -m unittest discover -s scripts -p 'test_wpa_daily_aggregator.py' -v
+      - name: Read fixed public feeds and prepare review copy
+        id: digest
+        run: python scripts/wpa_daily_aggregator.py --out "$RUNNER_TEMP/wpa-digest"
+      - name: Verify release boundary and display counts
+        if: always() && steps.digest.outcome != 'skipped'
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          d = json.loads((Path(os.environ["RUNNER_TEMP"])/"wpa-digest/daily.json").read_bytes())
+          assert d["human_gate"] == "PENDING" and d["automatic_publication"] is False
+          assert all(x["release_authorised"] is False and x["fact_verified"] is False for x in d["items"])
+          summary = f"R05 · {d['date']} · {d['status']} · {len(d['items'])} items · partial={d['partial']}"
+          print(summary)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as stream:
+              print(summary, file=stream)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.digest.outcome != 'skipped'
+        with:
+          name: wpa-attributed-review-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/wpa-digest/
+          if-no-files-found: error
+          retention-days: 30
