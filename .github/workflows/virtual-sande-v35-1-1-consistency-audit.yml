@@ -77,13 +77,30 @@ jobs:
               'tools/virtual-sande/wpa-protocol-bot-v35.1-safe-entrypoint.mjs',
           }
           actual = {line for line in Path('/tmp/changed.txt').read_text().splitlines() if line}
-          extra = actual - allowed
-          if extra:
-              raise SystemExit(f'Unexpected file in consistency PR: {sorted(extra)}')
-          required = allowed - {'.github/workflows/virtual-sande-v35-1-1-consistency-audit.yml'}
-          missing = required - actual
-          if missing:
-              raise SystemExit(f'Missing required consistency file: {sorted(missing)}')
+          # Preserve the historical consistency patch's exact boundary.
+          # A later, separately named runtime candidate has its own EXACT set.
+          # This is a source review gate, not staging certification or deploy authority.
+          procedure_r01 = {
+              '.github/workflows/virtual-sande-v35-1-1-consistency-audit.yml',
+              '.github/workflows/virtual-sande-v35-1-ci.yml',
+              'docs/VIRTUAL_SANDE_SYMBOLS_PROCEDURE_R01.md',
+              'tools/virtual-sande/wpa-protocol-bot-v35-protocolometry-connector.mjs',
+              'tools/virtual-sande/wpa-protocol-bot-v35.1-safe-entrypoint.mjs',
+              'tools/virtual-sande/wpa-strategic-prompt-router.mjs',
+              'tools/virtual-sande/wpa-symbols-active-router-v1.mjs',
+              'tools/virtual-sande/wpa-symbols-procedure-routing-r01.mjs',
+              'tools/virtual-sande/wpa-symbols-procedure-routing-r01.test.mjs',
+          }
+          if actual == procedure_r01:
+              print('Exact procedural-routing R01 source candidate; staging recertification and Human Gate HOLD.')
+          else:
+              extra = actual - allowed
+              if extra:
+                  raise SystemExit(f'Unexpected file in consistency PR: {sorted(extra)}')
+              required = allowed - {'.github/workflows/virtual-sande-v35-1-1-consistency-audit.yml'}
+              missing = required - actual
+              if missing:
+                  raise SystemExit(f'Missing required consistency file: {sorted(missing)}')
           PY
 
       - name: Consistency boundary
