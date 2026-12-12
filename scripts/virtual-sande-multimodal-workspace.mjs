@@ -32,7 +32,7 @@ export function mountMultimodalWorkspace(panel,preview){
   if(!report){startupStatus.textContent=en?'Not checked / unavailable. No provider probe.':'Непроверено / недостапно. Без повик кон ВИ-модел.';return;}
   startupStatus.append(el('div',(en?'Provider: ':'Давател: ')+report.provider+' — '+(en?'configuration only, no live test':'само конфигурација, без тест во живо')));
   for(const [key,label] of Object.entries(names)){
-   const g=report.engines[key];startupStatus.append(el('div',label+': '+(g.state==='BLOCKED'?(en?'Blocked':'Блокирано')+' ['+g.reason+']':(en?'Configured':'Конфигурирано')));
+   const g=report.engines[key];startupStatus.append(el('div',label+': '+(g.state==='BLOCKED'?(en?'Blocked':'Блокирано')+' ['+g.reason+']':(en?'Configured':'Конфигурирано'))));
   }
  }
  showReport(null);
