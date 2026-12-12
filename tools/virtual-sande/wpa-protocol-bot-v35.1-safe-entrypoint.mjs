@@ -1,3 +1,4 @@
+import {anthemOrderReference} from './wpa-symbols-procedure-routing-r01.mjs';
 import orchestrator from './wpa-protocol-bot-v35.1-multisystem-orchestrator.mjs';
 import {
   API_VERSION,
@@ -214,6 +215,9 @@ export default {
 
     const greetingLang = greetingIntent(p.message);
     if (greetingLang) return contractJson(greetingPayload(greetingLang), request, env);
+
+    const ceremonial=anthemOrderReference(p.message,p.lang);
+    if(ceremonial)return contractJson(ceremonial,request,env);
 
     if (!isLiveIntent(p.message)) {
       return normalizeResponse(await orchestrator.fetch(delegated, env), request.headers);

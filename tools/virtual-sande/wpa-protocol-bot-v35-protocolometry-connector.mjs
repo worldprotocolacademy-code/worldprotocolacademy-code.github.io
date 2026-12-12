@@ -1,3 +1,4 @@
+import {isProceduralSymbolQuestion,findNamedEntity,presentAnthemTitle} from './wpa-symbols-procedure-routing-r01.mjs';
 // ============================================================
 // WPA PROTOCOL BOT — VERSION v33.10-rss
 // v33.10: Added /rss
@@ -3144,11 +3145,7 @@ function detectSymbolsIntent(q) {
 }
 
 function detectEntity(q, db) {
-  for (const r of db) {
-    const aliases = [r.name_mk, r.name_en, ...(r.aliases||[])].map(a=>a.toLowerCase());
-    if (aliases.some(a=>q.includes(a))) return r;
-  }
-  return null;
+  return findNamedEntity(db,q);
 }
 
 // ── DIRECT ANSWER BUILDER ────────────────────────────────────
@@ -3177,12 +3174,16 @@ function buildDirectAnswer(q, r, lang) {
   }
 
   if (q.includes('химна')||q.includes('anthem')||q.includes('инструментал')) {
+    const title = presentAnthemTitle(r.anthem_title);
+    if (!title) return isMk
+      ? (r.anthem_notes_mk ? r.anthem_notes_mk + ' ' : '') + 'Во WPA записот нема потврден наслов на химна. Проверете го надлежниот официјален извор.'
+      : 'The WPA record has no confirmed anthem title. Consult the competent official source.';
     const instr = r.anthem_officially_instrumental
       ? (isMk?' — официјално инструментална, без официјален текст':' — officially instrumental, no official lyrics')
       : '';
     return isMk
-      ? `Државната химна на ${name} е **${r.anthem_title}**${instr}. ${r.anthem_notes_mk||''} ${src}`
-      : `The national anthem of ${r.name_en} is **${r.anthem_title}**${instr}. ${src}`;
+      ? `Државната химна на ${name} е **${title}**${instr}. ${r.anthem_notes_mk||''} ${src}`
+      : `The national anthem of ${r.name_en} is **${title}**${instr}. ${src}`;
   }
 
   if (q.includes('главен град')||q.includes('столица')||q.includes('capital')) {
@@ -3245,11 +3246,11 @@ function buildListAnswer(q, db, lang) {
 // ── MAIN ROUTER ───────────────────────────────────────────────
 async function symbolsRouter(question, lang, env) {
   const q = question.toLowerCase();
-  if (!detectSymbolsIntent(q)) return null;
+  if (isProceduralSymbolQuestion(question) || !detectSymbolsIntent(q)) return null;
   const db = await getSymbolsDB(env);
   const listAns = buildListAnswer(q, db, lang);
   if (listAns) return { answer: listAns, source: 'wpa-symbols-db', verified: true };
-  const r = detectEntity(q, db);
+  const r = detectEntity(question, db);
   if (!r) {
     // Symbols intent detected but no entity matched — return clean "not in DB" answer
     // This prevents LLM from hallucinating facts about symbols
@@ -3264,7 +3265,7 @@ async function symbolsRouter(question, lang, env) {
   }
   const ans = buildDirectAnswer(q, r, lang);
   if (!ans) return null;
-  return { answer: ans, source: 'wpa-symbols-db', verified: true, entity: r.id };
+  return { answer: ans, source: 'wpa-symbols-db', verified: !((q.includes('химна')||q.includes('anthem')||q.includes('инструментал'))&&!presentAnthemTitle(r.anthem_title)), entity: r.id };
 }
 
 function isMk(lang) {
@@ -3767,7 +3768,7 @@ export default {
             ok: true,
             answer: _symFinal,
             source: 'wpa-symbols-db',
-            verified: true,
+            verified: _symResult.verified === true,
             version: VERSION
           }, request, env, 200);
         }

@@ -1,3 +1,4 @@
+import {isProceduralSymbolQuestion,findNamedEntity,presentAnthemTitle} from './wpa-symbols-procedure-routing-r01.mjs';
 const VERSION = 'wpa-symbols-active-router-v1.1';
 const ACTIVE_PATH = '/wpaws/protocol-symbols/data/active-runtime-197.json';
 const VERIFIED_PATH = '/wpaws/protocol-symbols/data/countries.json';
@@ -81,14 +82,8 @@ function isSymbolsIntent(message = '') {
   ].some(k => q.includes(k));
 }
 
-function entity(record, q) {
-  const names = [record.name_mk, record.name_en, record.id].filter(Boolean).map(clean);
-  return names.some(n => n && (q === n || q.includes(n)));
-}
-
 function findRecord(records, message) {
-  const q = clean(message);
-  return records.find(r => entity(r, q)) || null;
+  return findNamedEntity(records, message);
 }
 
 function findVerified(verified, activeRecord) {
@@ -137,7 +132,7 @@ function singleFieldAnswer(q, r, v, mk) {
   if (/континент|continent/.test(q)) return `🗺️ ${name}: ${r.continent_mk || v?.continent || '—'}.`;
   if (/грб|coat of arms|emblem/.test(q)) return `🛡️ ${name}: ${v?.coat_of_arms_summary_mk || (mk ? 'Нема подлабок верифициран опис во overlay-слојот.' : 'No deeper verified description in the overlay layer.')}`;
   if (/химн|anthem|инструментал/.test(q)) {
-    const title = v?.anthem_title || r.instrumental_anthem?.name || r.instrumental_anthem?.title || (r.anthem_code ? `WPA code: ${r.anthem_code}` : '—');
+    const title = presentAnthemTitle(v?.anthem_title) || presentAnthemTitle(r.instrumental_anthem?.name) || presentAnthemTitle(r.instrumental_anthem?.title) || (r.anthem_code ? `WPA code: ${r.anthem_code}` : (mk?'Нема потврден наслов':'No confirmed title'));
     const instr = v ? v.anthem_officially_instrumental : !!r.instrumental_anthem;
     return `🎼 ${name}: ${title}. ${mk ? 'Инструментална' : 'Instrumental'}: ${instr ? (mk ? 'да' : 'yes') : (mk ? 'не / не е означено' : 'no / not marked')}.`;
   }
@@ -296,6 +291,7 @@ export async function tryHandleSymbols(request, env) {
   const p = await parsePayload(request, url);
   if (url.pathname === '/symbols/profile' && !p.message) p.message = url.searchParams.get('id') || url.searchParams.get('country') || '';
   if (!p.message) return null;
+  if (url.pathname === '/ask' && isProceduralSymbolQuestion(p.message)) return null;
   const hit = registerQuestion(clean(p.message));
   if (url.pathname === '/ask' && !isSymbolsIntent(p.message) && !hit) return null;
 
