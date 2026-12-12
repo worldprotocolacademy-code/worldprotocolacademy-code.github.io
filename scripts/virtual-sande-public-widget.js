@@ -18,6 +18,9 @@
   var requestVersion = 0; // Reject stale responses after edit or clear.
   var proactiveIntent = null;
   var publicVoice = null;
+  var privateWorkspace = null;
+  function privateWorkspaceOnly(){return document.querySelector('meta[name="wpa-private-workspace-only"]')?.content==='true';}
+  function privateReady(){if(!privateWorkspaceOnly()||privateWorkspace?.ready())return true;var s=document.getElementById('wpaPublicVsStatus');if(s)s.textContent=isEnglish()?'Protected analysis requires explicit consent and a configured service.':'За заштитена анализа е потребна изречна согласност и конфигуриран сервис.';return false;}
   var activeRequest = null;
   var activeWorking = null;
   function invalidateRequest(){
@@ -199,7 +202,10 @@
       '.wpa-public-vs-edit-field{display:block;width:100%;min-height:72px;max-height:180px;resize:vertical;border:1px solid #806820;border-radius:6px;padding:8px;font:13px/1.4 system-ui,sans-serif}',
       '@keyframes wpa-vs-rotate{to{transform:rotate(360deg)}}',
       '@media(prefers-reduced-motion:reduce){.wpa-public-vs-ring{animation:none}}',
-      '@media(max-width:520px){.wpa-public-vs-fab{right:14px!important;bottom:14px!important;width:58px!important;height:58px!important}.wpa-public-vs-panel{right:14px!important;bottom:82px!important;height:calc(100vh - 104px)!important}}'
+      '.wpa-public-vs-panel,.wpa-public-vs-panel *{box-sizing:border-box}.wpa-public-vs-panel{max-width:calc(100vw - 28px)!important;overscroll-behavior:contain}.wpa-public-vs-panel button,.wpa-public-vs-panel summary{touch-action:manipulation}.wpa-public-vs-head button,.wpa-public-vs-send{min-width:44px;min-height:44px}.wpa-public-vs-panel button:focus-visible,.wpa-public-vs-panel summary:focus-visible,.wpa-public-vs-panel select:focus-visible{outline:2px solid #987020;outline-offset:2px}.wpa-public-vs-panel select,.wpa-public-vs-panel input{max-width:100%}.wpa-public-vs-form{align-items:stretch}.wpa-public-vs-msgs{min-width:0}.wpa-public-vs-bubble{min-width:0;overflow-wrap:anywhere}',
+      '@supports(height:100dvh){.wpa-public-vs-panel{height:min(720px,calc(100dvh - 120px))!important}.wpa-public-vs-panel.wpa-vs-expanded{height:calc(100dvh - 110px)!important}}',
+      '@media(max-width:600px){.wpa-public-vs-fab{right:max(12px,env(safe-area-inset-right))!important;bottom:max(12px,env(safe-area-inset-bottom))!important;width:56px!important;height:56px!important}.wpa-public-vs-panel,.wpa-public-vs-panel.wpa-vs-expanded{left:max(8px,env(safe-area-inset-left))!important;right:max(8px,env(safe-area-inset-right))!important;bottom:calc(76px + env(safe-area-inset-bottom,0px))!important;width:auto!important;max-width:none!important;height:calc(100vh - 92px)!important;height:calc(100dvh - 92px - env(safe-area-inset-bottom,0px))!important}.wpa-public-vs-head{padding:8px;gap:6px}.wpa-public-vs-mark{width:30px;height:30px;flex-basis:30px}.wpa-public-vs-title{font-size:15px}.wpa-public-vs-input{font-size:16px!important}.wpa-public-vs-form{gap:6px;padding:8px}.wpa-public-vs-send{padding:0 10px}.wpa-public-vs-bubble{max-width:96%}.wpa-public-vs-tools button{min-height:40px}}',
+      '@media(max-height:500px) and (orientation:landscape){.wpa-public-vs-panel,.wpa-public-vs-panel.wpa-vs-expanded{top:6px!important;bottom:6px!important;right:76px!important;width:min(720px,calc(100vw - 90px))!important;height:auto!important;max-height:calc(100dvh - 12px)!important}.wpa-public-vs-fab{right:10px!important;bottom:10px!important;width:56px!important;height:56px!important}}'
     ].join('');
     document.head.appendChild(style);
   }
@@ -297,7 +303,7 @@
         var original = history[historyIndex]?.content || text;
         var area = document.createElement('textarea');
         area.className = 'wpa-public-vs-edit-field';
-        area.maxLength = 700;
+        area.maxLength = privateWorkspaceOnly()?3000:700;
         area.value = original;
         var controls = document.createElement('div');
         controls.className = 'wpa-public-vs-edit-tools';
@@ -316,9 +322,11 @@
         save.addEventListener('click',function () {
           var revised = area.value.trim();
           if (!revised) { area.focus(); return; }
+          if(!privateReady())return;
           // Invalidate the in-flight response. An older response must not alter
           // the revised conversation, even if the server finishes later.
           invalidateRequest();
+          publicVoice?.stopVoice();
           if(window.speechSynthesis)window.speechSynthesis.cancel();
           var input = document.getElementById('wpaPublicVsInput');
           var all = document.getElementById('wpaPublicVsMsgs');
@@ -411,6 +419,10 @@
   }
 
   async function requestAnswer(question, signal) {
+    if(privateWorkspaceOnly()){
+      if(!privateWorkspace?.ready())throw Error('CONSENT_REQUIRED');
+      return privateWorkspace.analyze({question,history:history.slice(0,-1),signal});
+    }
     var lang = String(document.documentElement.lang || 'mk').toLowerCase().slice(0, 2) || 'mk';
     var payload = {
       message: question,
@@ -450,6 +462,7 @@
     var input = document.getElementById('wpaPublicVsInput');
     var question = input ? input.value.trim() : '';
     if (!question) return;
+    if(!privateReady())return;
     busy = true;
     var controller=new AbortController();
     activeRequest=controller;
@@ -475,13 +488,15 @@
       if (working) working.remove();
       addMessage(result.answer, 'bot', elapsedSeconds(startedAt));
       history.push({ role: 'assistant', content: result.answer });
+      if(privateWorkspaceOnly())document.getElementById('wpaPublicVsMsgs').closest('.wpa-public-vs-panel')?.dispatchEvent(new CustomEvent('wpa-private-answer',{detail:{answer:result.data?.answer||result.answer}}));
       refreshProactive();
       if (status) status.textContent = result.local ? copy().offline : '';
       if (result.local) window.setTimeout(function () { if (status && status.textContent === copy().offline) status.textContent = ''; }, 2200);
     } catch (error) {
       if (myVersion !== requestVersion) return;
       if (working) working.remove();
-      addMessage(copy().error, 'bot', elapsedSeconds(startedAt));
+      var code=/^[A-Z0-9_]{1,80}$/.test(String(error?.message||''))?String(error.message):'';
+      addMessage(privateWorkspaceOnly()?((isEnglish()?'Protected analysis failed. No public fallback.':'Заштитената анализа не успеа. Нема пренасочување кон јавниот сервис.')+(code?' ['+code+']':'')):copy().error, 'bot', elapsedSeconds(startedAt));
       if (status) status.textContent = '';
     } finally {
       if (myVersion !== requestVersion) return;
@@ -555,17 +570,24 @@
       .then(function(mod){ proactiveIntent=mod.mountProactiveIntent(panel,{getHistory:function(){return history.slice();}}); })
       .catch(function(){ proactiveIntent=null; });
 
-    // Progressive enhancement; existing chat and protocol planner are untouched.
-    import('/scripts/virtual-sande-public-voice.mjs?v=20261124-phase1')
+    // Progressive enhancement; protected voice is on-device only.
+    if(privateWorkspaceOnly()){
+      document.getElementById('wpaPublicVsInput').maxLength=3000;
+      import('/scripts/virtual-sande-protected-voice-r01.mjs')
+        .then(function(mod){publicVoice=mod.mountProtectedVoice(panel);})
+        .catch(function(){/* Voice optional; typing remains available. */});
+    }
+    if(!privateWorkspaceOnly())import('/scripts/virtual-sande-public-voice.mjs?v=20261124-phase1')
       .then(function(mod){publicVoice=mod.mountPublicVoice(panel);})
       .catch(function(){/* Keep baseline chat available if asset loading fails. */});
 
     // Local preview stays separate from the public AI transport. No file data
     // is passed to requestAnswer; users explicitly choose chat text themselves.
     import('/scripts/virtual-sande-local-preview.mjs?v=20261124-preview-v1')
-      .then(function(mod){mod.mountLocalPreview(panel);})
+      .then(function(mod){var preview=mod.mountLocalPreview(panel,{privateMode:privateWorkspaceOnly()});if(privateWorkspaceOnly())return import('/scripts/virtual-sande-multimodal-workspace.mjs?v=rc3').then(function(m){privateWorkspace=m.mountMultimodalWorkspace(panel,preview);});})
       .catch(function(){/* Existing public chat remains available. */});
 
+    panel.addEventListener('wpa-private-input-changed',function(){if(!privateWorkspaceOnly())return;if(busy){invalidateRequest();var s=document.getElementById('wpaPublicVsStatus');if(s)s.textContent=isEnglish()?'Stopped: private inputs changed.':'Запрено: приватните влезни податоци се изменети.';}});
     var expand=document.createElement('button');expand.type='button';expand.className='wpa-public-vs-expand';expand.textContent='⛶';
     expand.setAttribute('aria-label',isEnglish()?'Expand conversation':'Прошири разговор');expand.setAttribute('aria-pressed','false');
     panel.querySelector('.wpa-public-vs-close').before(expand);
@@ -578,10 +600,12 @@
       invalidateRequest();
       var status=document.getElementById('wpaPublicVsStatus');
       if(status)status.textContent=isEnglish()?'Stopped displaying this response.':'Прикажувањето на одговорот е запрено.';
+      publicVoice?.stopVoice();
       if(window.speechSynthesis)window.speechSynthesis.cancel();
     },'wpaPublicVsStop');
     stop.hidden=true;
     tool(isEnglish()?'Export chat':'Извези разговор',function(){
+      if(privateWorkspaceOnly()&&!window.confirm(isEnglish()?'Export this protected conversation to a local file?':'Да се извезе овој заштитен разговор во локална датотека?'))return;
       var content=history.map(function(x){return (x.role==='user'?'USER':'VIRTUAL SANDE')+'\n'+x.content;}).join('\n\n---\n\n');
       if(!content)return;
       var url=URL.createObjectURL(new Blob([content],{type:'text/markdown;charset=utf-8'}));
