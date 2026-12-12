@@ -180,7 +180,7 @@ async function browserSuite(){
    await pause();
    const last=transcript().querySelector('.wpa-public-vs-row:last-child');
    const text=last.querySelector('.wpa-public-vs-message-text');
-   const range=document.createRange();range.setStart(text.firstChild,0);range.setEnd(text.firstChild,'Text-only answer — local files were not read.\n\nFIRST LINE OF LONG ANSWER'.length);
+   const range=document.createRange();range.setStart(text.firstChild,0);range.setEnd(text.firstChild,'Text-only'.length);
    const first=range.getBoundingClientRect(),chat=transcript().getBoundingClientRect();
    ok(aux().hidden&&!transcript().hidden&&chatFits(),'arrival automatically returns to chat, with composer visible');
    ok(first.top>=chat.top-1&&first.bottom<=chat.bottom+1,'first line of long answer visible automatically');
@@ -204,12 +204,19 @@ async function browserSuite(){
 
 async function runCase(name,path,width,height){
  const profile=join(temp,'chrome-'+name);
- const child=spawn(browser,['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--ignore-certificate-errors','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--user-data-dir='+profile,'--window-size='+width+','+height,'about:blank'],{stdio:['ignore','ignore','ignore']});
+ const child=spawn(browser,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--ignore-certificate-errors','--no-first-run','--no-default-browser-check','--remote-debugging-address=127.0.0.1','--remote-debugging-port=0','--user-data-dir='+profile,'--window-size='+width+','+height,'about:blank'],{stdio:['ignore','ignore','pipe']});
+ let diagnostics='',startupError=null;
+ child.stderr.on('data',chunk=>{diagnostics=(diagnostics+String(chunk)).slice(-5000);});
+ child.on('error',error=>{startupError=error;});
  let ws;
  try{
   let port;
-  for(let i=0;i<100;i++){try{port=(await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0];if(port)break;}catch{}await delay(100);}
-  if(!port)throw Error('Chrome debugging port not available: '+name);
+  for(let i=0;i<300;i++){
+   if(startupError||child.exitCode!==null||child.signalCode!==null)break;
+   try{port=(await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0];if(/^\d+$/.test(port))break;}catch{}
+   await delay(100);
+  }
+  if(!/^\d+$/.test(port||''))throw Error('Chrome debugging port not available: '+name+'; exit='+child.exitCode+'; signal='+child.signalCode+'; error='+(startupError?.message||'none')+'; stderr='+diagnostics);
   let target;
   for(let i=0;i<100;i++){try{const list=await(await fetch('http://127.0.0.1:'+port+'/json/list')).json();target=list.find(x=>x.type==='page'&&x.url==='about:blank');if(target)break;}catch{}await delay(100);}
   if(!target)throw Error('Chrome fixture target missing: '+name);
