@@ -37,5 +37,13 @@ jobs:
       - name: Verify bounded institutional synthesis loop
         run: python -m unittest discover -s scripts -p 'test_wpa_institutional_synthesis.py' -v
 
-      - name: Run institutional synthesis and existing self-correction audit (read only)
-        run: python scripts/wpa_institutional_synthesis.py
+      - name: Verify positive synthesis R02 and evidence safeguards
+        run: python -m unittest discover -s scripts -p 'test_wpa_positive_synthesis.py' -v
+
+      - name: Run institutional synthesis and existing self-correction audit with R02 constructive review (read only)
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          python scripts/wpa_institutional_synthesis.py --report "$work/r01.json"
+          python scripts/wpa_positive_synthesis.py --synthesis "$work/r01.json" --report "$work/r02.json"
