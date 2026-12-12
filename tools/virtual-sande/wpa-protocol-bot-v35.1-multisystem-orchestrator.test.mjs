@@ -27,3 +27,52 @@ test('institution search is resolved through canonical status with REV7 fail-saf
   assert.match(__test.SYSTEMS.institutions.can.join(' '),/current canonical master-list dataset/i);
   assert.doesNotMatch(__test.SYSTEMS.institutions.can.join(' '),/160 records/i);
 });
+
+import {isPlainAcademicDefinition,isDefinitionQuestion,isProceduralQuestion,detectSemanticMode} from './wpa-protocol-bot-v35-protocolometry-connector.mjs';
+
+test('exact live security incident uses normal academic definition path',()=>{
+ for(const q of [
+  'Како го дефинираме поимот Безбедност?',
+  'Што претставува безбедноста?',
+  'Како се дефинира безбедноста?',
+  'Дефинирај го поимот безбедност'.replace('Дефинирај го','Дефинирај'),
+  'What is security?',
+  'How do we define the concept of security?',
+  'Define security.'
+ ]){
+  assert.equal(isPlainAcademicDefinition(q),true,q);
+  assert.equal(isDefinitionQuestion(q),true,q);
+  assert.equal(isProceduralQuestion(q),false,q);
+  assert.equal(detectSemanticMode(q),'learn',q);
+  assert.equal(__test.intent(q).type,'delegate',q);
+ }
+});
+test('closed definitions for six core disciplines and ceremonial are academic, not operational',()=>{
+ for(const term of ['протокол','дипломатија','односи со јавноста','комуникологија','вештачка интелигенција','безбедност','церемонијал','пресеанс']){
+  const q='Како го дефинираме поимот '+term+'?';
+  assert.equal(isPlainAcademicDefinition(q),true,q);
+  assert.equal(isProceduralQuestion(q),false,q);
+  assert.equal(detectSemanticMode(q),'learn',q);
+ }
+ for(const term of ['protocol','diplomacy','public relations','communicology','artificial intelligence','security','ceremonial','precedence']){
+  const q='Define '+term;
+  assert.equal(isPlainAcademicDefinition(q),true,q);
+  assert.equal(isProceduralQuestion(q),false,q);
+ }
+});
+test('preserve original procedural route for operational and mixed security questions',()=>{
+ for(const q of [
+  'Како се организира безбедноста на официјален пречек?',
+  'Како го дефинираме поимот безбедност и кои се чекорите за обезбедување?',
+  'Што е безбедност на аеродром и каков е редоследот на возилата?',
+  'Што е безбедност? Наведи конкретни мерки за заштита.',
+  'What is security and how should a reception be organised?',
+  'Define security; provide the motorcade sequence.',
+  'What is the security level for a state visit?',
+  'Кој седи каде во делегацијата?',
+  'Кој е редоследот на церемонијата?'
+ ]){
+  assert.equal(isPlainAcademicDefinition(q),false,q);
+  assert.equal(isProceduralQuestion(q),true,q);
+ }
+});

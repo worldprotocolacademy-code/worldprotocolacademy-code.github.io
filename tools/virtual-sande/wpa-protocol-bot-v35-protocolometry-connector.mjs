@@ -1280,7 +1280,20 @@ function classifyQuestionStyle(message = "") {
   };
 }
 
-function isDefinitionQuestion(message = "") {
+// Only closed, single-concept academic definition requests can avoid the
+// procedural route. Do not generalise this exception to security operations,
+// comparisons, multi-part requests, event logistics, or requests for advice.
+export function isPlainAcademicDefinition(message = "") {
+  const q = String(message || "").normalize("NFKC").toLowerCase()
+    .trim().replace(/[.!?]+$/u, "").replace(/[„“”"'«»]/gu, "")
+    .replace(/\s+/gu, " ").trim();
+  const mk = /^(?:што (?:е|се|претставува|претставуваат)|што подразбираме под|како (?:го |ја |ги )?дефинираме|како се дефинира|дефинирај|објасни)(?: (?:поимот|терминот|концептот))? (?:безбедност(?:а)?|протокол(?:от)?|дипломатија(?:та)?|односи(?:те)? со јавност(?:а)?|комуникологија(?:та)?|вештачка(?:та)? интелигенција(?:та)?|церемонијал(?:от)?|пресеанс(?:от)?)$/u;
+  const en = /^(?:what (?:is|are)|what do we mean by|how do we define|how is (?:the term )?defined|define|explain)(?: (?:the (?:term|concept) of|the term|the concept))? (?:security|protocol|diplomacy|public relations|communicology|communication science|artificial intelligence|ceremonial|precedence)$/u;
+  return mk.test(q) || en.test(q);
+}
+
+export function isDefinitionQuestion(message = "") {
+  if (isPlainAcademicDefinition(message)) return true;
   const q = String(message || "").toLowerCase().trim();
   return (
     q.startsWith("што е ") || q.startsWith("што претставува ") ||
@@ -1998,7 +2011,8 @@ async function generateCoreAnswer(message, answerLang, selectedItems, env, mode,
   return String(out?.response || "").trim();
 }
 
-function detectSemanticMode(message = "") {
+export function detectSemanticMode(message = "") {
+  if (isPlainAcademicDefinition(message)) return "learn";
   const q = String(message || "").toLowerCase();
   const wantsScenario = q.includes("scenario") || q.includes("сценарио") || q.includes("пречек") || q.includes("испраќање") || q.includes("preseans") || q.includes("пресеанс") || q.includes("flags") || q.includes("знамиња") || q.includes("seating") || q.includes("ред на седење");
   const wantsLearn = q.includes("what is") || q.includes("што е") || q.includes("объасни") || q.includes("објасни") || q.includes("difference") || q.includes("разлика") || q.includes("define") || q.includes("дефинирај");
@@ -2881,7 +2895,8 @@ function checkAnswerIntegrity(answer, retrievedItems, lang) {
 // CF llama is unreliable and must be bypassed entirely.
 // Heuristic — false positives are acceptable (Anthropic is safer).
 // ============================================================
-function isProceduralQuestion(message) {
+export function isProceduralQuestion(message) {
+  if (isPlainAcademicDefinition(message)) return false;
   const q = String(message || "").toLowerCase();
   const terms = [
     // Reception / arrival / departure
