@@ -331,6 +331,30 @@ def evaluate(root, core, records=None, value=None, previous=None):
     return result
 
 
+def attach_media_report(result, media):
+    check_digest(result, ENGINE)
+    check_digest(media, "WPA_POSITIVE_MEDIA_VALIDATION_R01")
+    if (media.get("authority") != "HUMAN_GATE_HOLD"
+            or media.get("release_authorised") is not False
+            or media.get("automatic_ranking") is not False
+            or media.get("social_impact_measured") is not False
+            or media.get("status") not in ("REVIEW_REQUIRED", "MEDIA_HOLD")):
+        raise ValueError("Media authority drift")
+    rows = array(media["rows"], 1000)
+    ids = [identifier(r["row_id"]) for r in rows]
+    if len(set(ids)) != len(ids) or media["counts"]["retained"] != len(rows):
+        raise ValueError("Media row mismatch")
+    if any(r.get("fact_verified") is not False or r.get("release_authorised") is not False
+           or r.get("criticality") != "UNASSESSED" or r.get("constructiveness") != "UNASSESSED"
+           or r.get("state") not in ("HOLD", "EDITORIAL_REVIEW_REQUIRED") for r in rows):
+        raise ValueError("Ungoverned media promotion")
+    out = dict(result)
+    out["journal_live_discovery"] = media
+    out.pop("report_sha256")
+    out["report_sha256"] = fingerprint(out)
+    return out
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
@@ -339,6 +363,7 @@ def main(argv=None):
     p.add_argument("--value", type=Path, help="Optional full Value Loop R01 report")
     p.add_argument("--previous", type=Path, help="Previous R02 review report")
     p.add_argument("--journal-as-of", help="Explicit UTC review date YYYY-MM-DD for the local Journal Watch snapshot")
+    p.add_argument("--media-report", type=Path, help="Explicit local digest-bound Journal Live discovery report")
     p.add_argument("--report", type=Path, help="New output file outside repository")
     a = p.parse_args(argv)
     try:
@@ -351,6 +376,8 @@ def main(argv=None):
             result["journal_watch_discovery"] = journal_input(root, date.fromisoformat(a.journal_as_of))
             result.pop("report_sha256")
             result["report_sha256"] = fingerprint(result)
+        if a.media_report:
+            result = attach_media_report(result, read_input(a.media_report))
         if a.report:
             output = reserve_output(root, a.report)
             with output.open("xb") as stream:
@@ -360,6 +387,8 @@ def main(argv=None):
                     "candidate_count": len(result["candidates"]), "maintenance_count": len(result["maintenance"]),
                     "journal_watch_status": result.get("journal_watch_discovery", {}).get("status", "NOT_PROVIDED"),
                     "journal_watch_candidate_count": result.get("journal_watch_discovery", {}).get("candidate_count", 0),
+                    "journal_live_status": result.get("journal_live_discovery", {}).get("status", "NOT_PROVIDED"),
+                    "journal_live_candidate_count": result.get("journal_live_discovery", {}).get("counts", {}).get("retained", 0),
                     "report_sha256": result["report_sha256"]}).decode(), end="")
         return int(result["status"] == "BLOCKED")
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
