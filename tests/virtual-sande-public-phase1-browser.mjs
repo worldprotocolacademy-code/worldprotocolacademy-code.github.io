@@ -123,6 +123,7 @@ async function browserSuite(){
   ok(tray.querySelector('summary').textContent.includes('19/20'),'remove individual file');
   ok(window.testRequests.length===0,'local preview does not call AI');
   type('Analyse this image');send();await wait(()=>messages().some(x=>x.includes('Attachment not analysed')),'attachment limitation rendered');ok(window.testRequests.length===0,'attachment analysis never reaches public transport');
+  type('Analyse the video and give me the main points');send();await wait(()=>messages().some(x=>x.includes('Video/audio not analysed')),'audiovisual limitation rendered');ok(window.testRequests.length===0,'audiovisual analysis never reaches public transport');
    clear();ok(tray.querySelector('summary').textContent.includes('0/20')&&tray.querySelector('[data-wpa-preview-content]').hidden,'clear releases all local previews');
   ok(q('[data-wpa-public-voice]').textContent.includes('Document analysis is not yet available'),'document limitation disclosed');
   q('.wpa-public-vs-expand').click();
