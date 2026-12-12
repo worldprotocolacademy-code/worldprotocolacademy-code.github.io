@@ -13,6 +13,8 @@
   var ENDPOINTS = [
     'https://wpa-virtual-sande-v35-1-production.worldprotocolacademy.workers.dev/ask'
   ];
+  // Allow the existing retrieval + answer + bounded rescue path to finish; no retry.
+  var PUBLIC_REQUEST_TIMEOUT_MS = 30000;
   var busy = false;
   var history = [];
   var requestVersion = 0; // Reject stale responses after edit or clear.
@@ -60,7 +62,8 @@
         send: 'Send',
         clear: 'Clear',
         connecting: 'Connecting...',
-        offline: 'WPA academic core',
+        offline: 'Local WPA answer — live service unavailable',
+        localNotice: 'Local WPA reference answer. No live AI or corpus verification was completed for this response.',
         error: 'Virtual Sande is temporarily unable to reach the academic service. Please try again shortly.',
         label: 'Open Virtual Sande AI',
         close: 'Close'
@@ -74,7 +77,8 @@
       send: 'Испрати',
       clear: 'Исчисти',
       connecting: 'Се поврзувам...',
-      offline: 'WPA академско јадро',
+      offline: 'Локален WPA одговор — сервисот во живо е недостапен',
+      localNotice: 'Локален референтен одговор на WPA. За овој одговор не е извршена проверка преку ВИ или корпусот во живо.',
       error: 'Virtual Sande привремено не може да се поврзе со академскиот сервис. Обидете се повторно за кратко.',
       label: 'Отвори Virtual Sande AI',
       close: 'Затвори'
@@ -145,7 +149,13 @@
     if (/безбедност|безбедносни студии|security|security studies/.test(q)) key = 'security';
     else if (/комуникологија|communicology|communication science/.test(q)) key = 'communicology';
     else if (/вештачка интелигенција|(^| )аи( |$)|artificial intelligence/.test(q)) key = 'artificial_intelligence';
-    else if (/односи со јавност|јавни односи|public relations|(^| )pr( |$)/.test(q)) key = 'public_relations';
+    else if (/(?:^| )(?:односи(?:те)? со јавност(?:а)?|јавни односи|public relations|pr)(?: |$)/.test(q)) {
+      // Only a basic definition may use this static answer; no false case analysis.
+      var mkDefinition = /^(?:(?:што (?:е|се|претставува|претставуваат)|што подразбираме под) )?(?:односи(?:те)? со јавност(?:а)?|јавни односи|пр)$/.test(q);
+      var enDefinition = /^(?:(?:what (?:is|are)|what do we mean by|define) )?(?:public relations|pr)$/.test(q);
+      if (!mkDefinition && !enDefinition) return '';
+      key = 'public_relations';
+    }
     else if (/дипломатски протокол|diplomatic protocol/.test(q)) key = 'diplomatic_protocol';
     else if (/државен протокол|state protocol/.test(q)) key = 'state_protocol';
     else if (/ред на предимство|редот на предимство|order of precedence|precedence/.test(q)) key = 'precedence';
@@ -412,7 +422,7 @@
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
       body: JSON.stringify(payload),
       signal: signal
-    }, 15000);
+    }, PUBLIC_REQUEST_TIMEOUT_MS);
     var answer = answerFrom(data);
     if (!answer) throw new Error('Empty answer');
     return { answer: answer, data: data };
@@ -453,7 +463,7 @@
     // Last-resort fail-safe only. It must never pre-empt the author corpus or proactive agent.
     if(signal?.aborted)throw new DOMException('Aborted','AbortError');
     var local = localCoreAnswer(question);
-    if (local) return { answer: local, local: true };
+    if (local) return { answer: copy().localNotice + '\n\n' + local, local: true };
     throw lastError || new Error('All endpoints unavailable');
   }
 

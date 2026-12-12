@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 // Exercise the actual checked-in public transport, without mounting the UI or
 // making network requests. The probe exists only in this test VM.
-async function loadPublicTransport(fetcher){
+async function loadPublicTransport(fetcher,lang='mk'){
  const {readFile}=await import('node:fs/promises');
  const {runInNewContext}=await import('node:vm');
  const source=await readFile(new URL('../scripts/virtual-sande-public-widget.js',import.meta.url),'utf8');
@@ -10,22 +10,22 @@ async function loadPublicTransport(fetcher){
  assert.ok(source.includes(anchor),'public transport probe anchor');
  const timers=new Map();let seq=0;
  const window={location:{pathname:'/'},setTimeout:(fn,ms)=>{const id=++seq;timers.set(id,{fn,ms});return id;},clearTimeout:id=>timers.delete(id)};
- const sandbox={window,document:{readyState:'loading',addEventListener(){}},AbortController,fetch:fetcher};
- runInNewContext(source.replace(anchor,'  globalThis.__transportProbe = {callEndpoint};\n'+anchor),sandbox);
- return {callEndpoint:sandbox.__transportProbe.callEndpoint,timers};
+ const sandbox={window,document:{readyState:'loading',documentElement:{lang},querySelector:()=>null,addEventListener(){}},AbortController,DOMException,fetch:fetcher};
+ runInNewContext(source.replace(anchor,'  globalThis.__transportProbe = {callEndpoint,requestAnswer};\n'+anchor),sandbox);
+ return {...sandbox.__transportProbe,timers};
 }
-test('public transport retains the canonical 15-second deadline and cleans up after success',async()=>{
+test('public transport retains the bounded 30-second deadline and cleans up after success',async()=>{
  let requestSignal;let deadlineSeen=false;
  const transport=await loadPublicTransport(async(_url,opts)=>{
   requestSignal=opts.signal;
-  deadlineSeen=[...transport.timers.values()].some(t=>t.ms===15000);
+  deadlineSeen=[...transport.timers.values()].some(t=>t.ms===30000);
   return {ok:true,json:async()=>({answer:'ok'})};
  });
  const response=await transport.callEndpoint('https://example.invalid/ask',{message:'test'},new AbortController().signal);
  assert.equal(response.answer,'ok');
  assert.equal(deadlineSeen,true);
  assert.equal(requestSignal.aborted,false);
- assert.equal([...transport.timers.values()].some(t=>t.ms===15000),false);
+ assert.equal([...transport.timers.values()].some(t=>t.ms===30000),false);
 });
 for(const mode of ['deadline','user-abort']){
  test('public transport '+mode+' cancels a pending JSON body and clears its timer',async()=>{
@@ -40,12 +40,55 @@ for(const mode of ['deadline','user-abort']){
   const request=transport.callEndpoint('https://example.invalid/ask',{message:'test'},user.signal);
   const rejection=assert.rejects(request,/aborted/);
   await ready;
-  const timer=[...transport.timers.values()].find(t=>t.ms===15000);
+  const timer=[...transport.timers.values()].find(t=>t.ms===30000);
   assert.ok(timer,'deadline must remain active while JSON is pending');
   if(mode==='deadline')timer.fn();else user.abort();
   await rejection;
-  assert.equal([...transport.timers.values()].some(t=>t.ms===15000),false);
+  assert.equal([...transport.timers.values()].some(t=>t.ms===30000),false);
  });
 }
 
 
+
+test('actual reported Macedonian wording and common variants use labelled local fallback only after remote failure',async()=>{
+ const questions=['Што претставуваат Односите со јавноста?','Што се односите со јавноста?','Што се односи со јавност?','Што подразбираме под односи со јавност?'];
+ for(const question of questions){
+  let calls=0;
+  const transport=await loadPublicTransport(async()=>{calls++;throw Error('fixture network unavailable');});
+  const result=await transport.requestAnswer(question,new AbortController().signal);
+  assert.equal(calls,1);
+  assert.equal(result.local,true);
+  assert.match(result.answer,/Локален референтен одговор/);
+  assert.match(result.answer,/Односите со јавност се планска/);
+ }
+ const english=await loadPublicTransport(async()=>{throw Error('fixture unavailable');},'en');
+ const r=await english.requestAnswer('What is public relations?',new AbortController().signal);
+ assert.equal(r.local,true);assert.match(r.answer,/No live AI or corpus verification/);
+});
+test('reported question recovers after real deadline fixture, not on explicit cancellation',async()=>{
+ const user=new AbortController();
+ let begin;
+ const started=new Promise(resolve=>{begin=resolve;});
+ const transport=await loadPublicTransport(async(_url,opts)=>new Promise((_resolve,reject)=>{
+  opts.signal.addEventListener('abort',()=>reject(new DOMException('Aborted','AbortError')),{once:true});
+  begin();
+ }));
+ const pending=transport.requestAnswer('Што претставуваат Односите со јавноста?',user.signal);
+ await started;
+ const deadline=[...transport.timers.values()].find(x=>x.ms===30000);
+ assert.ok(deadline);
+ deadline.fn();
+ assert.equal((await pending).local,true);
+ assert.equal(user.signal.aborted,false);
+ const stopped=new AbortController();stopped.abort();
+ await assert.rejects(transport.requestAnswer('Што претставуваат Односите со јавноста?',stopped.signal),/Aborted/);
+});
+test('remote success takes precedence and non-definition PR requests are not replaced by a static definition',async()=>{
+ const ok=await loadPublicTransport(async()=>({ok:true,json:async()=>({answer:'Remote verified-source response fixture'})}));
+ const r=await ok.requestAnswer('Што претставуваат Односите со јавноста?',new AbortController().signal);
+ assert.equal(r.local,false);assert.equal(r.answer,'Remote verified-source response fixture');
+ const bad=await loadPublicTransport(async()=>{throw Error('fixture unavailable');});
+ for(const q of ['Анализирај конкретен случај на односи со јавност','Напиши план за односи со јавноста','A completely unrelated question']){
+  await assert.rejects(bad.requestAnswer(q,new AbortController().signal),/fixture unavailable/);
+ }
+});
