@@ -113,6 +113,100 @@ class PositiveSynthesisTests(unittest.TestCase):
             row = self.row(**change)
             self.assertFalse(self.reviewed(row, self.ledger_for(row))["relevance"]["eligible"])
 
+    def r04(self, *, alter=None, ids=None, tamper=False, now="2026-12-12T12:00:00Z",
+            identical=False, claim="A flood occurred.", critical=False):
+        from wpa_positive_protocolometry import assess, binding, REV7
+        target = self.root / REV7
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes((Path(__file__).resolve().parents[1] / REV7).read_bytes())
+        other = self.content if identical else "Local reports confirm flooding."
+        (self.root / "second.txt").write_text(other, encoding="utf-8")
+        sha = hashlib.sha256(other.encode()).hexdigest()
+        core = copy.deepcopy(self.core)
+        core["inventory"].append(dict(path="second.txt", sha256=sha, status="SOURCE_PRESENT"))
+        refs = [self.ref, dict(path="second.txt", excerpt=other, sha256=sha)]
+        row = self.row(evidence=refs, claim=claim, critical=critical, critical_reason="Flood risk")
+        sources = [dict(url="https://"+host+"/report", origin=host, role=role,
+                        published="2026-12-11T12:00:00Z", captured="2026-12-12T10:00:00Z",
+                        ref_digest=fingerprint(ref)) for host, role, ref in zip(
+                        ("first.example", "second.example"), ("PRIMARY", "CORROBORATING"), refs)]
+        dossier = dict(sources=sources, institutions=ids or [], correction_ref="case-1", correction_state="CLEAR")
+        votes = self.ledger_for(row)["decisions"][0]["votes"]
+        if alter:
+            alter(dossier, votes)
+        item = dict(id=row["id"], dossier=dossier, binding=binding(row, dossier), votes=votes)
+        ledger = dict(policy="R04", decisions=[item])
+        if tamper:
+            dossier["correction_ref"] = "changed"
+        return assess(self.root, signed(core), dict(schema_version=1, candidates=[row]),
+                      now, ledger, fingerprint(ledger))
+
+    def test_r04_reviewed_but_never_released(self):
+        out = self.r04(ids=["D001"])
+        self.assertEqual(out["reviewed_order"], ["flood"])
+        self.assertFalse(out["release_authorised"])
+        self.assertIsNone(out["precision"])
+        self.assertFalse(out["rows"][0]["fact_verified"])
+
+    def test_r04_registry_pending_unknown(self):
+        for code in ("D002", "Z999"):
+            out = self.r04(ids=[code], critical=True)
+            self.assertIn("institution_context", out["rows"][0]["holds"])
+            self.assertEqual(out["critical_review_queue"], ["flood"])
+            self.assertEqual(out["reviewed_order"], [])
+
+    def test_r04_syndication(self):
+        for change in (dict(origin="FIRST.EXAMPLE"), dict(url="https://www.first.example/news"),
+                       dict(role="UNKNOWN")):
+            out = self.r04(alter=lambda d,v: d["sources"][1].update(change))
+            self.assertEqual(out["reviewed_order"], [])
+        self.assertEqual(self.r04(identical=True)["reviewed_order"], [])
+
+    def test_r04_time_boundaries(self):
+        self.assertTrue(self.r04(now="2026-12-14T10:00:00Z")["reviewed_order"])
+        for now in ("2026-12-14T10:00:01Z", "2026-12-12T09:59:59Z"):
+            self.assertIn("fresh_at_review", self.r04(now=now)["rows"][0]["holds"])
+        old = self.r04(alter=lambda d,v: d["sources"][0].update(published="2026-12-04T10:00:00Z"))
+        self.assertEqual(old["reviewed_order"], [])
+
+    def test_r04_correction_and_dissent(self):
+        for edit in (lambda d,v: d.update(correction_state="OPEN"),
+                     lambda d,v: v[0].update(decision="REJECT"),
+                     lambda d,v: d["sources"][0].update(role="CORROBORATING")):
+            self.assertEqual(self.r04(alter=edit)["reviewed_order"], [])
+
+    def test_r04_binding_and_numeric_veto(self):
+        with self.assertRaises(ValueError):
+            self.r04(tamper=True)
+        with self.assertRaises(ValueError):
+            self.r04(alter=lambda d,v: d["sources"].reverse())
+        self.assertIn("NUMBER_NOT_IN_EXCERPT", self.r04(claim="Trust rose by 90%.")["rows"][0]["holds"])
+
+    def test_r04_no_ledger_and_rev7_integrity(self):
+        from wpa_positive_protocolometry import assess, REV7
+        target = self.root / REV7
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes((Path(__file__).resolve().parents[1] / REV7).read_bytes())
+        records = dict(schema_version=1, candidates=[self.row(critical=True)])
+        args = (self.root, self.core, records, "2026-12-12T12:00:00Z")
+        self.assertEqual(assess(*args)["critical_review_queue"], ["flood"])
+        self.assertEqual(assess(*args)["reviewed_order"], [])
+        with self.assertRaises(ValueError):
+            assess(*args, {"policy": "R04", "decisions": []}, "0"*64)
+        target.write_bytes(b"{}")
+        with self.assertRaises(ValueError):
+            assess(*args)
+
+    def test_r04_discovery_is_not_original_evidence(self):
+        from wpa_positive_protocolometry import checks, stamp
+        ref = dict(self.ref, path="journal/watch/editorial-queue.json")
+        source = dict(url="https://news.example/story", origin="news", role="PRIMARY",
+                      published="2026-12-12T09:00:00Z", captured="2026-12-12T10:00:00Z",
+                      ref_digest=fingerprint(ref))
+        dossier = dict(sources=[source], institutions=[], correction_ref="case-1", correction_state="CLEAR")
+        gates, _ = checks(self.row(evidence=[ref]), dossier, stamp("2026-12-12T11:00:00Z"), {})
+        self.assertFalse(gates["primary_and_provenance"])
+
     def test_core_maintenance_preserved_and_no_automatic_release(self):
         report = self.run_rows()
         self.assertEqual(report["maintenance"], [self.task])
