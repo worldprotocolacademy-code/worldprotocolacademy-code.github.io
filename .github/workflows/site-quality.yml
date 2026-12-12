@@ -50,3 +50,6 @@ jobs:
           trap 'rm -rf "$work"' EXIT
           python scripts/wpa_institutional_synthesis.py --report "$work/r01.json"
           python scripts/wpa_positive_synthesis.py --synthesis "$work/r01.json" --journal-as-of "$(date -u +%F)" --report "$work/r02.json"
+
+      - name: Verify positive media and impact measurement contracts
+        run: python -m unittest discover -s scripts -p 'test_wpa_positive_media_validation.py' -v
