@@ -8,6 +8,7 @@ import {usesOpenAI,requireOpenAI,runOpenAI,OPENAI_MODEL} from './wpa-openai-resp
 import {startupReport,requireEngine,fileEngine,TASK_GUIDANCE,HYBRID_PROFILE} from './wpa-startup-engine-r01.mjs';
 import {compareTextVersions} from './wpa-text-comparison-engine-r01.mjs';
 import {PROFILE_VERSION,presentHybridAnswer} from './wpa-hybrid-profile-v1.mjs';
+import {validateOperatingPacket} from './wpa-operating-packet-r01.mjs';
 export const MAX_FILES=20, MAX_FILE_BYTES=15*1024*1024, MAX_DOC_CHARS=100000;
 export const MAX_IMAGE_BYTES=5*1024*1024;
 const VISION_MODEL='@cf/meta/llama-3.2-11b-vision-instruct';
@@ -233,6 +234,8 @@ export function createWorker({authorize=verifyAccess,openaiFetch=fetch}={}){
     const documents=data.documents||[];
     if(!Array.isArray(documents)||documents.length>MAX_FILES)throw fail(400,'DOCUMENT_LIMIT');
     for(const doc of documents)if(!await verifyDocument(principal,doc,question,env))throw fail(422,'EVIDENCE_RECEIPT_INVALID_OR_EXPIRED');
+    const operatingReview=taskMode==='operations'?validateOperatingPacket(documents):null;
+    if(operatingReview&&data.publicCorpusQuery)throw fail(400,'OPERATING_PACKET_CORPUS_NOT_ALLOWED');
     let comparison=null;
     if(taskMode==='comparison'){
       if(documents.length!==2)throw fail(400,'COMPARISON_REQUIRES_TWO_VERSIONS');
@@ -250,7 +253,7 @@ export function createWorker({authorize=verifyAccess,openaiFetch=fetch}={}){
     const reviewed=evaluateModelOutput(rawAnswer,index,lang);
     const {answer,presentation}=presentHybridAnswer(reviewed,{mode:taskMode,hasEvidence:documents.length>0||!!data.publicCorpusQuery});
     const {semantic}=reviewed;
-    return json({answer,semantic,profile_version:PROFILE_VERSION,presentation,source_selection:sourceSelection,external_search_performed:false,task_mode:taskMode,comparison,human_gate:'HOLD',coverage:evidence.map(({excerpts,...meta})=>meta),corpus,corpus_status:data.publicCorpusQuery?(corpus.length?'retrieved_not_independently_verified':'no_matching_excerpts'):'not_requested',model:usesOpenAI(env)?OPENAI_MODEL:env.SYNTHESIS_MODEL,model_provider:usesOpenAI(env)?'openai':'workers_ai',limitations:['model_output_requires_review','vision_report_is_not_verified_ocr','excerpt_ranges_refer_to_extracted_text_not_original_pages','private_pilot_no_public_corpus_ingestion']});
+    return json({answer,semantic,profile_version:PROFILE_VERSION,presentation,source_selection:sourceSelection,external_search_performed:false,task_mode:taskMode,comparison,operating_review:operatingReview,human_gate:'HOLD',coverage:evidence.map(({excerpts,...meta})=>meta),corpus,corpus_status:data.publicCorpusQuery?(corpus.length?'retrieved_not_independently_verified':'no_matching_excerpts'):'not_requested',model:usesOpenAI(env)?OPENAI_MODEL:env.SYNTHESIS_MODEL,model_provider:usesOpenAI(env)?'openai':'workers_ai',limitations:['model_output_requires_review','vision_report_is_not_verified_ocr','excerpt_ranges_refer_to_extracted_text_not_original_pages','private_pilot_no_public_corpus_ingestion']});
   }catch(e){return json({error:e?.code||'PROCESSING_FAILED'},e?.status||502);}
  }};
 }
