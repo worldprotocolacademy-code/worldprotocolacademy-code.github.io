@@ -31,9 +31,17 @@ async function readBounded(res){
  const all=new Uint8Array(size);let offset=0;for(const chunk of chunks){all.set(chunk,offset);offset+=chunk.byteLength;}
  try{return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(all));}catch{throw fail(502,'OPENAI_RESPONSE_INVALID');}
 }
+// Literal model prefix plus a bounded ASCII date suffix; no dynamic regex escaping.
+function approvedResponseModel(model){
+ if(typeof model!=='string')return false;
+ if(model===OPENAI_MODEL)return true;
+ const prefix=OPENAI_MODEL+'-';
+ if(!model.startsWith(prefix)||model.length!==prefix.length+10)return false;
+ return /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(model.slice(prefix.length));
+}
 export function responseText(data){
  if(data?.status!=='completed'||data?.error||data?.incomplete_details)throw fail(502,'OPENAI_RESPONSE_INCOMPLETE');
- if(typeof data.model!=='string'||!(data.model===OPENAI_MODEL||new RegExp('^'+OPENAI_MODEL.replace(/\./g,'\\.')+'-\\d{4}-\\d{2}-\\d{2}$').test(data.model)))throw fail(502,'OPENAI_MODEL_MISMATCH');
+ if(!approvedResponseModel(data.model))throw fail(502,'OPENAI_MODEL_MISMATCH');
  if(!Array.isArray(data.output))throw fail(502,'OPENAI_RESPONSE_INVALID');
  const parts=[];
  for(const item of data.output){

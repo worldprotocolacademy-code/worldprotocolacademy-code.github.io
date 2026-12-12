@@ -55,3 +55,16 @@ test('durable quota reserves only configured daily attempts',async()=>{
  assert.equal((await quota.fetch(req())).status,200);assert.equal((await quota.fetch(req())).status,200);assert.equal((await quota.fetch(req())).status,429);
  assert.equal(records.get('daily').count,2);
 });
+
+test('response model must match the literal configured alias or exact dated snapshot',()=>{
+ for(const model of [OPENAI_MODEL,OPENAI_MODEL+'-2026-12-12']){
+  assert.equal(responseText({...response(),model}),'Synthetic answer');
+ }
+ for(const model of [null,{},42,'gpt-6x2-sol','gpt-6x2-sol-2026-12-12',
+  OPENAI_MODEL+'-2026-1-12',OPENAI_MODEL+'-2026-12-12\n',
+  OPENAI_MODEL+'-2026-12-12\\',OPENAI_MODEL+'-2026-12-12-extra',
+  ' '+OPENAI_MODEL,OPENAI_MODEL+'-２０２６-１２-１２',
+  OPENAI_MODEL+'-2026-12-1\n',OPENAI_MODEL+'-2026-12-12\u0000']){
+  assert.throws(()=>responseText({...response(),model}),/OPENAI_MODEL_MISMATCH/);
+ }
+});
