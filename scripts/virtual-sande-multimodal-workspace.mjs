@@ -70,6 +70,10 @@ export function mountMultimodalWorkspace(panel,preview){
    const data=await client.analyze({question,documents:docs,history,lang:en?'en':'mk',signal:controller.signal,taskMode,publicCorpusQuery:corpus,corpusConsent:approved,openaiConsent:gptApproved});
    verify();
    if(data.coverage.length!==docs.length||docs.some(d=>!data.coverage.some(c=>c.id===d.id&&c.sha256===d.sha256)))throw Error('COVERAGE_MISMATCH');
+   if(data.profile_version==='WPA_VS_HYBRID_PROFILE_1_0'&&data.presentation==='NATURAL_CONVERSATION'&&docs.length===0&&!corpus&&data.semantic?.status==='TRACE_CHECKED_NOT_FACT_VERIFIED'&&data.semantic.blocks?.length>0&&data.semantic.blocks.every(b=>b.kind==='conversation'&&b.refs?.length===0)){
+    status.textContent=(en?'Conversation · provider: ':'Разговор · давател: ')+(data.model_provider||'unreported')+' · '+(data.model||'unreported')+' · '+(en?'Not independently fact-verified.':'Без независна фактографска проверка.');
+    return {answer:data.answer,local:false,data};
+   }
    const lines=[data.answer,'',(en?'Response provider: ':'Давател на одговорот: ')+(data.model_provider||'unreported')+' · '+(data.model||'unreported'),t.coverage+': '+docs.length+'/'+files.length];
    if(taskMode==='comparison'){
     const c=data.comparison;
