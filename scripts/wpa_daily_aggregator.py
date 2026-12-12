@@ -78,8 +78,11 @@ def parse(channel, raw, now):
     packet = json.loads(s, object_pairs_hook=reject_duplicate_keys)
     if synthetic(packet) or packet.get("ok") is False:
         raise ValueError("invalid packet")
-    if not timedelta(0) <= now - stamp(packet["generated_at"]) <= timedelta(hours=24):
-        raise ValueError("stale or future packet")
+    generated = stamp(packet["generated_at"])
+    if generated > now:
+        raise ValueError("future packet")
+    if now - generated > timedelta(hours=24):
+        raise ValueError("stale packet")
     return packet["items"]
 
 
@@ -130,13 +133,18 @@ def build(now, reader=download):
     for channel in FEEDS:
         try:
             raw = reader(channel)
-            items = parse(channel, raw, now)
+            # The API stamps responses during its GET. Compare against receipt, not request start.
+            received = datetime.now(timezone.utc) if reader is download else now
+            items = parse(channel, raw, received)
             if not isinstance(items, list) or len(items) > 1000:
                 raise ValueError("invalid item count")
             audit[channel] = dict(state="OK" if items else "EMPTY", count=len(items),
                                   sha256=hashlib.sha256(raw).hexdigest())
         except (OSError, ValueError, TypeError, AttributeError, KeyError, ET.ParseError, OverflowError, RecursionError) as exc:
-            audit[channel] = dict(state="UNAVAILABLE", reason=type(exc).__name__)
+            reason = str(exc) if str(exc) in {"future packet", "stale packet", "invalid packet",
+                      "unexpected response", "bad length", "invalid channel", "invalid item count",
+                      "Timestamp required", "Timezone required"} else type(exc).__name__
+            audit[channel] = dict(state="UNAVAILABLE", reason=reason)
             continue
         for item in items:
             try:
