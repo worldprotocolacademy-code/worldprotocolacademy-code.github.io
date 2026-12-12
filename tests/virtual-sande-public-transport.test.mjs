@@ -135,3 +135,22 @@ test('explicit text-only scope permits unrelated general questions with staged f
  t.setFileCount(0);
  assert.equal((await t.requestAnswer('Што е протокол?',new AbortController().signal)).answer,'General definition');
 });
+
+test('WPA-AV-002: exact MK video request and EN audiovisual variants never reach text retrieval',async()=>{
+ const {unsupportedMediaIntent}=await import('../tools/virtual-sande/wpa-media-scope-r01.mjs');
+ let calls=0;
+ const t=await loadPublicTransport(async()=>{calls++;return {ok:true,json:async()=>({answer:'Ordinary academic definition'})};});
+ const blocked=['Анализирај го видеото и дај ми ги главните поенти од истото, однапред многу ти благодарам, Со почит Петар','Кои се главните поенти од видеото?','Што се слуша во аудиозаписот?','Само текст: Анализирај го видеото','Analyse the video and give me its main points','Transcribe this audio recording','What happens in the attached clip?'];
+ for(const q of blocked){
+  assert.equal(unsupportedMediaIntent(q),true,q);
+  const result=await t.requestAnswer(q,new AbortController().signal);
+  assert.equal(result.attachmentBlocked,true,q);assert.match(result.answer,/Видеото\/аудиозаписот не е анализиран/);
+ }
+ assert.equal(calls,0);
+ for(const q of ['Што е аудиовизуелна комуникација?','Explain video editing','Анализирај го кадарот од видеото','Analyse this frame from the video','Summarise the transcript of the video']){
+  assert.equal(unsupportedMediaIntent(q),false,q);
+ }
+ const e=await loadPublicTransport(async()=>{throw Error('must not call');},'en');
+ assert.match((await e.requestAnswer('Analyse this video',new AbortController().signal)).answer,/Video\/audio not analysed/);
+ assert.equal((await t.requestAnswer('Што е аудиовизуелна комуникација?',new AbortController().signal)).answer,'Ordinary academic definition');assert.equal(calls,1);
+});
