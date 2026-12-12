@@ -15,6 +15,8 @@ def run(items, rss=None, **kw):
             if rss is None:
                 raise TimeoutError
             return rss
+        if name != "Journal Live":
+            raise TimeoutError
         return json.dumps(dict({"generated_at": NOW.isoformat(), "items": items}, **kw)).encode()
     return build(NOW, reader)
 
@@ -65,3 +67,26 @@ class TestDaily(unittest.TestCase):
     def test_no_sentiment_selection(self):
         for label in ("Good news", "ALERT!!!", "Неутрален наслов"):
             self.assertEqual(run([dict(ROW,title=label)])["items"][0]["title"],label)
+
+    def test_atom_macedonian_and_alternate(self):
+        def reader(name):
+            if name != "Телма":
+                raise TimeoutError
+            return """<feed xmlns="http://www.w3.org/2005/Atom"><entry>
+                <title>Проба</title><link rel="self" href="/wrong"/>
+                <link rel="alternate" href="/story"/>
+                <published>2026-12-11T09:00:00+01:00</published>
+                </entry></feed>""".encode()
+        data = build(NOW, reader)
+        self.assertEqual(data["items"][0]["original_url"], "https://telma.com.mk/story")
+        self.assertEqual(data["inputs"]["Телма"]["selected"], 1)
+
+    def test_query_ids_preserved(self):
+        rows = [dict(ROW, title=str(n), original_url=ROW["original_url"]+"?id="+str(n)) for n in (1,2)]
+        self.assertEqual(len(run(rows)["items"]), 2)
+
+    def test_missing_original_publication_time(self):
+        self.assertFalse(run([], RSS.replace(b"pubDate", b"updated"))["items"])
+
+    def test_unrelated_host(self):
+        self.assertFalse(run([], RSS.replace(b"www.bbc.com", b"www.dw.com"))["items"])

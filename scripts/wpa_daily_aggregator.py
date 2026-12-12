@@ -1,4 +1,4 @@
-"""R05: attributed news digest only. Never issue independent findings or publish."""
+"""R06: attributed news digest only. Never issue independent findings or publish."""
 import argparse
 import hashlib
 import html
@@ -10,7 +10,8 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, parse_qsl, urljoin
+from concurrent.futures import ThreadPoolExecutor
 from urllib.request import Request, build_opener, ProxyHandler
 from zoneinfo import ZoneInfo
 
@@ -19,9 +20,20 @@ from wpa_positive_media_validation import (NoRedirect, MAX_BYTES, stamp, valid_u
 
 SK = ZoneInfo("Europe/Skopje")
 FEEDS = {"Journal Live": "https://wpa-live-production-bridge.worldprotocolacademy.workers.dev/api/v1/live?limit=120",
-         "BBC News": "https://feeds.bbci.co.uk/news/world/rss.xml"}
+         "BBC News": "https://feeds.bbci.co.uk/news/world/rss.xml",
+         "Телма": "https://telma.com.mk/feed",
+         "Алфа ТВ": "https://alfa.mk/feed",
+         "Слободен Печат": "https://www.slobodenpecat.mk/feed",
+         "Meta.mk": "https://www.meta.mk/feed",
+         "Al Jazeera": "https://www.aljazeera.com/xml/rss/all.xml",
+         "UN News": "https://news.un.org/feed/subscribe/en/news/all/rss.xml",
+         "The Guardian": "https://www.theguardian.com/world/rss"}
 # Exact publisher / host pairs. Never infer a publisher from keywords in a headline.
 SOURCES = [
+    ("Телма", (), ("telma.com.mk",)),
+    ("Алфа ТВ", (), ("alfa.mk",)),
+    ("Слободен Печат", (), ("slobodenpecat.mk",)),
+    ("Meta.mk", (), ("meta.mk",)),
     ("BBC News", ("BBC", "BBC News - World", "BBC World"), ("bbc.com", "bbc.co.uk")),
     ("Reuters", ("Reuters World",), ("reuters.com",)),
     ("Associated Press", ("AP", "AP News"), ("apnews.com",)),
@@ -67,14 +79,34 @@ def synthetic(x):
 
 def parse(channel, raw, now):
     s = raw.decode("utf-8-sig")
-    if channel == "BBC News":
+    if channel != "Journal Live":
         if re.search(r"<!DOCTYPE|<!ENTITY", s, re.I):
             raise ValueError("unsupported declarations")
-        rss = ET.fromstring(s).find("channel")
-        if rss is None or not (rss.findtext("title") or "").startswith("BBC"):
+        root = ET.fromstring(s)
+        def tag(node):
+            return node.tag.rsplit("}", 1)[-1].lower()
+        def value(node, *names):
+            return next(("".join(c.itertext()).strip() for k in names for c in node
+                         if tag(c) == k and "".join(c.itertext()).strip()), "")
+        parent = next((c for c in root if tag(c) == "channel"), None) if tag(root) == "rss" else root
+        if parent is None or tag(parent) not in ("feed", "channel", "rdf"):
             raise ValueError("invalid channel")
-        return [dict(source=channel, title=i.findtext("title"), original_url=i.findtext("link"),
-                     rss_date=i.findtext("pubDate")) for i in rss.findall("item")]
+        if channel == "BBC News" and not value(parent, "title").startswith("BBC"):
+            raise ValueError("invalid channel")
+        items = []
+        for entry in parent:
+            if tag(entry) not in ("entry", "item"):
+                continue
+            link = next(((c.get("href") or c.text or "").strip() for c in entry
+                         if tag(c) == "link" and c.get("rel", "alternate") == "alternate"
+                         and (c.get("href") or c.text)), "")
+            try:
+                url = urljoin(FEEDS[channel], link) if link and not link.startswith("#") else ""
+            except ValueError:
+                url = ""
+            items.append(dict(source=channel, title=value(entry, "title"), original_url=url,
+                              rss_date=value(entry, "pubdate", "published", "date")))
+        return items
     packet = json.loads(s, object_pairs_hook=reject_duplicate_keys)
     if synthetic(packet) or packet.get("ok") is False:
         raise ValueError("invalid packet")
@@ -111,8 +143,13 @@ def candidate(item, channel, day, now):
         return "attribution"
     if name == "BBC News" and not u.path.startswith(("/news/", "/sport/")):
         return "attribution"
-    if channel == "BBC News":
-        dt = parsedate_to_datetime(item["rss_date"])
+    if channel != "Journal Live":
+        if url.split("#")[0] == FEEDS[channel]:
+            return "attribution"
+        try:
+            dt = stamp(item["rss_date"])
+        except ValueError:
+            dt = parsedate_to_datetime(item["rss_date"])
         if dt.tzinfo is None:
             return "date"
     else:
@@ -124,15 +161,27 @@ def candidate(item, channel, day, now):
                 attribution="SINGLE_SOURCE_REPORT", fact_verified=False, release_authorised=False)
 
 
+def link_key(u):
+    # Preserve article identifiers in query-only permalinks.
+    params = tuple(sorted((k, v) for k, v in parse_qsl(u.query, keep_blank_values=True)
+                          if not re.match(r"^(utm_|fbclid$|gclid$|at_)", k, re.I)))
+    return u.path.rstrip("/"), params
+
+
 def build(now, reader=download):
     if not now.tzinfo:
         raise ValueError("timezone required")
     day = now.astimezone(SK).date() - timedelta(days=1)
     audit, rows, counts = {}, [], Counter()
     withdrawn = set()
+    # Parallel requests only to the fixed feed list. No article fetch or proxy.
+    pending = {}
+    if reader is download:
+        with ThreadPoolExecutor(max_workers=5) as pool:
+            pending = {name: pool.submit(download, name) for name in FEEDS}
     for channel in FEEDS:
         try:
-            raw = reader(channel)
+            raw = pending[channel].result() if pending else reader(channel)
             # The API stamps responses during its GET. Compare against receipt, not request start.
             received = datetime.now(timezone.utc) if reader is download else now
             items = parse(channel, raw, received)
@@ -155,17 +204,17 @@ def build(now, reader=download):
                 counts[row] += 1
                 if row == "review" and valid_url(item.get("original_url")):
                     url = urlsplit(item["original_url"])
-                    withdrawn.add((url.hostname.removeprefix("www."), url.path.rstrip("/")))
+                    withdrawn.add((url.hostname.removeprefix("www."), link_key(url)))
             else:
                 rows.append(row)
     selected, seen, titles = [], set(), set()
-    for row in sorted(rows, key=lambda r: (stamp(r["published_at"]), r["channel"] == "BBC News",
+    for row in sorted(rows, key=lambda r: (stamp(r["published_at"]), r["channel"] != "Journal Live",
                                             r["original_url"]), reverse=True):
         u = urlsplit(row["original_url"])
-        if (u.hostname.removeprefix("www."), u.path.rstrip("/")) in withdrawn:
+        if (u.hostname.removeprefix("www."), link_key(u)) in withdrawn:
             counts["review"] += 1
             continue
-        key = (row["source"], u.path.rstrip("/"))
+        key = (row["source"], link_key(u))
         headline = (row["source"], " ".join(row["title"].casefold().split()))
         if key in seen or headline in titles:
             counts["duplicates"] += 1
@@ -173,10 +222,14 @@ def build(now, reader=download):
         seen.add(key)
         titles.add(headline)
         selected.append(row)
+    retained = Counter(r["channel"] for r in selected)
+    for channel, detail in audit.items():
+        detail["selected"] = retained[channel]
+        detail["endpoint"] = FEEDS[channel]
     status = "READY_FOR_HUMAN_GATE" if selected else "NO_ELIGIBLE_ITEMS"
     if all(a["state"] == "UNAVAILABLE" for a in audit.values()):
         status = "INPUT_UNAVAILABLE"
-    return dict(version="R05", date=day.isoformat(), generated_at=now.isoformat(), status=status,
+    return dict(version="R06", date=day.isoformat(), generated_at=now.isoformat(), status=status,
                 partial=any(a["state"] != "OK" for a in audit.values()), inputs=audit,
                 exclusions=dict(counts), items=selected, automatic_publication=False, human_gate="PENDING")
 
