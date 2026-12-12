@@ -50,6 +50,14 @@ async function browserSuite(){
  const type=value=>{const input=byId('wpaPublicVsInput');input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));};
  const send=()=>byId('wpaPublicVsForm').requestSubmit();
  const clear=()=>byId('wpaPublicVsClear').click();
+ const panel=()=>byId('wpaPublicVsPanel');
+ const transcript=()=>byId('wpaPublicVsMsgs');
+ const aux=()=>byId('wpaPublicVsAux');
+ const view=()=>byId('wpaPublicVsViewToggle');
+ const inViewport=e=>{const r=e.getBoundingClientRect(),p=panel().getBoundingClientRect();return r.width>0&&r.height>0&&r.top>=Math.max(0,p.top)-2&&r.bottom<=Math.min(innerHeight,p.bottom)+2&&r.left>=p.left-2&&r.right<=p.right+2;};
+ const chatFits=()=>inViewport(byId('wpaPublicVsInput'))&&inViewport(byId('wpaPublicVsSend'))&&inViewport(view())&&inViewport(transcript())&&transcript().clientHeight>=90&&panel().scrollHeight<=panel().clientHeight+2;
+ const openTools=()=>{if(aux().hidden)view().click();};
+ const openChat=()=>{if(!aux().hidden)view().click();};
  const action=name=>q('[data-wpa-action="'+name+'"]');
  const messages=()=>[...document.querySelectorAll('.wpa-public-vs-message-text')].map(x=>x.textContent);
  const pause=()=>new Promise(r=>setTimeout(r,120));
@@ -70,12 +78,18 @@ async function browserSuite(){
   ok(panelBounds.left>=-1&&panelBounds.right<=innerWidth+1&&panelBounds.top>=-1&&panelBounds.bottom<=innerHeight+1,'panel fits viewport');
   ok(byId('wpaPublicVsSend').getBoundingClientRect().width>=44,'touch-sized send control');
   ok(byId('wpaPublicVsPanel').dataset.wpaPublicRelease==='phase1-20261124','phase 1 release marker');
+  ok(panel().dataset.wpaLayout==='conversation-first-r03'&&aux().hidden&&!transcript().hidden,'conversation is default view; tools hidden');
+  ok(chatFits(),'initial transcript and composer visible without outer scroll');
+  openTools();
+  ok(!aux().hidden&&transcript().hidden&&inViewport(aux())&&inViewport(byId('wpaPublicVsInput')),'dedicated scrollable tools view leaves composer visible');
   const planner=q('[data-wpa-protocol-planner]');
   ok(planner.tagName==='DETAILS'&&!planner.open,'planner is collapsed by default');
   planner.querySelector('summary').click();ok(planner.open,'existing planner opens on demand');
   planner.querySelector('summary').click();ok(!planner.open,'existing planner closes');
   ok(!q('[data-wpa-multidoc]')&&!byId('wpaPublicVsModelSuggestions'),'private AI tools remain absent');
   const tray=q('[data-wpa-local-preview]');
+  ok([planner,tray,q('[data-wpa-public-voice]'),q('[data-wpa-proactive]')].every(e=>e.parentNode===aux()),'all public auxiliary modules live inside tools view');
+  openChat();
   ok(tray.querySelector('input[type=file]').multiple,'local file picker supports multiple files');
   ok(tray.textContent.includes('files are not uploaded or read by AI'),'local-only disclosure');
   const fixtureFile=(name,body)=>new File([body],name,{lastModified:1});
@@ -92,7 +106,7 @@ async function browserSuite(){
   };
   const png=Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMQ0fYCAADgAIoJue1gAAAAAElFTkSuQmCC'),x=>x.charCodeAt(0));
   dropFiles([fixtureFile('sample.pdf','%PDF-1.7'),docx(),fixtureFile('sample.json','{"fixture":true}'),fixtureFile('sample.csv','name,value\nfixture,1'),fixtureFile('sample.md','<b>literal text</b>'),fixtureFile('sample.png',png)]);
-  ok(tray.open&&tray.querySelector('summary').textContent.includes('6/20'),'six mixed files visible in tray');
+  ok(tray.open&&!aux().hidden&&tray.querySelector('summary').textContent.includes('6/20'),'file drop opens tools and six mixed files are retained');
   const openPreview=async(index,selector)=>{
    tray.querySelectorAll('[data-wpa-preview-action=open]')[index].click();
    return wait(()=>tray.querySelector('[data-wpa-preview-content] '+selector),'local preview '+index);
@@ -112,15 +126,15 @@ async function browserSuite(){
   ok(q('[data-wpa-public-voice]').textContent.includes('Document analysis is not yet available'),'document limitation disclosed');
   q('.wpa-public-vs-expand').click();
   ok(byId('wpaPublicVsPanel').classList.contains('wpa-vs-expanded'),'expand workspace');
-  byId('wpaPublicVsInput').scrollIntoView({block:'center'});
-  const bounds=byId('wpaPublicVsInput').getBoundingClientRect();
-  ok(bounds.width>0&&bounds.top>=0&&bounds.bottom<=innerHeight+2,'composer reachable in viewport');
+  ok(chatFits(),'expanded conversation and composer visible without scrollIntoView');
+  openTools();
   type('Explain flag protocol');
   const proposal=await wait(()=>q('[data-wpa-proactive] button'),'local suggestion');
   const prior=byId('wpaPublicVsInput').value;proposal.click();
   ok(byId('wpaPublicVsInput').value.startsWith(prior)&&byId('wpaPublicVsInput').value.length>prior.length,'suggestion appends to draft');
   ok(window.testRequests.length===0,'typing and local suggestions do not send');
   clear();
+  openTools();
   action('dictate').click();
   await wait(()=>window.mockRecognition,'recognition started');
   window.mockRecognition.onresult({results:[[{transcript:'Dictated fixture'}]]});
@@ -143,7 +157,7 @@ async function browserSuite(){
    await edit('Final correction');await wait(()=>window.publicPending.length===3,'edit after answer');
    window.publicPending[2].resolve('Final response');await wait(()=>messages().includes('Final response'),'regenerated response');
    ok(!messages().includes('Corrected response'),'previous branch removed');
-   action('read').click();ok(window.speechLog.at(-1)==='Final response','voice reads answer only');
+   openTools();action('read').click();ok(window.speechLog.at(-1)==='Final response','voice reads answer only');openChat();
    type('Stop example');send();await wait(()=>window.publicPending.length===4,'stop request');
    byId('wpaPublicVsStop').click();
    ok(window.publicPending[3].signal.aborted&&!q('.wpa-public-vs-working'),'stop aborts request and clears waiting');
@@ -151,6 +165,37 @@ async function browserSuite(){
    ok(!messages().includes('STALE after stop'),'stopped answer never appears');
    clear();
    ok(messages().length===1&&byId('wpaPublicVsInput').value==='','clear restores new conversation');
+   // Open a large planner and retain a file, then send without closing tools manually.
+   openTools();planner.open=true;dropFiles([fixtureFile('retained.txt','Retained fixture')]);
+   const countBefore=tray.querySelector('summary').textContent;
+   type('A long answer please');send();
+   await wait(()=>window.publicPending.length===5,'long response request');
+   ok(aux().hidden&&!transcript().hidden&&chatFits(),'sending returns to visible conversation even with open tools');
+   openTools(); // a response arrives while the user is in tools
+   const longAnswer='FIRST LINE OF LONG ANSWER\n\n'+Array.from({length:80},(_,i)=>'Paragraph '+(i+1)+': Academic content should remain fully readable in the transcript.').join('\n\n')+'\n\nEND OF LONG ANSWER';
+   const outerPageScroll=window.scrollY;
+   window.publicPending[4].resolve(longAnswer);
+   await wait(()=>messages().includes(longAnswer),'long response rendered');
+   await pause();
+   const last=transcript().querySelector('.wpa-public-vs-row:last-child');
+   const text=last.querySelector('.wpa-public-vs-message-text');
+   const range=document.createRange();range.setStart(text.firstChild,0);range.setEnd(text.firstChild,'FIRST LINE OF LONG ANSWER'.length);
+   const first=range.getBoundingClientRect(),chat=transcript().getBoundingClientRect();
+   ok(aux().hidden&&!transcript().hidden&&chatFits(),'arrival automatically returns to chat, with composer visible');
+   ok(first.top>=chat.top-1&&first.bottom<=chat.bottom+1,'first line of long answer visible automatically');
+   ok(transcript().scrollHeight>transcript().clientHeight&&last.getBoundingClientRect().height>chat.height,'long answer is in a scrollable transcript');
+   ok(window.scrollY===outerPageScroll&&panel().scrollTop===0,'no outer page or panel scrolling on answer');
+   ok(text.textContent===longAnswer,'full answer preserved without truncation');
+   transcript().scrollTop=transcript().scrollHeight;
+   const endRange=document.createRange();endRange.setStart(text.firstChild,longAnswer.length-'END OF LONG ANSWER'.length);endRange.setEnd(text.firstChild,longAnswer.length);
+   const end=endRange.getBoundingClientRect();ok(end.top>=chat.top-1&&end.bottom<=chat.bottom+1,'end of answer reachable within transcript alone');
+   openTools();ok(tray.querySelector('summary').textContent===countBefore&&planner.open,'tools retain their session state after answer');
+   openChat();
+   ok(chatFits()&&transcript().scrollTop>0,'manual switch back preserves reading position');
+   panel().querySelector('.wpa-public-vs-close').click();byId('wpaPublicVsFab').click();
+   const reopened=range.getBoundingClientRect(),reopenedChat=transcript().getBoundingClientRect();
+   ok(reopened.top>=reopenedChat.top-1&&reopened.bottom<=reopenedChat.bottom+1,'reopening returns to latest answer beginning');
+   clear();
    ok(window.testRequests.every(r=>r.type==='public'),'all submitted requests used only existing public endpoint');
   output.textContent=JSON.stringify({pass:true,checks});output.dataset.status='pass';
  }catch(e){output.textContent=JSON.stringify({pass:false,checks,error:String(e.stack||e)});output.dataset.status='fail';}

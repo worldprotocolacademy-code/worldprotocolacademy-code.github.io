@@ -21,6 +21,7 @@
   var proactiveIntent = null;
   var publicVoice = null;
   var privateWorkspace = null;
+  var workspaceView = null; // Conversation first; tools have their own bounded view.
   function privateWorkspaceOnly(){return document.querySelector('meta[name="wpa-private-workspace-only"]')?.content==='true';}
   function privateReady(){if(!privateWorkspaceOnly()||privateWorkspace?.ready())return true;var s=document.getElementById('wpaPublicVsStatus');if(s)s.textContent=isEnglish()?'Protected analysis requires explicit consent and a configured service.':'За заштитена анализа е потребна изречна согласност и конфигуриран сервис.';return false;}
   var activeRequest = null;
@@ -176,20 +177,26 @@
       '.wpa-public-vs-fab{position:fixed!important;right:22px!important;bottom:22px!important;z-index:2147483600!important;width:64px!important;height:64px!important;border-radius:50%!important;border:2px solid #c9a84c!important;background:#0d1f3c!important;padding:0!important;overflow:hidden!important;cursor:pointer!important;box-shadow:0 12px 34px rgba(8,19,40,.36)!important;display:grid!important;place-items:center!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important}',
       '.wpa-public-vs-fab img{width:100%!important;height:100%!important;object-fit:cover!important;display:block!important}',
       '.wpa-public-vs-panel{position:fixed!important;right:22px!important;bottom:98px!important;z-index:2147483599!important;width:min(520px,calc(100vw - 28px))!important;height:min(720px,calc(100vh - 130px))!important;background:#fbf8ee!important;border:1px solid rgba(201,168,76,.7)!important;border-radius:14px!important;box-shadow:0 22px 60px rgba(8,19,40,.32)!important;display:none!important;overflow:hidden!important;font-family:Inter,system-ui,sans-serif!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important}',
-      '.wpa-public-vs-panel.open{display:flex!important;flex-direction:column!important;overflow-y:auto!important}',
+      '.wpa-public-vs-panel.open{display:flex!important;flex-direction:column!important;overflow:hidden!important}',
       '.wpa-public-vs-panel [hidden]{display:none!important}',
-      '.wpa-public-vs-panel>*,.wpa-public-vs-form,.wpa-public-vs-tools{flex-shrink:0}',
+      '.wpa-public-vs-panel>*,.wpa-public-vs-form,.wpa-public-vs-tools{flex-shrink:0;min-width:0}',
       '.wpa-public-vs-head{display:flex;align-items:center;gap:10px;padding:12px 14px;background:#0d1f3c;color:#fff;border-bottom:1px solid #c9a84c}',
       '.wpa-public-vs-mark{width:38px;height:38px;border-radius:50%;overflow:hidden;border:1px solid #c9a84c;flex:0 0 38px}',
       '.wpa-public-vs-mark img{width:100%;height:100%;object-fit:cover}',
       '.wpa-public-vs-copy{min-width:0;flex:1}.wpa-public-vs-title{font:700 16px/1.1 Georgia,serif;color:#e8d49a}.wpa-public-vs-sub{font-size:10.5px;color:rgba(255,255,255,.75);margin-top:3px}',
       '.wpa-public-vs-close{border:0;background:transparent;color:#fff;font-size:22px;cursor:pointer;padding:2px 5px}',
       '.wpa-public-vs-status{min-height:18px;padding:4px 12px 0;background:#fbf8ee;color:#6c5830;font-size:10.5px}',
-      '.wpa-public-vs-msgs{flex:1 1 90px;min-height:90px;overflow:auto;padding:14px;background:#fbf8ee}',
+      '.wpa-public-vs-status:empty{display:none}',
+      '.wpa-public-vs-msgs,.wpa-public-vs-aux{flex:1 1 0!important;min-height:0!important;min-width:0;overflow:auto!important;overscroll-behavior:contain;overflow-anchor:none;scroll-behavior:auto;padding:12px;background:#fbf8ee}',
+      '.wpa-public-vs-aux{padding:6px;scrollbar-gutter:stable}.wpa-public-vs-aux>*{max-height:none!important;overflow:visible!important;min-width:0;overflow-wrap:anywhere}',
+      '.wpa-public-vs-view-toggle{border:1px solid #907536;border-radius:6px;background:#fff9e8;color:#1a2f4c;font:600 12px system-ui,sans-serif;cursor:pointer;padding:4px 10px;min-height:40px;margin-right:auto}',
+      '.wpa-public-vs-view-toggle[aria-expanded="true"]{background:#0d1f3c;color:#fff}',
+      '.wpa-public-vs-msgs:focus-visible,.wpa-public-vs-aux:focus-visible{outline:2px solid #987020;outline-offset:-2px}',
       '.wpa-public-vs-panel.wpa-vs-expanded{width:min(1100px,calc(100vw - 28px))!important;height:calc(100vh - 110px)!important}',
       '.wpa-public-vs-expand{border:1px solid #c9a84c;border-radius:6px;background:transparent;color:#fff;padding:4px 8px;cursor:pointer}',
       '.wpa-public-vs-row{display:flex;margin:0 0 10px}.wpa-public-vs-row.user{justify-content:flex-end}',
       '.wpa-public-vs-bubble{max-width:88%;overflow-wrap:anywhere;padding:10px 12px;border-radius:12px;background:#fff;border:1px solid #d8d2bc;color:#1a1a1a;font-size:13.5px;line-height:1.55;white-space:pre-wrap}',
+      '.wpa-public-vs-row:not(.user) .wpa-public-vs-bubble{width:100%;max-width:100%}',
       '.wpa-public-vs-row.user .wpa-public-vs-bubble{background:#0d1f3c;color:#fff;border-color:#0d1f3c}',
       '.wpa-public-vs-form{display:flex;gap:8px;padding:10px;border-top:1px solid #d8d2bc;background:#f5f0e0}',
       '.wpa-public-vs-input,#botInput.bot-inp,.bot-inp,.wpa-inst-vs-input{flex:1;min-width:0;min-height:46px;max-height:110px;resize:vertical;border:1px solid #d7c485!important;border-radius:9px;padding:10px;font:13px/1.4 Inter,system-ui,sans-serif;outline:none!important;background:#fff;color:#1a1a1a;box-shadow:none!important;text-decoration:none!important;text-decoration-color:transparent!important;caret-color:#7b5f1f!important}',
@@ -197,7 +204,7 @@
       '.wpa-public-vs-input:invalid,.wpa-public-vs-input:user-invalid,#botInput.bot-inp:invalid,.bot-inp:invalid,.wpa-inst-vs-input:invalid,.wpa-inst-vs-input:user-invalid{border-color:#d7c485!important;outline-color:rgba(201,168,76,.22)!important;box-shadow:none!important}',
       '.wpa-public-vs-send{border:0;border-radius:9px;background:#c9a84c;color:#081328;font-weight:800;padding:0 14px;cursor:pointer}',
       '.wpa-public-vs-send:disabled{opacity:.6;cursor:wait}',
-      '.wpa-public-vs-tools{display:flex;flex-wrap:wrap;justify-content:flex-end;padding:0 10px 9px;background:#f5f0e0}',
+      '.wpa-public-vs-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:2px;padding:0 8px 5px;background:#f5f0e0}',
       '.wpa-public-vs-clear{border:0;background:transparent;color:#5a4220;font-size:11px;cursor:pointer}',
       '.wpa-public-vs-working{display:flex;align-items:center;gap:9px;padding:9px 12px;color:#153050;font-size:12px}',
       '.wpa-public-vs-orbits{width:58px;height:58px;flex:0 0 58px;position:relative;display:grid;place-items:center;isolation:isolate}',
@@ -215,7 +222,7 @@
       '.wpa-public-vs-panel,.wpa-public-vs-panel *{box-sizing:border-box}.wpa-public-vs-panel{max-width:calc(100vw - 28px)!important;overscroll-behavior:contain}.wpa-public-vs-panel button,.wpa-public-vs-panel summary{touch-action:manipulation}.wpa-public-vs-head button,.wpa-public-vs-send{min-width:44px;min-height:44px}.wpa-public-vs-panel button:focus-visible,.wpa-public-vs-panel summary:focus-visible,.wpa-public-vs-panel select:focus-visible{outline:2px solid #987020;outline-offset:2px}.wpa-public-vs-panel select,.wpa-public-vs-panel input{max-width:100%}.wpa-public-vs-form{align-items:stretch}.wpa-public-vs-msgs{min-width:0}.wpa-public-vs-bubble{min-width:0;overflow-wrap:anywhere}',
       '@supports(height:100dvh){.wpa-public-vs-panel{height:min(720px,calc(100dvh - 120px))!important}.wpa-public-vs-panel.wpa-vs-expanded{height:calc(100dvh - 110px)!important}}',
       '@media(max-width:600px){.wpa-public-vs-fab{right:max(12px,env(safe-area-inset-right))!important;bottom:max(12px,env(safe-area-inset-bottom))!important;width:56px!important;height:56px!important}.wpa-public-vs-panel,.wpa-public-vs-panel.wpa-vs-expanded{left:max(8px,env(safe-area-inset-left))!important;right:max(8px,env(safe-area-inset-right))!important;bottom:calc(76px + env(safe-area-inset-bottom,0px))!important;width:auto!important;max-width:none!important;height:calc(100vh - 92px)!important;height:calc(100dvh - 92px - env(safe-area-inset-bottom,0px))!important}.wpa-public-vs-head{padding:8px;gap:6px}.wpa-public-vs-mark{width:30px;height:30px;flex-basis:30px}.wpa-public-vs-title{font-size:15px}.wpa-public-vs-input{font-size:16px!important}.wpa-public-vs-form{gap:6px;padding:8px}.wpa-public-vs-send{padding:0 10px}.wpa-public-vs-bubble{max-width:96%}.wpa-public-vs-tools button{min-height:40px}}',
-      '@media(max-height:500px) and (orientation:landscape){.wpa-public-vs-panel,.wpa-public-vs-panel.wpa-vs-expanded{top:6px!important;bottom:6px!important;right:76px!important;width:min(720px,calc(100vw - 90px))!important;height:auto!important;max-height:calc(100dvh - 12px)!important}.wpa-public-vs-fab{right:10px!important;bottom:10px!important;width:56px!important;height:56px!important}}'
+      '@media(max-height:500px) and (orientation:landscape){.wpa-public-vs-panel,.wpa-public-vs-panel.wpa-vs-expanded{top:6px!important;bottom:6px!important;right:76px!important;width:min(720px,calc(100vw - 90px))!important;height:auto!important;max-height:calc(100dvh - 12px)!important}.wpa-public-vs-fab{right:10px!important;bottom:10px!important;width:56px!important;height:56px!important}.wpa-public-vs-head{padding:4px 8px}.wpa-public-vs-msgs{padding:8px}.wpa-public-vs-status{padding:2px 8px 0}.wpa-public-vs-form{padding:4px 6px}.wpa-public-vs-input{max-height:56px!important}.wpa-public-vs-tools{padding:0 6px 3px}}'
     ].join('');
     document.head.appendChild(style);
   }
@@ -257,6 +264,71 @@
     });
   }
 
+  // Scroll only the transcript, never the page or the whole widget.
+  // A long answer starts at its FIRST line, rather than jumping to its end.
+  function revealMessage(row) {
+    var messages = document.getElementById('wpaPublicVsMsgs');
+    if (!messages || !row || messages.hidden || !messages.clientHeight) return;
+    var top = row.getBoundingClientRect().top - messages.getBoundingClientRect().top;
+    var padding = parseFloat(getComputedStyle(messages).paddingTop) || 0;
+    messages.scrollTop = Math.max(0, messages.scrollTop + top - messages.clientTop - padding);
+  }
+
+  function createWorkspaceView(panel) {
+    var messages = panel.querySelector('#wpaPublicVsMsgs');
+    var form = panel.querySelector('#wpaPublicVsForm');
+    var aux = document.createElement('section');
+    aux.id = 'wpaPublicVsAux';
+    aux.className = 'wpa-public-vs-aux';
+    aux.setAttribute('aria-label', isEnglish() ? 'Conversation tools' : 'Алатки за разговор');
+    aux.tabIndex = 0;
+    aux.hidden = true;
+    form.before(aux);
+    messages.setAttribute('role','log');
+    messages.setAttribute('aria-label',isEnglish()?'Conversation':'Разговор');
+    messages.setAttribute('aria-live','polite');
+    messages.setAttribute('aria-relevant','additions');
+    messages.tabIndex = 0;
+    panel.dataset.wpaLayout = 'conversation-first-r03';
+    panel.dataset.wpaView = 'chat';
+    var toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.id = 'wpaPublicVsViewToggle';
+    toggle.className = 'wpa-public-vs-view-toggle';
+    toggle.setAttribute('aria-controls',aux.id);
+    var opened = false, savedScroll = 0;
+    function updateLabel(){
+      toggle.textContent = opened ? (isEnglish()?'← Conversation':'← Разговор') : (isEnglish()?'Tools':'Алатки');
+      toggle.setAttribute('aria-expanded',String(opened));
+    }
+    function show(tools){
+      tools=Boolean(tools);
+      if(opened===tools)return;
+      if(tools)savedScroll=messages.scrollTop;
+      var focusWasInside = (tools?messages:aux).contains(document.activeElement);
+      opened=tools;
+      messages.hidden=tools;
+      aux.hidden=!tools;
+      panel.dataset.wpaView=tools?'tools':'chat';
+      updateLabel();
+      if(!tools)messages.scrollTop=savedScroll;
+      if(focusWasInside && panel.classList.contains('open'))(tools?aux:messages).focus({preventScroll:true});
+    }
+    updateLabel();
+    toggle.onclick=function(){show(!opened);};
+    panel.querySelector('.wpa-public-vs-tools').append(toggle);
+    // Preserve each existing tool's DOM nodes, listeners and session state.
+    return {
+      show:show,
+      add:function(selector){var root=panel.querySelector(selector);if(root && root.parentNode!==aux)aux.append(root);},
+      revealLatest:function(){
+        show(false);
+        var latest=messages.lastElementChild;
+        if(latest)revealMessage(latest);
+      }
+    };
+  }
+
   function elapsedSeconds(start) {
     var elapsed = Math.max(0, (performance.now() - start) / 1000);
     return elapsed.toLocaleString(document.documentElement.lang?.startsWith('en') ? 'en-GB' : 'mk-MK',
@@ -294,6 +366,7 @@
     if (!messages) return;
     var row = document.createElement('div');
     row.className = 'wpa-public-vs-row' + (who === 'user' ? ' user' : '');
+    row.dataset.wpaMessageRole = who;
     var bubble = document.createElement('div');
     bubble.className = 'wpa-public-vs-bubble';
     var messageText=document.createElement('span');
@@ -373,7 +446,9 @@
     }
     row.appendChild(bubble);
     messages.appendChild(row);
-    messages.scrollTop = messages.scrollHeight;
+    if (who === 'bot') revealMessage(row);
+    else messages.scrollTop = messages.scrollHeight;
+    return row;
   }
 
   function answerFrom(data) {
@@ -478,7 +553,8 @@
     var input = document.getElementById('wpaPublicVsInput');
     var question = input ? input.value.trim() : '';
     if (!question) return;
-    if(!privateReady())return;
+    if(!privateReady()){workspaceView?.show(true);return;}
+    workspaceView?.show(false);
     busy = true;
     var controller=new AbortController();
     activeRequest=controller;
@@ -502,6 +578,7 @@
       var result = await requestAnswer(question, controller.signal);
       if (myVersion !== requestVersion) return;
       if (working) working.remove();
+      workspaceView?.show(false);
       addMessage(result.answer, 'bot', elapsedSeconds(startedAt));
       history.push({ role: 'assistant', content: result.answer });
       if(privateWorkspaceOnly())document.getElementById('wpaPublicVsMsgs').closest('.wpa-public-vs-panel')?.dispatchEvent(new CustomEvent('wpa-private-answer',{detail:{answer:result.data?.answer||result.answer}}));
@@ -511,6 +588,7 @@
     } catch (error) {
       if (myVersion !== requestVersion) return;
       if (working) working.remove();
+      workspaceView?.show(false);
       var code=/^[A-Z0-9_]{1,80}$/.test(String(error?.message||''))?String(error.message):'';
       addMessage(privateWorkspaceOnly()?((isEnglish()?'Protected analysis failed. No public fallback.':'Заштитената анализа не успеа. Нема пренасочување кон јавниот сервис.')+(code?' ['+code+']':'')):copy().error, 'bot', elapsedSeconds(startedAt));
       if (status) status.textContent = '';
@@ -521,7 +599,7 @@
       activeRequest=null;activeWorking=null;
       if(stopButton)stopButton.hidden=true;
       if (button) button.disabled = false;
-      if (input) input.focus();
+      // Do not steal focus or reopen the mobile keyboard after an answer.
     }
   }
 
@@ -553,6 +631,7 @@
 
     document.body.appendChild(panel);
     document.body.appendChild(fab);
+    workspaceView=createWorkspaceView(panel);
     protectAllInputs();
     addMessage(text.welcome, 'bot');
 
@@ -572,9 +651,11 @@
               panel.classList.add('open');
               fab.setAttribute('aria-expanded','true');
             }
-            input.focus();
+            workspaceView?.show(false);
+            input.focus({preventScroll:true});
           }
         });
+        workspaceView?.add('[data-wpa-protocol-planner]');
       })
       .catch(function(){
         // The original academic chat stays operational if planner assets fail.
@@ -583,24 +664,35 @@
 
     // Local suggestions only; typing never sends a background request.
     import('/scripts/virtual-sande-proactive-intent.mjs?v=20261124-rc1')
-      .then(function(mod){ proactiveIntent=mod.mountProactiveIntent(panel,{getHistory:function(){return history.slice();}}); })
+      .then(function(mod){ proactiveIntent=mod.mountProactiveIntent(panel,{getHistory:function(){return history.slice();}}); workspaceView?.add('[data-wpa-proactive]'); })
       .catch(function(){ proactiveIntent=null; });
 
     // Progressive enhancement; protected voice is on-device only.
     if(privateWorkspaceOnly()){
       document.getElementById('wpaPublicVsInput').maxLength=3000;
       import('/scripts/virtual-sande-protected-voice-r01.mjs')
-        .then(function(mod){publicVoice=mod.mountProtectedVoice(panel);})
+        .then(function(mod){publicVoice=mod.mountProtectedVoice(panel);workspaceView?.add('[data-wpa-protected-voice]');})
         .catch(function(){/* Voice optional; typing remains available. */});
     }
     if(!privateWorkspaceOnly())import('/scripts/virtual-sande-public-voice.mjs?v=20261124-phase1')
-      .then(function(mod){publicVoice=mod.mountPublicVoice(panel);})
+      .then(function(mod){publicVoice=mod.mountPublicVoice(panel);workspaceView?.add('[data-wpa-public-voice]');})
       .catch(function(){/* Keep baseline chat available if asset loading fails. */});
 
     // Local preview stays separate from the public AI transport. No file data
     // is passed to requestAnswer; users explicitly choose chat text themselves.
     import('/scripts/virtual-sande-local-preview.mjs?v=20261124-preview-v1')
-      .then(function(mod){var preview=mod.mountLocalPreview(panel,{privateMode:privateWorkspaceOnly()});if(privateWorkspaceOnly())return import('/scripts/virtual-sande-multimodal-workspace.mjs?v=rc3').then(function(m){privateWorkspace=m.mountMultimodalWorkspace(panel,preview);});})
+      .then(function(mod){
+        var preview=mod.mountLocalPreview(panel,{privateMode:privateWorkspaceOnly()});
+        workspaceView?.add('[data-wpa-local-preview]');
+        // A file drop is an explicit request to open the tools view; never send it.
+        if(preview)panel.addEventListener('drop',function(event){
+          if(event.dataTransfer?.files?.length)workspaceView?.show(true);
+        });
+        if(privateWorkspaceOnly())return import('/scripts/virtual-sande-multimodal-workspace.mjs?v=rc3').then(function(m){
+          privateWorkspace=m.mountMultimodalWorkspace(panel,preview);
+          workspaceView?.add('[data-wpa-multimodal]');
+        });
+      })
       .catch(function(){/* Existing public chat remains available. */});
 
     panel.addEventListener('wpa-private-input-changed',function(){if(!privateWorkspaceOnly())return;if(busy){invalidateRequest();var s=document.getElementById('wpaPublicVsStatus');if(s)s.textContent=isEnglish()?'Stopped: private inputs changed.':'Запрено: приватните влезни податоци се изменети.';}});
@@ -630,7 +722,10 @@
     fab.addEventListener('click', function () {
       var open = panel.classList.toggle('open');
       fab.setAttribute('aria-expanded', open ? 'true' : 'false');
-      if (open) document.getElementById('wpaPublicVsInput').focus();
+      if (open) {
+        workspaceView?.revealLatest();
+        document.getElementById('wpaPublicVsMsgs').focus({preventScroll:true});
+      }
       else publicVoice?.stopVoice();
     });
 
@@ -655,6 +750,7 @@
     document.getElementById('wpaPublicVsClear').addEventListener('click', function () {
       invalidateRequest();
       history = [];
+      workspaceView?.show(false);
       if(protocolPractice)protocolPractice.reset();
       document.getElementById('wpaPublicVsMsgs').innerHTML = '';
       var clearInput = document.getElementById('wpaPublicVsInput');
