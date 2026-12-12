@@ -15,7 +15,8 @@ if zen.get("latest_addition",{}).get("id") != "WP-016":
     if facts.get("zenodo_corpus",{}).get("latest_addition",{}).get("doi") != "10.5281/zenodo.24446404": fail("Published WP-016 must retain its exact Zenodo version DOI.")
 if not (ROOT/"scholar/wpa-wp-016.html").exists() or not (ROOT/"scholar/wpa-wp-016.txt").exists(): fail("Published WP-016 requires both Scholar HTML and TXT records.")
 latest=ap.get("latest_addition") or {}
-if latest.get("scholar_record") != "/scholar/p21.html" or not (ROOT/"scholar/p21.html").exists(): fail("28-publication canonical update requires P21 Scholar evidence.")
+if latest.get("scholar_record") != "/scholar/p22.html" or latest.get("academic_record") != "AC-029" or not (ROOT/"scholar/p22.html").exists(): fail("Canonical update requires P22 Scholar evidence.")
+if ap.get("reference_addition_p21",{}).get("scholar_record") != "/scholar/p21.html" or not (ROOT/"scholar/p21.html").exists(): fail("Historical P21 Scholar evidence must be retained.")
 active=["index.html","institute.html","mk.json","index/mk.json","locales/index/mk.json","locales/locales/index/mk.json","scripts/wpa-about-interactive.js"]
 for rel in active:
     if not (ROOT/rel).exists(): continue

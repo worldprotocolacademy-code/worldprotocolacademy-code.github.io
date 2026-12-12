@@ -30,8 +30,11 @@ def clamp(v):
 def canon(v):
  try:
   s=urlsplit(str(v));
-  if s.scheme not in ('http','https') or not s.netloc:return ''
-  q=[(k,x) for k,x in parse_qsl(s.query,keep_blank_values=True) if not re.match(r'^(utm_|fbclid$|gclid$|mc_)',k,re.I)]
+  if s.scheme not in ('http','https') or not s.hostname or s.username is not None or s.password is not None:return ''
+  # DW's RSS channels attach different maca campaign labels to the same article.
+  # Restrict removal to the publisher's exact known host; other query keys/hosts retain their meaning.
+  dw_host=s.hostname.lower() in ('dw.com','www.dw.com')
+  q=[(k,x) for k,x in parse_qsl(s.query,keep_blank_values=True) if not re.match(r'^(utm_|fbclid$|gclid$|mc_)',k,re.I) and not (dw_host and k.lower()=='maca')]
   return urlunsplit((s.scheme,s.netloc,s.path.rstrip('/') or '/',urlencode(q),''))
  except Exception:return ''
 def map_domain(s,include_ai=False):
@@ -134,7 +137,17 @@ def write(p,root):
 def selftest(a):
  now=datetime(2026,10,29,12,tzinfo=timezone.utc); items=[]
  for i,d in enumerate(DOMAINS,1):items.append({'id':str(i),'title':d+' item','summary':'Verified public-source candidate for '+d,'source':'Fixture Source '+str(i),'original_url':'https://example.org/'+d+'?utm_source=test','published_at':'2026-10-29T09:00:00Z','primary_category':'public relations' if d=='public_relations' else d,'relevance_score':90-i,'source_confidence':92,'source_health_status':'live','verification_status':'single_official_source' if i==1 else 'candidate'})
+ # Synthetic regression: two DW RSS channel aliases must not become two articles.
+ dw='https://www.dw.com/en/fixture-article/a-12345678'
+ items[0]['original_url']=dw+'?maca=en-rss-en-top-fixture'
+ items.append(dict(items[0],id='dw-duplicate-fixture',source='Fixture channel alias',original_url=dw+'?maca=en-rss-en-all-fixture'))
+ assert canon(dw+'?maca=one&language=en')==canon(dw+'?maca=two&language=en')
+ assert canon(dw+'?maca=one&language=en')!=canon(dw+'?maca=one&language=de')
+ assert 'maca=one' in canon('https://example.org/article?maca=one')
+ assert 'maca=one' in canon('https://www.dw.com.example.org/article?maca=one')
+ assert not canon('https://user:secret@www.dw.com/article')
  packet={'generated_at':'2026-10-29T11:55:00Z','items':items}; p=product(packet,build(packet,a,now),a,now); root=tempfile.mkdtemp(prefix='wpa-daily-');write(p,root)
+ assert sum(x['original_url']==dw for x in p['items'])==1
  assert len(p['items'])==5 and p['automation']['domains_represented']==5 and p['automation']['unique_sources']==5 and not any('utm_' in x['original_url'] for x in p['items']) and 'Human Gate' in (Path(root)/'institute/daily/index.html').read_text(encoding='utf-8'); print('SELF-TEST PASS')
 def main():
  a=cli();

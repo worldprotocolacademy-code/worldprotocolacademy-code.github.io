@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
+from generate_wpa_institute_daily import canon as canonical_article_url
 
 SKOPJE = ZoneInfo('Europe/Skopje')
 SCHEMA = 'wpa-news-editorial-input/1.0'
@@ -64,6 +65,11 @@ def inspect(pack, day):
     reports = [x for x in lines if x.get('kind') == 'source_report']
     analyses = [x for x in lines if x.get('kind') == 'wpa_analysis']
     by_url = {x['original_url']: x for x in sources}
+    identities = [canonical_article_url(x.get('original_url')) for x in sources]
+    if not all(identities):
+        issues.append('INVALID_SOURCE_IDENTITY')
+    if len(set(identities)) != len(identities):
+        issues.append('DUPLICATE_SOURCE_IDENTITY')
     for i, item in enumerate(reports + analyses, 1):
         for error in text_issues(item.get('text')):
             issues.append(f'SCRIPT_{i}_{error}')

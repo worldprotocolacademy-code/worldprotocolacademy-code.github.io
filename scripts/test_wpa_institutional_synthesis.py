@@ -1,8 +1,10 @@
 import copy
 import tempfile
 import unittest
+from unittest.mock import patch
+from subprocess import CompletedProcess
 from pathlib import Path
-from wpa_institutional_synthesis import DENY, affected, validate_policy, synthesize, collect_inventory, path_record, fingerprint
+from wpa_institutional_synthesis import DENY, affected, validate_policy, synthesize, collect_inventory, path_record, fingerprint, run_audit
 
 class SynthesisTests(unittest.TestCase):
     def setUp(self):
@@ -17,10 +19,10 @@ class SynthesisTests(unittest.TestCase):
             {"id":"commerce","mk":"Store","depends":["academic","symbols"],"mode":"HOLD","modules":[],"anchors":[]},
             {"id":"technology","mk":"Technical","depends":["governance"],"mode":"CI","modules":[],"anchors":[]}]}
         self.registry={"modules":[{"id":"g","path":"/g.json","status":"DECLARED"},{"id":"r","path":"/r.md","status":"DECLARED"},{"id":"s","path":"/lab/","status":"DECLARED"}]}
-        self.audit={"protected_files_verified":80,"publication_projections_checked":60,"active_text_targets":16,"repository_candidate_count":0,"symbols":{"status":"PASS"},"findings":[]}
+        self.audit={"engine":"WPA_SELF_CORRECTION_R01","state":"REVIEW_CANDIDATE","audit_returncode":0,"protected_files_verified":80,"publication_projections_checked":60,"active_text_targets":16,"repository_candidate_count":0,"symbols":{"status":"PASS"},"findings":[]}
         self.inventory=[{"domain":"governance","path":"g.json","status":"SOURCE_PRESENT","live_verified":False}]
     def run_report(self,audit=None,previous=None):
-        return synthesize(self.policy,self.registry,self.inventory,audit or self.audit,previous)
+        return synthesize(self.policy,self.registry,self.inventory,self.audit if audit is None else audit,previous)
     def test_graph_and_transitive_dependencies(self):
         d,*_=validate_policy(self.policy,self.registry["modules"])
         self.assertEqual(affected(d,"symbols"),["commerce","symbols","virtual_sande"])
@@ -49,6 +51,45 @@ class SynthesisTests(unittest.TestCase):
         r=self.run_report()
         self.assertEqual(r["status"],"BLOCKED")
         self.assertEqual(r["tasks"][0]["priority"],"P0")
+    def test_incomplete_or_contradictory_audit_blocks(self):
+        cases = [
+            {}, {"audit_returncode": None}, {"audit_returncode": False},
+            {"audit_returncode": "0"}, {"state": "UNKNOWN"},
+            {"status": "PASS"}, {"status": "BLOCKED"},
+            {"protected_failures": [{"path": "protected"}]},
+            {"protected_files_verified": 0}, {"findings": None},
+            {"symbols": None}, {"symbols": {"status": "BLOCKED"}},
+            {"symbols": {"status": "DRIFT_OR_CHECK_FAILURE"}},
+            {"symbols": {"status": "UNKNOWN"}},
+        ]
+        for change in cases:
+            with self.subTest(change=change):
+                audit = dict(self.audit, **change) if change else {}
+                self.assertEqual(self.run_report(audit)["status"], "BLOCKED")
+        for key in ("engine", "state", "audit_returncode", "findings", "symbols"):
+            with self.subTest(missing=key):
+                audit = dict(self.audit)
+                del audit[key]
+                self.assertEqual(self.run_report(audit)["status"], "BLOCKED")
+
+    def test_child_process_exit_is_captured_and_cannot_be_spoofed(self):
+        import json
+        payload = dict(self.audit)
+        del payload["audit_returncode"]
+        with patch("wpa_institutional_synthesis.checked_path", return_value=Path("audit.py")):
+            for code in (0, 1, -9):
+                with self.subTest(code=code), patch("wpa_institutional_synthesis.subprocess.run",
+                        return_value=CompletedProcess([], code, json.dumps(payload), "")):
+                    report = run_audit(Path("."), None)
+                    self.assertEqual(report["audit_returncode"], code)
+                    self.assertEqual(self.run_report(report)["status"],
+                                     "REVIEW_CANDIDATE" if code == 0 else "BLOCKED")
+            for raw in ('{"state":"REVIEW_CANDIDATE","state":"BLOCKED"}',
+                        json.dumps(dict(payload, audit_returncode=0)), "not json"):
+                with patch("wpa_institutional_synthesis.subprocess.run",
+                        return_value=CompletedProcess([], 0, raw, "")):
+                    self.assertEqual(self.run_report(run_audit(Path("."), None))["status"], "BLOCKED")
+
     def test_missing_governance_blocks(self):
         self.inventory[0].update(status="SOURCE_MISSING_OR_UNAVAILABLE",mandatory_governance=True)
         self.assertEqual(self.run_report()["status"],"BLOCKED")

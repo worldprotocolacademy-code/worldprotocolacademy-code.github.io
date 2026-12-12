@@ -72,6 +72,30 @@ class EditorialQC(unittest.TestCase):
         _, raw, review = sample(); review['items'].append(copy.deepcopy(review['items'][0]))
         with self.assertRaises(ValueError): apply_edits(raw, review, NOW)
 
+    def test_dw_tracking_variants_require_one_retained_article(self):
+        p, _, review = sample()
+        first = 'https://www.dw.com/en/fixture/a-12345678?maca=en-rss-en-top-fixture'
+        second = 'https://www.dw.com/en/fixture/a-12345678?maca=en-rss-en-all-fixture'
+        p['source_items'][0]['original_url'] = first
+        for x in p['script_lines']:
+            if 'source_url' in x:
+                x['source_url'] = first
+        p['source_items'].append(dict(p['source_items'][0], original_url=second, source='Fixture channel alias'))
+        p['script_lines'][3:3] = [dict(x, source_url=second) for x in p['script_lines'][1:3]]
+        self.assertIn('DUPLICATE_SOURCE_IDENTITY', inspect(p, DAY)['issues'])
+        raw = json.dumps(p).encode()
+        review['draft_sha256'] = digest(raw)
+        review['items'][0].update(source_url=first, evidence_url=first)
+        review['items'].append(dict(review['items'][0], source_url=second, evidence_url=second))
+        with self.assertRaisesRegex(ValueError, 'DUPLICATE_SOURCE_IDENTITY'):
+            apply_edits(raw, review, NOW)
+        review['items'][1] = {'source_url': second, 'disposition': 'DROP',
+                              'evidence_note': 'Synthetic duplicate channel of the same article.'}
+        revised = apply_edits(raw, review, NOW)
+        self.assertEqual(inspect(revised, DAY)['status'], 'PREFLIGHT_PASS')
+        self.assertEqual([x['original_url'] for x in revised['source_items']], [first])
+        self.assertEqual(revised['editorial_review']['human_gate'], 'PENDING')
+
     def test_missing_source_evidence(self):
         _, raw, review = sample(); review['items'][0]['evidence_url'] = 'javascript:bad'
         with self.assertRaises(ValueError): apply_edits(raw, review, NOW)

@@ -21,11 +21,32 @@ if [[ "${PUBLISH_REQUIRE_HUMAN_GATE:-0}" != 0 && "${PUBLISH_REQUIRE_HUMAN_GATE:-
   exit 1
 fi
 
+if [[ "${PUBLISH_NATIVE_WATCH_GATE:-0}" != 0 && "${PUBLISH_NATIVE_WATCH_GATE:-0}" != 1 ]]; then
+  echo "Invalid PUBLISH_NATIVE_WATCH_GATE" >&2
+  exit 1
+fi
+if [[ "${PUBLISH_NATIVE_WATCH_GATE:-0}" == 1 ]]; then
+  if [[ "${PUBLISH_BRANCH_PREFIX}" != wpa-watch || "${base_branch}" != main ||
+        "${PUBLISH_FILES}" != "tools/wpa-watch/items.json tools/wpa-watch/status.json" ]]; then
+    echo "Native Watch gate is restricted to the two generated Watch files." >&2
+    exit 1
+  fi
+fi
+
 git config user.name "${PUBLISH_GIT_NAME:-wpa-automation-bot}"
 git config user.email "${PUBLISH_GIT_EMAIL:-actions@users.noreply.github.com}"
 
 read -r -a publish_files <<< "${PUBLISH_FILES}"
 git add -- "${publish_files[@]}"
+
+if [[ "${PUBLISH_NATIVE_WATCH_GATE:-0}" == 1 ]]; then
+  while IFS= read -r -d '' changed; do
+    case "${changed}" in
+      tools/wpa-watch/items.json|tools/wpa-watch/status.json) ;;
+      *) echo "Unexpected staged file in Watch candidate; refusing to create PR." >&2; exit 1 ;;
+    esac
+  done < <(git diff --cached --name-only -z)
+fi
 
 if git diff --cached --quiet; then
   echo "No generated changes to publish."
@@ -112,6 +133,37 @@ wait_for_required_head_checks() {
   return 1
 }
 
+wait_for_native_watch_checks() {
+  local sha="$1" deadline=$((SECONDS + check_timeout)) state
+  while (( SECONDS < deadline )); do
+    # Read native pull_request runs, not manually dispatched check names.
+    if ! state="$(gh api --method GET --paginate --slurp \
+      -H "Accept: application/vnd.github+json" \
+      "repos/${GITHUB_REPOSITORY}/actions/runs?event=pull_request&head_sha=${sha}&per_page=100" | \
+      python scripts/wpa_watch_native_ci_gate.py "${sha}" "${branch}" "${pr_number}" "${base_branch}")"; then
+      echo "Native PR workflow evidence unavailable; refusing merge." >&2
+      return 1
+    fi
+    case "${state}" in
+      success) echo "All eight required native Watch PR workflows passed, with no other observed native failure, for ${sha}."; return 0 ;;
+      approval_required) echo "Native PR workflow approval is required for #${pr_number}."; return 3 ;;
+      failed) echo "Native PR workflow failed for #${pr_number}." >&2; return 1 ;;
+      pending) sleep 5 ;;
+      *) echo "Unexpected native PR state; refusing merge." >&2; return 1 ;;
+    esac
+  done
+  echo "Native PR workflows incomplete for #${pr_number}; merge remains blocked."
+  return 3
+}
+
+report_native_watch_hold() {
+  local url="https://github.com/${GITHUB_REPOSITORY}/pull/${pr_number}"
+  echo "::notice title=HUMAN_GATE_HOLD::WPA Watch generated a candidate, but native PR workflows need approval or completion. Open ${url}. No merge performed in this HOLD state; no substitute check dispatched."
+  if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+    printf '## WPA Watch — HUMAN_GATE_HOLD\n\nCandidate PR: %s\n\nHead: `%s`\n\nNative PR workflows are not yet complete. If GitHub requests approval, use **Approve workflows to run** on the PR. Review freshness and exact native results before merging. No publication was performed.\n' "${url}" "${head_sha}" >> "${GITHUB_STEP_SUMMARY}"
+  fi
+}
+
 wait_for_merge_ref() {
   local expected_head="$1"
   local deadline=$((SECONDS + 90))
@@ -179,7 +231,20 @@ VALIDATE
 }
 
 for cycle in 1 2; do
-  run_required_head_checks "${branch}"
+  if [[ "${PUBLISH_NATIVE_WATCH_GATE:-0}" == 1 ]]; then
+    if wait_for_native_watch_checks "${head_sha}"; then
+      echo "Native Watch PR approval/completion gate passed."
+    else
+      native_rc=$?
+      if (( native_rc == 3 )); then
+        report_native_watch_hold
+        exit 0
+      fi
+      exit "${native_rc}"
+    fi
+  else
+    run_required_head_checks "${branch}"
+  fi
   wait_for_required_head_checks "${head_sha}"
   validate_merge_commit "${head_sha}"
 

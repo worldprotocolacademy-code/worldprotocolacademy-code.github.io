@@ -1,6 +1,7 @@
 import fs from "fs/promises";
 import Parser from "rss-parser";
 import { CLASSIFICATION_VERSION, classifyItemDomain, normalizeTitle, normalizeSummary } from "./classification.mjs";
+import { WATCH_IDENTITY_POLICY, watchArticleIdentity, assertWatchIdentities } from "./item-identity.mjs";
 
 const USER_AGENT = "WorldProtocolAcademy-WPAWatch/2.0 (+https://worldprotocolacademy.mk/tools/wpa-watch/)";
 const parser = new Parser();
@@ -87,24 +88,26 @@ async function processFeed(f) {
   try {
     const { parsed, finalUrl } = await fetchFeed(f);
     const parsedItems = (parsed.items || []).slice(0, config.max_items_per_feed || 8);
-    live.push({
+    const feedStatus = {
       name: f.name,
       tier: f.tier || "B",
       source_class: f.source_class || "unspecified",
       final_url: finalUrl,
       items_seen: parsed.items?.length || 0,
-      items_used: parsedItems.length
-    });
+      items_used: 0
+    };
+    live.push(feedStatus);
     for (const it of parsedItems) {
+      const identity = watchArticleIdentity(it.link, it.guid || it.id || null);
+      if (!identity) continue;
       const rawTitle = clean(it.title || "Untitled");
       const rawSummary = clean(it.contentSnippet || it.summary || it.content || "");
       const title = normalizeTitle(rawTitle);
       const summary = normalizeSummary(rawSummary);
       const classified = classifyItemDomain({ title: title.text, summary: summary.text });
       items.push({
-        id: it.guid || it.id || it.link || rawTitle,
+        ...identity,
         title: title.text,
-        link: it.link || "#",
         source: f.name,
         domain: classified.domain,
         source_domain: f.domain || "general",
@@ -120,6 +123,7 @@ async function processFeed(f) {
         summary: summary.text,
         isoDate: it.isoDate || it.pubDate || it.published || it.updated || null
       });
+      feedStatus.items_used++;
     }
   } catch (e) {
     dead.push({
@@ -139,7 +143,7 @@ await mapLimit(feeds, concurrency, processFeed);
 const seen = new Set();
 const out = [];
 for (const item of items) {
-  const key = item.link || item.id || item.title;
+  const key = item.id;
   if (!seen.has(key)) {
     seen.add(key);
     out.push(item);
@@ -147,6 +151,7 @@ for (const item of items) {
 }
 out.sort((a, b) => new Date(b.isoDate || 0) - new Date(a.isoDate || 0));
 const finalItems = out.slice(0, config.max_total_items || 120);
+assertWatchIdentities(finalItems);
 const generated = new Date().toISOString();
 const domainCounts = finalItems.reduce((acc, item) => {
   acc[item.domain] = (acc[item.domain] || 0) + 1;
@@ -165,6 +170,7 @@ await fs.writeFile("status.json", JSON.stringify({
   policy: "RSS/Atom only. No scraping.",
   provenance_policy: "Host-locked active registry; historical candidates require revalidation before promotion.",
   classification_version: CLASSIFICATION_VERSION,
+  item_identity_policy: WATCH_IDENTITY_POLICY,
   classification_policy: "Item-level content classification; source feed domain retained separately as source_domain.",
   domain_counts: domainCounts,
   malformed_title_policy: {
