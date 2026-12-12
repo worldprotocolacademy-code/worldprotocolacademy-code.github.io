@@ -96,3 +96,92 @@ jobs:
               else:
                   print("Live response not explicitly marked no-context; independent source/answer verification still required")
           PY
+
+
+  security-corpus:
+    # Independent of the transport smoke: a transport pass must not mask
+    # a missing or rejected academic source context.
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify the reported security definition against the public academic endpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, pathlib, re, subprocess, tempfile
+          url = "https://wpa-virtual-sande-v35-1-production.worldprotocolacademy.workers.dev/ask"
+          origin = "https://worldprotocolacademy.mk"
+          question = "Како го дефинираме поимот Безбедност?"
+          payload = json.dumps({
+              "message": question, "question": question, "query": question,
+              "lang": "mk", "language": "mk",
+              "history": [{"role": "user", "content": question}],
+              "quality": "3layer_academic",
+              "source_priority": "sande_author_corpus_first",
+              "proactive_fallback": True,
+              "context": "World Protocol Academy public page: /"
+          }, ensure_ascii=False)
+          with tempfile.TemporaryDirectory() as work:
+              headers = pathlib.Path(work) / "headers.txt"
+              body = pathlib.Path(work) / "body.json"
+              result = subprocess.run([
+                  "curl", "--silent", "--show-error", "--max-time", "30",
+                  "--dump-header", str(headers), "--output", str(body),
+                  "--write-out", "%{http_code} %{time_total}", "--request", "POST",
+                  "--header", "Origin: " + origin,
+                  "--header", "Content-Type: application/json",
+                  "--header", "Accept: application/json",
+                  "--data", payload, url,
+              ], capture_output=True, text=True, timeout=35, check=False)
+              print("SECURITY_PROBE_TRANSPORT", result.returncode, result.stdout)
+              if result.returncode:
+                  raise SystemExit("SECURITY_TRANSPORT_HOLD: " + result.stderr[:200])
+              status, elapsed = result.stdout.split()
+              if status != "200" or float(elapsed) >= 30:
+                  raise SystemExit("SECURITY_TRANSPORT_HOLD: HTTP/deadline")
+              cors = re.findall(r"^access-control-allow-origin:\s*([^\r\n]+)", headers.read_text(), re.I | re.M)
+              if not cors or cors[-1].strip() not in (origin, "*"):
+                  raise SystemExit("SECURITY_TRANSPORT_HOLD: CORS")
+              data = json.loads(body.read_text())
+              answer = data.get("answer")
+              details = data.get("sourceDetails")
+              sources = data.get("sources")
+              metadata = {k:data.get(k) for k in (
+                  "ok", "version", "runtime", "mode", "servedBy", "hasContext",
+                  "answerLang", "followUpUsed"
+              )}
+              metadata["sources"] = sources[:8] if isinstance(sources,list) else []
+              metadata["sourceDetails"] = [
+                  {k:d.get(k) for k in ("filename","score","tier","smiljanov")}
+                  for d in details[:8] if isinstance(d,dict)
+              ] if isinstance(details,list) else []
+              print("SECURITY_PROBE_METADATA", json.dumps(metadata,ensure_ascii=False))
+              print("SECURITY_PROBE_ANSWER", json.dumps(answer[:1200] if isinstance(answer,str) else None,ensure_ascii=False))
+              if data.get("ok") is not True or not isinstance(answer,str) or len(answer.strip()) < 60:
+                  raise SystemExit("SECURITY_ANSWER_HOLD: invalid answer")
+              mode = str(data.get("mode","")).lower()
+              served = str(data.get("servedBy","")).lower()
+              lower = answer.lower()
+              bad = (
+                  data.get("hasContext") is not True
+                  or not isinstance(sources,list) or not sources
+                  or not isinstance(details,list) or not details
+                  or re.search(r"(?:^|[-_])(?:no[-_]context|insufficient[-_]evidence)$",served)
+                  or served in ("mk-purity-fallback","persona-hard-fail","external-author-hard-fail-fallback")
+                  or mode in ("none","no_context","no-context","strict_guard","topic_boundary")
+                  or "безбедност" not in lower
+                  or any(x in lower for x in (
+                      "нема доволно информации", "не е доволно опфатено",
+                      "нема доволно детали", "не пронајдов доволно",
+                      "консултирајте ја соодветната wpa публикација",
+                      "привремено не може да се поврзе",
+                      "локален референтен одговор",
+                  ))
+              )
+              if bad:
+                  raise SystemExit("SECURITY_CORPUS_HOLD: insufficient or rejected academic context")
+              if mode != "author" or not any(isinstance(x,dict) and x.get("smiljanov") is True for x in details):
+                  raise SystemExit("SECURITY_AUTHOR_CORPUS_HOLD: author evidence not identified")
+              print("SECURITY_CORPUS_METADATA_PASS: author-corpus context reported; independent semantic/source review still required")
+          PY
