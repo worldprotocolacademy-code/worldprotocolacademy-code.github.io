@@ -124,6 +124,8 @@ def evidence_link(root, inventory, ref, cache):
             if p.stat().st_size > MAX_SOURCE:
                 raise ValueError("Source too large")
             data = p.read_bytes()
+            if len(cache) >= 4:
+                cache.pop(next(iter(cache)))
             cache[rel] = (hashlib.sha256(data).hexdigest(), data.decode("utf-8"))
         actual, contents = cache[rel]
         if actual != expected:
@@ -246,6 +248,31 @@ def value_context(value, tasks, core_status):
             "commercial_activation": False}
 
 
+def maintenance_opportunities(tasks, core_hash):
+    # Convert existing maintenance findings to concrete review actions without changing their state.
+    # These are institutional improvement candidates, not new factual claims or task closures.
+    rows = []
+    for t in sorted(tasks.values(), key=lambda t: (RANK[t["priority"]], t["domain"], t["id"])):
+        key = t["key"]
+        if key.startswith("MISSING_SOURCE:"):
+            action = "Restore or obtain the registered source, verify its digest and rerun the existing guard."
+        elif key.startswith("MODULE_UNASSIGNED:") or key.startswith("MODULE_MAPPING_OBSOLETE:"):
+            action = "Prepare a governed domain mapping correction for review; do not remove a module automatically."
+        elif t["priority"] == "P0":
+            action = "Preserve the blocker, inspect its evidence, repair in isolation and repeat the original test."
+        elif t["state"] == "DEPENDENCY_PENDING":
+            action = "Identify the missing dependency, record its owner and obtain verifiable evidence before activation."
+        elif t["state"] == "CANDIDATE_REVIEW":
+            action = "Review the isolated candidate against its canonical source and repeat domain acceptance tests."
+        else:
+            action = "Inspect the recorded inconsistency, prepare a bounded correction and measure the result."
+        rows.append({"task_id": t["id"], "domain": t["domain"], "priority": t["priority"],
+                     "core_state": t["state"], "proposed_action": action, "core_report_sha256": core_hash,
+                     "state": "CONSTRUCTIVE_REVIEW_REQUIRED", "efficacy_verified": False,
+                     "human_gate_required_for_release": True, "automatically_applied": False})
+    return rows
+
+
 def evaluate(root, core, records=None, value=None, previous=None):
     core_hash, domains, inventory, tasks = core_context(core)
     if records is None:
@@ -288,7 +315,7 @@ def evaluate(root, core, records=None, value=None, previous=None):
               "governance": {k: False for k in DENY}, "release_authorised": False, "live_verified": False,
               "ranking_basis": "CRITICAL_PUBLIC_INTEREST_THEN_EVIDENCE_LINKED_CONSTRUCTIVE_RESPONSE; NO_SENTIMENT_SCORE",
               "maintenance": sorted(tasks.values(), key=lambda t: (RANK[t["priority"]], t["domain"], t["id"])),
-              "candidates": rows, "value_loop": value_link,
+              "candidates": rows, "maintenance_opportunities": maintenance_opportunities(tasks, core_hash), "value_loop": value_link,
               "learning": {"baseline_provided": previous is not None,
                            "new": sorted(current.keys() - prior.keys()) if previous is not None else [],
                            "changed_review_required": sorted(k for k in current.keys() & prior.keys() if current[k] != prior[k]),
