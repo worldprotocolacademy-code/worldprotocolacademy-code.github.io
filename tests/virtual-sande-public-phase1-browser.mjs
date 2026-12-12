@@ -122,7 +122,8 @@ async function browserSuite(){
   tray.querySelectorAll('[data-wpa-preview-action=remove]')[0].click();
   ok(tray.querySelector('summary').textContent.includes('19/20'),'remove individual file');
   ok(window.testRequests.length===0,'local preview does not call AI');
-  clear();ok(tray.querySelector('summary').textContent.includes('0/20')&&tray.querySelector('[data-wpa-preview-content]').hidden,'clear releases all local previews');
+  type('Analyse this image');send();await wait(()=>messages().some(x=>x.includes('Attachment not analysed')),'attachment limitation rendered');ok(window.testRequests.length===0,'attachment analysis never reaches public transport');
+   clear();ok(tray.querySelector('summary').textContent.includes('0/20')&&tray.querySelector('[data-wpa-preview-content]').hidden,'clear releases all local previews');
   ok(q('[data-wpa-public-voice]').textContent.includes('Document analysis is not yet available'),'document limitation disclosed');
   q('.wpa-public-vs-expand').click();
   ok(byId('wpaPublicVsPanel').classList.contains('wpa-vs-expanded'),'expand workspace');
@@ -168,24 +169,24 @@ async function browserSuite(){
    // Open a large planner and retain a file, then send without closing tools manually.
    openTools();planner.open=true;dropFiles([fixtureFile('retained.txt','Retained fixture')]);
    const countBefore=tray.querySelector('summary').textContent;
-   type('A long answer please');send();
+   type('Text only: A long answer please');send();
    await wait(()=>window.publicPending.length===5,'long response request');
    ok(aux().hidden&&!transcript().hidden&&chatFits(),'sending returns to visible conversation even with open tools');
    openTools(); // a response arrives while the user is in tools
    const longAnswer='FIRST LINE OF LONG ANSWER\n\n'+Array.from({length:80},(_,i)=>'Paragraph '+(i+1)+': Academic content should remain fully readable in the transcript.').join('\n\n')+'\n\nEND OF LONG ANSWER';
    const outerPageScroll=window.scrollY;
    window.publicPending[4].resolve(longAnswer);
-   await wait(()=>messages().includes(longAnswer),'long response rendered');
+   await wait(()=>messages().some(x=>x.endsWith(longAnswer)),'long response rendered');
    await pause();
    const last=transcript().querySelector('.wpa-public-vs-row:last-child');
    const text=last.querySelector('.wpa-public-vs-message-text');
-   const range=document.createRange();range.setStart(text.firstChild,0);range.setEnd(text.firstChild,'FIRST LINE OF LONG ANSWER'.length);
+   const range=document.createRange();range.setStart(text.firstChild,0);range.setEnd(text.firstChild,'Text-only answer — local files were not read.\n\nFIRST LINE OF LONG ANSWER'.length);
    const first=range.getBoundingClientRect(),chat=transcript().getBoundingClientRect();
    ok(aux().hidden&&!transcript().hidden&&chatFits(),'arrival automatically returns to chat, with composer visible');
    ok(first.top>=chat.top-1&&first.bottom<=chat.bottom+1,'first line of long answer visible automatically');
    ok(transcript().scrollHeight>transcript().clientHeight&&last.getBoundingClientRect().height>chat.height,'long answer is in a scrollable transcript');
    ok(window.scrollY===outerPageScroll&&panel().scrollTop===0,'no outer page or panel scrolling on answer');
-   ok(text.textContent===longAnswer,'full answer preserved without truncation');
+   ok(text.textContent==='Text-only answer — local files were not read.\n\n'+longAnswer,'full answer preserved without truncation');
    transcript().scrollTop=transcript().scrollHeight;
    const endRange=document.createRange();endRange.setStart(text.firstChild,longAnswer.length-'END OF LONG ANSWER'.length);endRange.setEnd(text.firstChild,longAnswer.length);
    const end=endRange.getBoundingClientRect();ok(end.top>=chat.top-1&&end.bottom<=chat.bottom+1,'end of answer reachable within transcript alone');
