@@ -77,3 +77,17 @@ test('existing protected route actually invokes comparison after signed text con
  const bad=await w.fetch(request('analyze',{...payload,documents:docs.slice(0,1)}),e);assert.equal(bad.status,400);assert.equal(calls,0);
  const r=await w.fetch(request('analyze',payload),e);assert.equal(r.status,200);const data=await r.json();assert.equal(data.comparison.changed_ranges,1);assert.equal(data.human_gate,'HOLD');assert.equal(calls,1);
 });
+
+test('canonical hybrid profile preserves validated evidence and abstentions, simplifies only plain conversation',async()=>{
+ const {PROFILE_VERSION,presentHybridAnswer}=await import('../tools/virtual-sande/wpa-hybrid-profile-v1.mjs');
+ const {evaluateModelOutput}=await import('../tools/virtual-sande/wpa-semantic-evidence-r01.mjs');
+ assert.equal(PROFILE_VERSION,'WPA_VS_HYBRID_PROFILE_1_0');
+ const dialog=evaluateModelOutput(JSON.stringify({blocks:[{kind:'conversation',text:'Hello! How can I help?',refs:[]}]}),new Map(),'en');
+ assert.deepEqual(presentHybridAnswer(dialog),{answer:'Hello! How can I help?',presentation:'NATURAL_CONVERSATION'});
+ assert.equal(presentHybridAnswer(dialog,{hasEvidence:true}).answer,dialog.answer);
+ assert.equal(presentHybridAnswer(dialog,{mode:'schematic'}).answer,dialog.answer);
+ const rejected=evaluateModelOutput('not JSON',new Map(),'en');
+ assert.equal(presentHybridAnswer(rejected).answer,rejected.answer);
+ const mixed=evaluateModelOutput(JSON.stringify({blocks:[{kind:'conversation',text:'Hello.',refs:[]},{kind:'analysis',text:'Provisional interpretation.',refs:[]}]}),new Map(),'en');
+ assert.equal(presentHybridAnswer(mixed).presentation,'EVIDENCE_LABELLED');
+});
