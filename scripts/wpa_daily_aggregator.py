@@ -31,7 +31,7 @@ FEEDS = {"Journal Live": "https://wpa-live-production-bridge.worldprotocolacadem
 # Exact publisher / host pairs. Never infer a publisher from keywords in a headline.
 SOURCES = [
     ("Телма", (), ("telma.com.mk",)),
-    ("Алфа ТВ", (), ("alfa.mk",)),
+    ("Алфа ТВ", (), ("alfa.mk", "vesti.alfa.mk")),
     ("Слободен Печат", (), ("slobodenpecat.mk",)),
     ("Meta.mk", (), ("meta.mk",)),
     ("BBC News", ("BBC", "BBC News - World", "BBC World"), ("bbc.com", "bbc.co.uk")),
@@ -51,12 +51,23 @@ PUBLISHERS = {alias.casefold(): (name, hosts) for name, aliases, hosts in SOURCE
               for alias in (name, *aliases)}
 
 
+# Only explicit publisher-owned feed variants. Never follow article links.
+FEED_VARIANTS = {
+    "Телма": {"https://telma.com.mk/feed/"},
+    "Алфа ТВ": {"https://alfa.mk/feed/", "https://vesti.alfa.mk/feed", "https://vesti.alfa.mk/feed/"},
+    "Слободен Печат": {"https://www.slobodenpecat.mk/feed/", "https://slobodenpecat.mk/feed/"},
+    "Meta.mk": {"https://www.meta.mk/feed/", "https://meta.mk/feed", "https://meta.mk/feed/"},
+}
+
+
 def download(channel):
     url = FEEDS[channel]
     opener = build_opener(ProxyHandler({}), NoRedirect())
-    req = Request(url, headers={"User-Agent": "WPA-Daily-Aggregator/1.0",
-                                "Origin": "https://worldprotocolacademy.mk"})
+    headers = {"User-Agent": "WPA-Daily-Aggregator/1.0"}
+    if channel == "Journal Live":
+        headers["Origin"] = "https://worldprotocolacademy.mk"
     for attempt in range(3):
+        req = Request(url, headers=headers)
         try:
             with opener.open(req, timeout=15) as r:
                 if r.status != 200 or r.geturl() != url:
@@ -64,8 +75,13 @@ def download(channel):
                 raw = r.read(MAX_BYTES + 1)
                 if not raw or len(raw) > MAX_BYTES:
                     raise ValueError("bad length")
-                return raw
+                return raw, url
         except OSError as exc:
+            if getattr(exc, "code", 0) in (301, 302, 303, 307, 308) and attempt < 2:
+                target = urljoin(url, exc.headers.get("Location", ""))
+                if target != url and target in FEED_VARIANTS.get(channel, set()):
+                    url = target
+                    continue
             if attempt == 2 or getattr(exc, "code", 500) < 500:
                 raise
             time.sleep(2 ** attempt)
@@ -181,19 +197,19 @@ def build(now, reader=download):
             pending = {name: pool.submit(download, name) for name in FEEDS}
     for channel in FEEDS:
         try:
-            raw = pending[channel].result() if pending else reader(channel)
+            raw, endpoint = pending[channel].result() if pending else (reader(channel), FEEDS[channel])
             # The API stamps responses during its GET. Compare against receipt, not request start.
             received = datetime.now(timezone.utc) if reader is download else now
             items = parse(channel, raw, received)
             if not isinstance(items, list) or len(items) > 1000:
                 raise ValueError("invalid item count")
-            audit[channel] = dict(state="OK" if items else "EMPTY", count=len(items),
+            audit[channel] = dict(endpoint=endpoint, state="OK" if items else "EMPTY", count=len(items),
                                   sha256=hashlib.sha256(raw).hexdigest())
         except (OSError, ValueError, TypeError, AttributeError, KeyError, ET.ParseError, OverflowError, RecursionError) as exc:
             reason = str(exc) if str(exc) in {"future packet", "stale packet", "invalid packet",
                       "unexpected response", "bad length", "invalid channel", "invalid item count",
                       "Timestamp required", "Timezone required"} else type(exc).__name__
-            audit[channel] = dict(state="UNAVAILABLE", reason=reason)
+            audit[channel] = dict(state="UNAVAILABLE", reason=reason, http_status=getattr(exc,"code",None))
             continue
         for item in items:
             try:
@@ -225,7 +241,7 @@ def build(now, reader=download):
     retained = Counter(r["channel"] for r in selected)
     for channel, detail in audit.items():
         detail["selected"] = retained[channel]
-        detail["endpoint"] = FEEDS[channel]
+        detail.setdefault("endpoint", FEEDS[channel])
     status = "READY_FOR_HUMAN_GATE" if selected else "NO_ELIGIBLE_ITEMS"
     if all(a["state"] == "UNAVAILABLE" for a in audit.values()):
         status = "INPUT_UNAVAILABLE"

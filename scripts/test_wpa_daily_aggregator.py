@@ -90,3 +90,24 @@ class TestDaily(unittest.TestCase):
 
     def test_unrelated_host(self):
         self.assertFalse(run([], RSS.replace(b"www.bbc.com", b"www.dw.com"))["items"])
+
+    def test_pinned_feed_redirects(self):
+        from unittest.mock import patch, MagicMock
+        from urllib.error import HTTPError
+        from wpa_daily_aggregator import download, FEEDS
+        base = FEEDS["Телма"]
+        def move(url):
+            return HTTPError(base, 301, "move", {"Location":url}, None)
+        with patch("wpa_daily_aggregator.build_opener") as factory:
+            op = factory.return_value.open
+            op.side_effect = move("https://unrelated.example/feed/")
+            with self.assertRaises(HTTPError):
+                download("Телма")
+            self.assertEqual(op.call_count,1)
+            reply = MagicMock()
+            reply.__enter__.return_value = reply
+            reply.status = 200
+            reply.geturl.return_value = base+"/"
+            reply.read.return_value = b"fixture"
+            op.side_effect = [move("/feed/"), reply]
+            self.assertEqual(download("Телма"), (b"fixture", base+"/"))
