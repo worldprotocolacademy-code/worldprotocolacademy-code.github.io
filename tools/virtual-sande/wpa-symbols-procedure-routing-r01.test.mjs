@@ -45,7 +45,8 @@ test('actual production entrypoint returns sourced sequence, no symbol lookup, n
    const d=await r.json();
    assert.equal(d.mode,'ceremonial_reference');assert.equal(d.human_review_required,true);
    assert.equal(d.version,'v35.1.1');assert.match(d.answer,re);
-   assert.equal(d.sources.length,2);assert.equal(d.hasContext,true);
+   assert.equal(d.sources.length,5);assert.equal(d.hasContext,true);
+   assert.equal(d.legal_reference.article,28);assert.equal(d.legal_reference.jurisdiction,'MK');assert.match(d.answer,/32\/97/);assert.match(d.answer,/110\/08/);assert.match(d.sources[0],/#page=8$/);
    assert.doesNotMatch(d.answer,/\*\*null\*\*|Државната химна на Обединети нации/);
    assert.match(d.answer,lang==='mk'?/не претставува универзално правно правило/:/not a universal legal rule/);
   }
@@ -62,4 +63,27 @@ test('existing active data keeps explicit fact lookup and no accidental short-co
  assert.equal(active.findRecord(runtime.records,'What is the capital of France?',verified.records)?.id.toLowerCase(),'fr');
  assert.equal(active.findRecord(runtime.records,mk,verified.records),null);
  assert.equal(active.findRecord(runtime.records,'Кој е главниот град на Франција?',verified.records)?.id.toLowerCase(),'fr');
+});
+
+test('Article 28 and explicit Macedonian venue route to the national law, not the UN or general practice',async()=>{
+ const old=globalThis.fetch;let calls=0;
+ globalThis.fetch=async()=>{calls++;throw Error('Reference requires no remote lookup');};
+ try{
+  for(const [q,lang] of [
+   ['Што предвидува член 28 од Законот за употреба на грбот, знамето и химната?','mk'],
+   ['Кој е редоследот на химните во Македонија?','mk'],
+   ['Which anthem is played first in North Macedonia?','en'],
+   ['Article 28 of the law on the use of the coat of arms, flag and anthem','en']
+  ]){
+   assert.equal(await tryHandleSymbols(query(q,lang),{}),null);
+   const r=await production.fetch(query(q,lang),{});assert.equal(r.status,200);
+   const d=await r.json();assert.equal(d.mode,'ceremonial_reference');
+   assert.equal(d.legal_reference.article,28);assert.equal(d.sources.length,3);
+   assert.match(d.answer,lang==='mk'?/прво се изведува странската химна или свечената песна, а потоа македонската химна/:/foreign anthem or ceremonial song is performed first, followed by the Macedonian anthem/);
+   assert.match(d.answer,lang==='mk'?/не го определува меѓусебниот редослед на повеќе странски химни/:/does not determine the order among several foreign anthems/);
+  }
+  assert.equal(anthemOrderReference('Член 28 од Законот за облигационите односи','mk'),null);
+  assert.equal(anthemOrderReference('Член 28','mk'),null);
+  assert.equal(calls,0);
+ }finally{globalThis.fetch=old;}
 });

@@ -12,31 +12,50 @@ const host=q=>has(q,/(?:^| )(?:домаќин[\p{L}]*|host[\p{L}]*|receiving)(?:
 const sequence=q=>has(q,/(?:^| )(?:прво|прва|прв|редослед[\p{L}]*|по ред|која прва|first|order|sequence|before|after)(?: |$)/u);
 const ceremony=q=>has(q,/(?:^| )(?:посет[\p{L}]*|пречек[\p{L}]*|церемони[\p{L}]*|протокол[\p{L}]*|настан[\p{L}]*|visit[\p{L}]*|ceremon[\p{L}]*|reception|protocol|event)(?: |$)/u);
 const action=q=>has(q,/(?:^| )(?:интонир[\p{L}]*|пушта[\p{L}]*|извед[\p{L}]*|свир[\p{L}]*|постав[\p{L}]*|истакн[\p{L}]*|редослед[\p{L}]*|play[\p{L}]*|perform[\p{L}]*|display[\p{L}]*|arrang[\p{L}]*|position[\p{L}]*|order|sequence)(?: |$)/u);
+const article28=q=>anthem(q)&&/(?:^| )(?:член(?:от)?|article) 28(?: |$)/u.test(q);
+const domesticSequence=q=>anthem(q)&&!flag(q)&&sequence(q)&&/(?:^| )(?:во (?:република )?(?:северна )?македонија|in (?:the republic of )?(?:north )?macedonia)(?: |$)/u.test(q);
 export function isProceduralSymbolQuestion(message){
  const q=norm(message);
  if(!(anthem(q)||flag(q)))return false;
- return (guest(q)&&host(q)&&(sequence(q)||action(q)))||
+ return article28(q)||domesticSequence(q)||(guest(q)&&host(q)&&(sequence(q)||action(q)))||
         (ceremony(q)&&action(q)&&(sequence(q)||guest(q)||host(q)||/(?:^| )(?:како|how|where|каде|дали|should)(?: |$)/u.test(q)));
 }
 
+const MK_LAW=Object.freeze({
+ article:28,jurisdiction:'MK',gazette:'32/97; 110/08',checked_at:'2026-12-12',
+ text_url:'https://ener.gov.mk/files/propisi_files/documents/284_%D0%97%D0%B0%D0%BA%D0%BE%D0%BD%20%D0%B7%D0%B0%20%D1%83%D0%BF%D0%BE%D1%82%D1%80%D0%B5%D0%B1%D0%B0%20%D0%BD%D0%B0%20%D0%B3%D1%80%D0%B1%D0%BE%D1%82%2C%20%D0%B7%D0%BD%D0%B0%D0%BC%D0%B5%D1%82%D0%BE%20%D0%B8%20%D1%85%D0%B8%D0%BC%D0%BD%D0%B0%D1%82%D0%B0%20%D0%BD%D0%B0%20%D0%A0.pdf#page=8',
+ registry_url:'https://ldbis.pravda.gov.mk/PregledNaZakon.aspx?id=4515',
+ amendment_registry_url:'https://ldbis.pravda.gov.mk/PregledNaZakon.aspx?id=15267',
+ status:'ACTIVE_IN_LDBIS_AT_REVIEW',
+ amendment_effect:'110/08 does not amend Article 28'
+});
 const REFERENCES=Object.freeze([
  'https://2021-2025.state.gov/protocol-reference/',
  'https://www.urm.lt/en/protocol-information/protocol-guide-for-diplomatic-missions-in-lithuania/visits-to-lithuania/965'
 ]);
 export function anthemOrderReference(message,lang){
  const q=norm(message);
- // Answer the bounded general guest/host sequence only, not a local legal ruling,
- // a different type of ceremony, a multi-country arrangement, or a mixed flag task.
- if(!anthem(q)||flag(q)||!guest(q)||!host(q)||!sequence(q)||!isProceduralSymbolQuestion(message))return null;
- if(/(?:^| )(?:повеќе|мултилатерал[\p{L}]*|спорт[\p{L}]*|погреб[\p{L}]*|вечера|банкет[\p{L}]*|multiple|multilateral|sports?|funeral|banquet|dinner)(?: |$)/u.test(q))return null;
+ const legalOnly=article28(q)||domesticSequence(q);
+ const generic=anthem(q)&&!flag(q)&&guest(q)&&host(q)&&sequence(q)&&isProceduralSymbolQuestion(message);
+ if(!legalOnly&&!generic)return null;
+ if(!legalOnly&&/(?:^| )(?:повеќе|мултилатерал[\p{L}]*|спорт[\p{L}]*|погреб[\p{L}]*|вечера|банкет[\p{L}]*|multiple|multilateral|sports?|funeral|banquet|dinner)(?: |$)/u.test(q))return null;
  if(lang&&lang!=='mk'&&lang!=='en')return null;
  const en=lang==='en'||(!lang&&!/[\u0400-\u04ff]/u.test(message));
- const answer=en
-  ? 'For a conventional bilateral official welcome ceremony in which both national anthems are performed, the visiting country’s anthem is normally played first, followed by the host country’s anthem.\n\n1. Guest country.\n2. Host country.\n\nThis is established practice in the published US and Lithuanian protocol guidance, not a universal legal rule. For a particular visit, the competent host protocol service must confirm the approved ceremonial programme and the versions of both anthems. The order may differ in other ceremonial settings.\n\nSources: US Department of State, Protocol Reference (National Anthem); Lithuanian Ministry of Foreign Affairs, Visits to Lithuania (official welcoming ceremony).\n'+REFERENCES.join('\n')
-  : 'При вообичаена билатерална церемонија на официјален пречек, кога се предвидени двете државни химни, прво се интонира химната на државата гостин, а потоа химната на државата домаќин.\n\n1. Химната на гостинот.\n2. Химната на домаќинот.\n\nОваа практика е наведена во објавените протоколарни упатства на САД и Литванија, но не претставува универзално правно правило. За конкретна посета надлежната протоколарна служба на домаќинот треба да го потврди одобрениот церемонијален распоред и верзиите на двете химни. За други видови церемонии редоследот може да се разликува.\n\nИзвори: Стејт департмент на САД, Protocol Reference (National Anthem); Министерство за надворешни работи на Литванија, Visits to Lithuania (официјален пречек).\n'+REFERENCES.join('\n');
+ const domestic=en
+  ? 'Under Article 28 of the Law on the Use of the Coat of Arms, Flag and Anthem of the Republic of Macedonia (Official Gazette No. 32/97, amended by No. 110/08), where the Macedonian anthem is to be performed in North Macedonia together with a foreign state anthem or the ceremonial song of an international or other foreign organisation, the foreign anthem or ceremonial song is performed first, followed by the Macedonian anthem. Article 28 was not changed by the 2008 amendment. The law is listed as active in the Ministry of Justice register at the date of review (12 December 2026). The original statutory title is retained for citation.'
+  : 'Согласно член 28 од Законот за употреба на грбот, знамето и химната на Република Македонија („Службен весник на Република Македонија“, бр. 32/97 и 110/08), кога македонската химна се изведува во Република Северна Македонија заедно со химна на странска држава или свечена песна на меѓународна или друга странска организација, прво се изведува странската химна или свечената песна, а потоа македонската химна. Измената од 2008 година не го менува член 28. Законот е означен како активен во регистарот на Министерството за правда при проверката на 12 декември 2026 година. При цитирањето е зачуван изворниот назив на законот.';
+ const general=en
+  ? 'For a conventional bilateral official welcome ceremony in which both national anthems are performed, the visiting country’s anthem is normally played first, followed by the host country’s anthem. This is also the practice in the published US and Lithuanian protocol guidance, not a universal legal rule.'
+  : 'При вообичаена билатерална церемонија на официјален пречек, кога се предвидени двете државни химни, прво се интонира химната на државата гостин, а потоа химната на државата домаќин. Оваа практика е наведена и во протоколарните упатства на САД и Литванија, но не претставува универзално правно правило.';
+ const boundary=en
+  ? 'Article 28 governs the specified joint performance in North Macedonia. It does not determine the order among several foreign anthems or replace the applicable rules of another host state. For a specific ceremony, confirm the applicable law and approved programme with the competent host protocol service.'
+  : 'Член 28 се однесува на наведениот случај на заедничко изведување во Република Северна Македонија. Тој не го определува меѓусебниот редослед на повеќе странски химни и не ги заменува прописите на друга држава домаќин. За конкретна церемонија, надлежната протоколарна служба треба да ги потврди применливите правила и одобрениот распоред.';
+ const sources=[MK_LAW.text_url,MK_LAW.registry_url,MK_LAW.amendment_registry_url,...(legalOnly?[]:REFERENCES)];
+ const answer=[domestic,...(legalOnly?[]:[general]),boundary,(en?'Sources: ':'Извори: ')+sources.join('\n')].join('\n\n');
  return {ok:true,mode:'ceremonial_reference',servedBy:PROCEDURE_VERSION,hasContext:true,
   human_review_required:true,requestedLang:en?'en':'mk',answerLang:en?'en':'mk',
-  source:REFERENCES[0],sources:[...REFERENCES],sourceDetails:[],reference_checked_at:'2026-12-12',answer};
+  source:sources[0],sources,sourceDetails:[],reference_checked_at:MK_LAW.checked_at,
+  legal_reference:{article:MK_LAW.article,jurisdiction:MK_LAW.jurisdiction,gazette:MK_LAW.gazette,status:MK_LAW.status,amendment_effect:MK_LAW.amendment_effect},answer};
 }
 
 // Match whole words/phrases, never a country code as a substring of another word.
