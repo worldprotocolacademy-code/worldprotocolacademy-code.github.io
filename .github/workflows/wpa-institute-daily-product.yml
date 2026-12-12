@@ -121,7 +121,7 @@ jobs:
           echo "No PR, DOI, scientific publication, doctrine change or external social posting was created."
 
   attributed-digest:
-    name: Attributed digest R05
+    name: Attributed digest R06
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 6
@@ -148,7 +148,7 @@ jobs:
           d = json.loads((Path(os.environ["RUNNER_TEMP"])/"wpa-digest/daily.json").read_bytes())
           assert d["human_gate"] == "PENDING" and d["automatic_publication"] is False
           assert all(x["release_authorised"] is False and x["fact_verified"] is False for x in d["items"])
-          summary = f"R05 · {d['date']} · {d['status']} · {len(d['items'])} items · partial={d['partial']}"
+          summary = f"R06 · {d['date']} · {d['status']} · {len(d['items'])} items · partial={d['partial']}"
           print(summary)
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as stream:
               print(summary, file=stream)
