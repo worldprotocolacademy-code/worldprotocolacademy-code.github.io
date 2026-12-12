@@ -582,6 +582,7 @@
       try {
         if(signal?.aborted)throw new DOMException('Aborted','AbortError');
         var remote = await callEndpoint(ENDPOINTS[i], payload, signal);
+        if(remote.data?.mode==='unsupported_media')return {answer:mediaLimit(isEnglish()),local:false,attachmentBlocked:true};
         if (!isNoContextAnswer(remote.answer, remote.data)) {
           return { answer: scoped(remote.answer), local: false, data: remote.data };
         }
