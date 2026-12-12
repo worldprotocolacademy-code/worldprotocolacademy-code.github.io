@@ -10,6 +10,7 @@ export const TASK_GUIDANCE=Object.freeze({
  auto:'Respond naturally and directly; choose the proportionate structure for the confirmed task.',
  conversation:'Use a natural, attentive dialogue. Acknowledge concerns expressed by the user without claiming feelings, personhood or inferred mental states. Answer directly; ask a focused question only when needed.',
  schematic:'Present the requested content as concise ordered steps, a compact comparison or a labelled textual scheme when useful. Do not invent data or claim to have generated a graphic.',
+ comparison:'Explain the deterministic comparison of the two extracted text versions. Distinguish changes from interpretation; never claim to merge or edit the original. Cite evidence for any substantive interpretation.',
  analysis:'Compare supplied materials, cite concrete excerpts, identify contradictions and limits. For images separate visible observations, uncertainty, contextual interpretation and synthesis.',
  synthesis:'Combine the supported information into a coherent assessment; separate observations, evidence, interpretation, limitations, constructive options and a proportionate next step. Do not suppress adverse evidence.',
  authoring:'Write the requested original draft or specific section with substantive prose, not just headings. Keep uncompleted sections explicit.',
