@@ -1,4 +1,4 @@
-import {createPrivateWorkspaceClient} from './virtual-sande-private-workspace-client.mjs';
+import {createPrivateWorkspaceClient,planStartup} from './virtual-sande-private-workspace-client.mjs';
 const abortError=()=>new DOMException('Aborted','AbortError');
 export function mountMultimodalWorkspace(panel,preview){
  if(document.querySelector('meta[name="wpa-private-workspace-only"]')?.content!=='true'||!preview?.getFiles)return null;
@@ -20,9 +20,24 @@ export function mountMultimodalWorkspace(panel,preview){
  const [openaiConsent,openaiLabel]=check(en?'I separately approve sending synthetic, non-confidential input and extracted excerpts to OpenAI for GPT processing.':'Одделно одобрувам испраќање синтетички, недоверливи влезови и извлечени извадоци до OpenAI за GPT-обработка.');
  const query=el('input');query.type='text';query.maxLength=250;query.placeholder=t.corpus;query.setAttribute('aria-label',t.corpus);query.style.cssText='width:100%;box-sizing:border-box;margin:5px 0;padding:5px';
  const mode=el('select');mode.setAttribute('aria-label',en?'Response mode':'Начин на одговор');
- for(const [value,label] of [['auto',en?'Conversation / automatic task routing':'Разговор / автоматски избор'],['analysis',en?'Evidence analysis and synthesis':'Анализа и синтеза'],['authoring',en?'Authoring / substantive draft':'Авторска изработка'],['review',en?'Critical review and revision':'Критичка проверка и ревизија']]){const o=el('option',label);o.value=value;mode.append(o);}
+ for(const [value,label] of [['auto',en?'Automatic task routing':'Автоматски избор'],['conversation',en?'Natural conversation':'Природен разговор'],['schematic',en?'Structured / schematic':'Структуриран / шематски'],['synthesis',en?'Constructive synthesis':'Конструктивна синтеза'],['comparison',en?'Compare two text versions (old, then new)':'Спореди две текстуални верзии (стара, па нова)'],['analysis',en?'Evidence analysis and synthesis':'Анализа и синтеза'],['authoring',en?'Authoring / substantive draft':'Авторска изработка'],['review',en?'Critical review and revision':'Критичка проверка и ревизија']]){const o=el('option',label);o.value=value;mode.append(o);}
  const status=el('div');status.setAttribute('role','status');
- root.append(el('strong',t.title),mode,consentLabel,openaiLabel,el('div',t.note),query,corpusLabel,status);
+ const startup=el('details');startup.dataset.wpaStartup='r01';
+ const startupStatus=el('div');startupStatus.setAttribute('role','status');
+ const refresh=el('button',en?'Check engines':'Провери ги моторите');refresh.type='button';
+ startup.append(el('summary',en?'Engine readiness':'Подготвеност на моторите'),startupStatus,refresh);
+ const names=en?{conversation:'Conversation',text_file:'Text files',document:'Documents',vision:'Images',corpus:'WPA corpus',synthesis:'Synthesis'}:{conversation:'Разговор',text_file:'Текстуални датотеки',document:'Документи',vision:'Слики',corpus:'WPA корпус',synthesis:'Синтеза'};
+ function showReport(report){
+  startupStatus.replaceChildren();
+  if(!report){startupStatus.textContent=en?'Not checked / unavailable. No provider probe.':'Непроверено / недостапно. Без повик кон ВИ-модел.';return;}
+  startupStatus.append(el('div',(en?'Provider: ':'Давател: ')+report.provider+' — '+(en?'configuration only, no live test':'само конфигурација, без тест во живо')));
+  for(const [key,label] of Object.entries(names)){
+   const g=report.engines[key];startupStatus.append(el('div',label+': '+(g.state==='BLOCKED'?(en?'Blocked':'Блокирано')+' ['+g.reason+']':(en?'Configured':'Конфигурирано')));
+  }
+ }
+ showReport(null);
+ refresh.onclick=async()=>{refresh.disabled=true;try{showReport(await client.readiness());}catch{showReport(null);}finally{refresh.disabled=false;}};
+ root.append(el('strong',t.title),startup,mode,consentLabel,openaiLabel,el('div',t.note),query,corpusLabel,status);
  panel.querySelector('#wpaPublicVsForm').before(root);
  const changed=()=>{panel.dispatchEvent(new Event('wpa-private-input-changed'));};
  mode.onchange=()=>{consent.checked=false;changed();};consent.onchange=corpusConsent.onchange=openaiConsent.onchange=changed;query.oninput=()=>{corpusConsent.checked=false;changed();};
@@ -40,6 +55,13 @@ export function mountMultimodalWorkspace(panel,preview){
   function verify(){if(controller.signal.aborted||run!==generation||!ready())throw abortError();}
   const docs=[];
   try{
+   if(taskMode==='comparison'&&(files.length!==2||files.some(f=>!/\.(txt|md|markdown|csv|json|pdf|docx)$/i.test(f.name))))throw Error('COMPARISON_REQUIRES_TWO_VERSIONS');
+   verify();status.textContent=en?'Checking engine configuration':'Проверка на конфигурацијата на моторите';
+   const preflight=await client.readiness({signal:controller.signal});
+   verify();showReport(preflight);
+   const plan=planStartup(preflight,files,!!corpus);
+   if(!plan.ready)throw Error(plan.reason);
+   if(preflight.provider==='openai'&&!gptApproved)throw Error('OPENAI_CONSENT_REQUIRED');
    for(let i=0;i<files.length;i++){
     verify();status.textContent=t.progress+' '+(i+1)+'/'+files.length+' — '+files[i].name;
     docs.push(await client.convert(files[i],{question,signal:controller.signal,openaiConsent:gptApproved}));
@@ -49,6 +71,14 @@ export function mountMultimodalWorkspace(panel,preview){
    verify();
    if(data.coverage.length!==docs.length||docs.some(d=>!data.coverage.some(c=>c.id===d.id&&c.sha256===d.sha256)))throw Error('COVERAGE_MISMATCH');
    const lines=[data.answer,'',(en?'Response provider: ':'Давател на одговорот: ')+(data.model_provider||'unreported')+' · '+(data.model||'unreported'),t.coverage+': '+docs.length+'/'+files.length];
+   if(taskMode==='comparison'){
+    const c=data.comparison;
+    if(!c||c.version!=='WPA_VS_TEXT_COMPARISON_R01'||c.old_id!==docs[0].id||c.new_id!==docs[1].id||c.extracted_text_roundtrip_verified!==true||c.automatic_merge!==false||c.human_gate!=='HOLD')throw Error('COMPARISON_REPORT_INVALID');
+    lines.push('',en?'Deterministic version comparison (extracted text, not original file verification)':'Детерминистичка споредба (извлечен текст, не проверка на оригиналната датотека)',(en?'Changed ranges: ':'Променети опсези: ')+c.changed_ranges+'; '+(en?'old / new characters: ':'стара / нова верзија, знаци: ')+c.old_chars+'/'+c.new_chars+'; '+(en?'granularity: ':'грануларност: ')+c.granularity);
+    for(const r of c.ranges.filter(r=>r.kind==='changed').slice(0,12))lines.push('• '+r.old_start+'–'+r.old_end+' → '+r.new_start+'–'+r.new_end);
+    if(c.changed_ranges>12)lines.push(en?'First 12 changed ranges shown.':'Прикажани се првите 12 променети опсези.');
+    lines.push(en?'No automatic merge; Human Gate required.':'Нема автоматско спојување; задолжителна Човечка порта.');
+   }
    for(const c of data.coverage)lines.push('• ['+c.id+'] '+c.name+' — '+(t.method[c.method]||c.method)+'; '+c.selected_chars+'/'+c.chars+' '+(en?'extracted characters':'извлечени знаци')+'; SHA-256: '+c.sha256);
    if(Array.isArray(data.corpus)&&data.corpus.length){lines.push('',t.sources+':');for(const c of data.corpus)lines.push('• ['+c.id+'] '+(c.author||'')+' — '+(c.title||'')+(c.bibliography_id?' ('+c.bibliography_id+')':'')+'; '+(en?'file locator: ':'локатор на датотека: ')+c.source+' — '+c.excerpt);}
    else lines.push('',t.noSources);
@@ -56,7 +86,7 @@ export function mountMultimodalWorkspace(panel,preview){
    lines.push(en?'External search was not performed.':'Не е извршено пребарување надвор од WPA.','',t.limit);status.textContent=data.semantic?.status==='ABSTAINED_INVALID_MODEL_OUTPUT'?(en?'Answer withheld pending evidence/language review.':'Одговорот е задржан поради потреба од доказна или јазична проверка.'):t.complete;
    return {answer:lines.join('\n'),local:false,data};
   }catch(e){if(run===generation)status.textContent=t.error;throw e;}
-  finally{clearTimeout(timer);signal?.removeEventListener('abort',cancel);if(run===generation){consent.checked=false;corpusConsent.checked=false;}}
+  finally{clearTimeout(timer);signal?.removeEventListener('abort',cancel);if(run===generation){consent.checked=false;openaiConsent.checked=false;corpusConsent.checked=false;}}
  }
  return {ready,analyze,reset};
 }
