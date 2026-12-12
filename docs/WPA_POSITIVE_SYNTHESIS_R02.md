@@ -1,0 +1,70 @@
+# WPA Positive Synthesis R02 — review candidate / Работна верзија
+
+Owner / Сопственик: WPA / Sande Smiljanov. Development mandate: 12 December 2026.
+Origin: owner-supplied summer 2026 prototype developed with Kimi, `wpa_positive_platform_v3.1_FINAL.html`, SHA-256 `116597e7181f120998b78a79cbb50758e04cf83f0f809f36f5189e698e3ba696`. Original is not redistributed. Extracted design concepts: positivity and constructive responses (lines 592–666), source and content assessment (1763–1906), scenario cards (170–223), action/impact and learning ideas (851–890, 1020–1059). Demo numbers, platform claims, source trust percentages, payment lists, simulated blockchain/NFT and predictions are not imported as evidence or functionality.
+
+## Doctrine / Доктрина
+
+**Evidence before positivity; critical public-interest information is never suppressed because it is negative.**
+**Доказите пред позитивноста; критичните информации од јавен интерес не се потиснуваат затоа што се негативни.**
+
+WPA is an independent digital educational, research and authorial platform in development, test and pilot phase. The adapter is read-only, offline and bounded to registered public-source evidence. It is not an intelligence, surveillance, investigative or operational system. No commercial offers, payments, services, memberships, certification, model/provider calls, automatic posting, deployment, knowledge ingestion or doctrine changes. Human Gate remains separate. No claim of global uniqueness, scientific validation or public platform activation.
+
+## Five connected mechanisms / Пет поврзани механизми
+
+1. Truth & Evidence — check R01 report integrity, current registered source paths, file SHA-256 and exact excerpt presence; hold missing evidence or contested records. Exact evidence linkage is NOT verification of a factual claim, source independence or reviewer identity. No truth percentage or domain-name trust score.
+2. Constructive Opportunity — preserve every R01 maintenance finding and derive a bounded proposed next step from its existing priority and state. Rank explicitly supplied critical public-interest candidates first, then linked non-contested constructive proposals, then other linked candidates, then held/contested noncritical items. No deletion or penalty by sentiment, popularity, likes or repetition. Duplicate claims require reconciliation. Criticality and proposed solutions are supplied by the operator, not inferred by machine learning.
+3. Predictive Scenario — ordered low/base/high integer assumptions with unit and basis. No probability or forecasting accuracy claim.
+4. Institutional Impact — baseline, reported observation, target, direction, delta and target comparison only with linked evidence; missing observations remain null. Evidence linkage is not independent measurement or causality.
+5. Adaptive Learning — content fingerprints, new/changed/unchanged/not-observed comparison and evidence-linked proposed lessons. Nothing is automatically closed, promoted, ingested or applied.
+
+Existing R01 core and governance contract remain unchanged. R02 is a downstream bounded adapter in the same site-quality pipeline; no parallel authority. Optional Value Loop R01 report (#826, separately reviewed) is linked by matching task identifiers and digest; exact core binding is not present in the R01 Value report, and that limitation is explicit. No dependence on merging #826 and no commercial activation.
+
+## Reproduce / Повторување
+
+Python 3, existing repository dependencies. From repository root:
+
+```sh
+python -m unittest discover -s scripts -p 'test_wpa_positive_synthesis.py' -v
+work=$(mktemp -d)
+python scripts/wpa_institutional_synthesis.py --report "$work/r01.json"
+python scripts/wpa_positive_synthesis.py --synthesis "$work/r01.json" --report "$work/r02.json"
+```
+
+The second command preserves the full R01 output; a compact console summary is not accepted as a full report. The R02 adapter reads that report and derives maintenance opportunities. An explicitly supplied public-source JSON file can be passed as `--input`; use `--previous` for the previous R02 report and `--value` for a separately generated full Value Loop report. Output files must be new and outside the repository. Use only public data, never personal data, private correspondence, private case files, or secrets. Do not publish local reports automatically. Console output contains counts and digest, not candidate text.
+
+Input contract (illustrative template; replace placeholders with actual registered paths, exact hashes and exact text; not a factual record):
+
+```json
+{
+  "schema_version": 1,
+  "candidates": [
+    {
+      "id": "example-01",
+      "domain": "research",
+      "claim": "Operator-proposed factual claim",
+      "critical": true,
+      "review": "UNREVIEWED",
+      "evidence": [],
+      "response": {
+        "action": "Review a proposed constructive response",
+        "owner_role": "Editor",
+        "expected_outcome": "Document an evidence-based next step"
+      },
+      "scenario": {"unit": "completed exercises", "low": 1, "base": 3, "high": 5, "basis": "Illustrative assumption only"}
+    }
+  ]
+}
+```
+
+Evidence entries: `{"path":"registered/local/path","sha256":"64 lowercase hex characters","excerpt":"exact substring in source"}`. Review values: UNREVIEWED, SUPPORT_RECORDED, DISPUTE_RECORDED, REFUTATION_RECORDED. Records are supplied, never authenticated as reviewer actions. Optional impact: metric, unit, baseline, observed, target, direction (INCREASE or DECREASE), evidence. Optional feedback: lesson, evidence. Missing evidence is held and critical information stays visible. Do not infer facts from the illustrative template.
+
+## PP-12 acceptance and release
+
+- Mandate, user need, scope, evidence and architecture: documented here; owner-authorised development, not a public release.
+- Implementation: scripts/wpa_positive_synthesis.py; acceptance tests: scripts/test_wpa_positive_synthesis.py; existing CI runs the R01 and R02 chain.
+- Tests cover ranking, critical retention, missing/stale/forged evidence, source-domain spoofing, exact digest, governance drift, no auto release, scenario limits, impact nulls, nonclosure, deduplication, optional Value Loop and deterministic output. Exact-head CI results must be read separately; a test file is not a passed test.
+- Software runtime, external feed connection, browser UI, real-world impact evaluation, independent reviewer authentication, calibration and legal/commercial readiness are NOT VERIFIED / outside this candidate. Accessibility: no new UI. No personal profiling, data migration or new external dependency.
+- Human Gate: review the exact PR and actual CI before any merge; release requires separate authorisation. Rollback: revert this PR; R01 and its earlier source contract remain unchanged. No automatic activation or publication.
+
+Next gated phases: curated public-source Journal Live/Watch input mapping, prospective independent editorial benchmark (including critical and constructive controls), browser presentation and governed distribution, actual outcome measurement, and comparative originality research. This R02 is a working offline prototype, not a live social network or world-first claim.
