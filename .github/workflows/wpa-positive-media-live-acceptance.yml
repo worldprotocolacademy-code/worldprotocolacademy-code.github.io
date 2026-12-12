@@ -1,0 +1,25 @@
+name: WPA Positive Media Live Read Acceptance
+on:
+  pull_request:
+    paths:
+      - 'scripts/wpa_positive_media_validation.py'
+      - 'scripts/test_wpa_positive_media_validation.py'
+      - '.github/workflows/wpa-positive-media-live-acceptance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live-read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.x'
+      - name: Single fixed public Journal Live GET (read-only, no provider or publication)
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          python scripts/wpa_positive_media_validation.py --live --report "$work/media.json"
