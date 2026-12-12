@@ -142,3 +142,18 @@ test('operating mode requires one signed bounded packet; no raw finance or publi
  assert.equal(data.coverage[0].selected_chars,d.text.length);
  assert.match(f.calls[0][2].messages[0].content,/economic assumptions/);
 });
+
+test('WPA-AV-002: protected convert/analyze reject full video and audio even with a still frame; no model or scanner call',async()=>{
+ const f=fixture();
+ const q='Анализирај го видеото и дај ми ги главните поенти од истото, однапред многу ти благодарам, Со почит Петар';
+ for(const question of [q,'Analyse this video','Transcribe this audio recording']){
+  const r=await analyze(f,[],{question});assert.equal(r.status,415);assert.equal((await r.json()).error,'AUDIOVISUAL_ANALYSIS_UNSUPPORTED');
+  const form=new FormData();form.append('file',new File([png],'frame.png'));form.append('question',question);
+  const c=await f.worker.fetch(request('convert',form),f.env);assert.equal(c.status,415);assert.equal((await c.json()).error,'AUDIOVISUAL_ANALYSIS_UNSUPPORTED');
+ }
+ assert.equal(f.calls.length,0);
+ const frameQuestion='Analyse this frame from the video';
+ const doc=await convert(f,'frame.png',png,frameQuestion);
+ const r=await analyze(f,[doc],{question:frameQuestion});assert.equal(r.status,200);
+ assert.equal((await r.json()).coverage[0].method,'vision_observation_not_verified_ocr');
+});
