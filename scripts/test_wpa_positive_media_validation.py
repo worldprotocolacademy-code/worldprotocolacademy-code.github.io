@@ -7,6 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from wpa_institutional_synthesis import fingerprint
+from wpa_positive_synthesis import attach_media_report
 from wpa_positive_journal_input import evaluate as watch_evaluate, TOPICS, QUEUE
 from wpa_positive_media_validation import media_report, benchmark, outcomes, valid_url, LIVE, capture_live
 
@@ -79,6 +80,18 @@ class MediaValidationTests(unittest.TestCase):
         self.assertEqual(r["difference_percentage_points"],40)
         with self.assertRaises(ValueError):
             outcomes({"metric":"knowledge_correct","baseline":{"success":True,"eligible":5},"intervention":{"success":4,"eligible":5}})
+    def test_live_handoff_is_digest_bound_and_unranked(self):
+        core={"algorithm":"WPA_POSITIVE_SYNTHESIS_R02","authority":"HUMAN_GATE_HOLD","release_authorised":False,"candidates":[]}
+        core["report_sha256"]=fingerprint(core)
+        media=self.report()
+        out=attach_media_report(core,media)
+        self.assertEqual(out["candidates"],[])
+        self.assertEqual(out["journal_live_discovery"]["counts"]["retained"],2)
+        self.assertNotEqual(out["report_sha256"],core["report_sha256"])
+        media["rows"][0]["fact_verified"]=True
+        media.pop("report_sha256")
+        media["report_sha256"]=fingerprint(media)
+        with self.assertRaises(ValueError): attach_media_report(core,media)
     def test_watch_real_schema_stale_and_pair_mismatch(self):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td)
