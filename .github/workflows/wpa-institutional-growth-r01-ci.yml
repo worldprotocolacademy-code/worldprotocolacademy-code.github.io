@@ -1,0 +1,38 @@
+name: WPA Institutional Evidence Growth R01 CI
+on:
+  pull_request:
+    paths:
+      - 'wpa-global-institutions-master-list.html'
+      - 'wpa-global-institutional-evidence-programme.html'
+      - 'docs/WPA_INSTITUTIONAL_EVIDENCE_*'
+      - 'scripts/wpa_institutional_growth_r01.py'
+      - 'scripts/test_wpa_institutional_growth_r01.py'
+      - 'scripts/wpa-institutional-review-r01.js'
+      - 'scripts/test_wpa_institutional_review_r01.cjs'
+      - '.github/workflows/wpa-institutional-growth-r01-ci.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify archive pins and review-only educational campaign
+        run: python scripts/test_wpa_institutional_growth_r01.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: REV7 source-review structure, filtering and export regression
+        run: node --test scripts/test_wpa_institutional_review_r01.cjs
+      - name: Guard frozen evidence and canonical counts
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git diff --exit-code "$PR_BASE"...HEAD -- data/global-institutions/ MASTER-LIST-CANONICAL.md data/master-list-verification-status.json data/wpa-canonical-metrics-status.json
