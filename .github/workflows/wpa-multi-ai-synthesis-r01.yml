@@ -1,0 +1,24 @@
+name: WPA Multi-AI Evidence Synthesis R01
+on:
+  pull_request:
+    paths:
+      - 'multi-ai-command-center.html'
+      - 'multi-ai-command-center/**'
+      - 'tools/multi-ai-command-center/**'
+      - 'tools/virtual-sande/wpa-central-orchestrator.mjs'
+      - '.github/workflows/wpa-multi-ai-synthesis-r01.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check tools/multi-ai-command-center/app-r01.mjs
+      - run: node --test tools/multi-ai-command-center/synthesis-r01.test.mjs tools/virtual-sande/wpa-ai-council-phase3.test.mjs tools/virtual-sande/wpa-central-orchestrator.test.mjs
