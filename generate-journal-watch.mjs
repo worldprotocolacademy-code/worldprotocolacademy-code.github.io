@@ -1,6 +1,7 @@
 import fs from "fs/promises";
 import path from "path";
 import { createHash } from "node:crypto";
+import { TRIAGE_VERSION, triage, safeSource, dateEvidence, validateHealth } from "./scripts/journal-watch-triage-r01.mjs";
 
 const OUT = path.join(process.cwd(), "journal", "watch");
 const WATCH_ITEMS = path.join(process.cwd(), "tools", "wpa-watch", "items.json");
@@ -62,20 +63,6 @@ function textFor(item) {
   ].filter(Boolean).join(" ")).toLowerCase();
 }
 
-function classifyByContent(item, mappedDiscipline) {
-  const x = textFor(item);
-
-  // Academic infrastructure is a support track, not a sixth core WPA discipline.
-  if (/metadata|crossref|doaj|openalex|datacite|\bdoi\b|citation|scholarly|open access|research infrastructure|journal records|affiliation|\bpid\b|publishing practices|research integrity|research software|peer review|bibliometric/.test(x)) return "academic";
-  if (/\bdiplomatic protocol\b|\bprotocol\b|precedence|state visit|official visit|flag order|anthem|forms? of address|seating plan|credentials|ceremonial order|state ceremonial/.test(x)) return "protocol";
-  if (/cybersecurity|\bsecurity\b|armed conflict|weapon|deterrence|drone|trafficking|terror|violence|war zone|\bwar\b|military|disaster|emergency|epidemic|outbreak|earthquake|\bquake\b|human security|strategic stability/.test(x)) return "security";
-  if (/public relations|public communication|media relations|\bmedia\b|journalists?|\bnewsroom\b|\bpodcast\b|narrative|reputation|public information|\bcampaign\b|messaging|press freedom|public warning|crisis communication/.test(x)) return "pr";
-  if (/communicology|intercultural|nonverbal|persuasion|organizational communication|human communication|communication processes|linguistic|language gap/.test(x)) return "communicology";
-  if (/\bsummit\b|\bdiplomat|diplomacy|bilateral|multilateral|foreign minister|foreign ministry|\bambassador\b|recognition|sovereignty|ceasefire|sanctions|peace talks|un security council|\bnato\b|\beeas\b|\bosce\b|un general assembly|regional integration|international relations/.test(x)) return "diplomacy";
-
-  return canonicalDiscipline(mappedDiscipline);
-}
-
 function reviewReason(item) {
   const title = clean(item.title || "").toLowerCase();
   const source = clean(item.source || item.feedTitle || "").toLowerCase();
@@ -91,17 +78,9 @@ function reviewReason(item) {
   if (/\/organization\//i.test(link)) return "directory_or_organization_page";
   if (/^(january|february|march|april|may|june|july|august|september|october|november|december)$/i.test(title)) return "archive_or_navigation_page";
   if (/\b(days? off|office closure|will be closed|closed on the following days)\b/.test(x)) return "service_or_closure_notice";
-  if (/\b(consulting services|request for expressions? of interest|procurement|invitation to bid|tender notice|framework agreement\s+[–-]?\s*firms selection)\b/.test(x)) return "procurement_or_operational_notice";
+  if (/\b(consulting services|consultancy services|request for expressions? of interest|procurement|invitation to bid|tender notice|request for proposals|framework agreement\s+[–-]?\s*firms selection)\b/.test(x) || /\bRFP\b/i.test(title)) return "procurement_or_operational_notice";
   if (!source) return "missing_source_label";
   return null;
-}
-
-function sourceDate(item) {
-  const raw = item.isoDate || item.pubDate || item.published_at || item.date || null;
-  if (!raw) return null;
-  const d = new Date(raw);
-  if (Number.isNaN(d.getTime())) return null;
-  return d.toISOString().slice(0, 10);
 }
 
 function researchAngle(discipline) {
@@ -115,30 +94,37 @@ function researchAngle(discipline) {
 
 function makeTopic(item, map) {
   const mappedDiscipline = inferDiscipline(item.domain || "communicology", map);
-  const discipline = classifyByContent(item, mappedDiscipline);
+  const decision = triage(item);
+  const discipline = decision.proposed_discipline || mappedDiscipline;
   if (!ALLOWED_TRACKS.has(discipline)) throw new Error(`Unsupported Journal Watch discipline/support track: ${discipline}`);
   const articleType = inferArticleType(discipline, map);
   const title = clean(item.title || "Untitled public-source development");
-  const hold = reviewReason(item);
-  const published = sourceDate(item);
+  const date = dateEvidence(item.isoDate || item.pubDate || item.published_at || item.date || null);
+  const holds = [...new Set([reviewReason(item), decision.hold, date.hold].filter(Boolean))];
+  const hold = holds[0] || null;
 
   return {
     id: "JWT-" + createHash("sha256").update(String(item.link || item.id || `${item.source}|${title}`)).digest("hex").slice(0, 24),
     detected_at: new Date().toISOString(),
-    date: published,
-    date_basis: published ? "source_published" : "unknown",
+    date: date.date,
+    date_basis: date.date_basis,
     title,
     discipline,
     status: hold ? "classification_review" : "detected",
     source: item.source || item.feedTitle || "public RSS/Atom source",
-    source_url: item.link || null,
+    source_url: safeSource(item.link),
     summary: cleanSummary(item.summary || item.contentSnippet || item.content || "Detected public-source item. Manual summary required.").slice(0, 700),
-    article_type: articleType,
-    research_angle: researchAngle(discipline),
+    article_type: hold ? "Editorial screening required" : articleType,
+    research_angle: hold ? "Unresolved editorial candidate. Confirm disciplinary fit, source and date before framing a research question." : researchAngle(discipline),
     verification: hold
       ? `Manual classification review required (${hold}). Not an accepted article. Not peer reviewed.`
       : "Manual verification required. Not an accepted article. Not peer reviewed.",
     review_hold: hold || null,
+    review_reasons: holds,
+    proposed_discipline: decision.proposed_discipline,
+    matched_tracks: decision.matched_tracks,
+    classification_basis: decision.classification_basis,
+    editorial_triage_version: TRIAGE_VERSION,
     source_domain: item.source_domain || item.domain || null,
     watch_item_domain: item.domain || null,
     watch_classification_version: item.classification_version || null,
@@ -150,6 +136,7 @@ function makeTopic(item, map) {
 }
 
 function validateUpstream(status, items) {
+  validateHealth(status, items);
   const generated = new Date(status?.generated || "");
   if (Number.isNaN(generated.getTime())) throw new Error("WPA Watch status.generated is invalid");
   const ageHours = (Date.now() - generated.getTime()) / 3600000;
@@ -173,6 +160,7 @@ async function main() {
   let previous = [];
   try { previous = JSON.parse(await fs.readFile(path.join(OUT, "topics.json"), "utf8")); }
   catch (error) { if (error.code !== "ENOENT") throw error; }
+  if (!Array.isArray(previous)) throw new Error("Invalid previous topic snapshot");
   const previousByUrl = new Map(previous.map(t => [t.source_url, t]));
   const seen = new Set();
   const topics = items.map(item => makeTopic(item, map)).filter(topic => {
@@ -183,6 +171,7 @@ async function main() {
     return true;
   });
   if (!topics.length) throw new Error("Journal Watch refuses to publish an empty placeholder queue");
+  if (topics.length < MIN_ITEMS) throw new Error("Too few distinct candidates after deduplication");
 
   const generatedAt = new Date().toISOString();
   await fs.writeFile(path.join(OUT, "topics.json"), JSON.stringify(topics, null, 2), "utf8");
@@ -199,12 +188,16 @@ async function main() {
     status: "production_editorial_candidates",
     policy: "Topic candidates only. No automatic journal publication.",
     classification_version: CLASSIFICATION_VERSION,
+    editorial_triage_version: TRIAGE_VERSION,
     queue: topics.map(t => ({
       topic_id: t.id,
       stage: t.status === "classification_review" ? "classification_review" : (t.status === "detected" ? "detected_event" : "candidate_topic"),
       editorial_action: "manual_review_required",
       peer_review: "not_started",
-      review_hold: t.review_hold || null
+      review_hold: t.review_hold || null,
+      review_reasons: t.review_reasons,
+      proposed_discipline: t.proposed_discipline,
+      editorial_triage_version: TRIAGE_VERSION
     }))
   }, null, 2), "utf8");
 

@@ -73,7 +73,7 @@ jobs:
           const fs=require('fs');
           const upstream=JSON.parse(fs.readFileSync('tools/wpa-watch/status.json','utf8'));
           const queue=JSON.parse(fs.readFileSync('journal/watch/editorial-queue.json','utf8'));
-          const needed=queue.upstream_watch_generated!==upstream.generated || queue.classification_version!=='JW2.3';
+          const needed=queue.upstream_watch_generated!==upstream.generated || queue.classification_version!=='JW2.3' || queue.editorial_triage_version!=='JW-R01';
           fs.appendFileSync(process.env.GITHUB_OUTPUT, `needed=${needed}\n`);
           NODE
 
@@ -91,6 +91,8 @@ jobs:
           if(queue.schema_version!=='2.3'||queue.classification_version!=='JW2.3') throw new Error('Journal Watch output contract mismatch');
           if(!Array.isArray(queue.thematic_scope)||queue.thematic_scope.join(',')!=='protocol,diplomacy,public_relations,security,communicology') throw new Error('Journal Watch thematic scope mismatch');
           if(!Array.isArray(queue.support_tracks)||queue.support_tracks.join(',')!=='academic_infrastructure') throw new Error('Journal Watch support track mismatch');
+          if(queue.editorial_triage_version!=='JW-R01'||topics.some(t=>t.editorial_triage_version!=='JW-R01')) throw new Error('Journal Watch R01 triage missing');
+          if(queue.queue && topics.some((t,i)=>queue.queue[i]?.topic_id!==t.id || queue.queue[i]?.review_hold!==(t.review_hold||null))) throw new Error('Journal Watch topic identity or hold mismatch');
           if(queue.status!=='production_editorial_candidates') throw new Error('Journal Watch production status mismatch');
           if(!Array.isArray(queue.queue)||queue.queue.length!==topics.length) throw new Error('Journal Watch queue/topic count mismatch');
           if(queue.policy!=='Topic candidates only. No automatic journal publication.') throw new Error('Journal governance policy changed unexpectedly');
