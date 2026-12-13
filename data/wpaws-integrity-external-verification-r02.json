@@ -1,0 +1,103 @@
+{
+  "schema": "wpa-integrity-external-verification/2.0",
+  "version": "2.0.0-rc1",
+  "updated": "2026-12-04",
+  "status": "CANDIDATE_PENDING_RUNTIME_ACCEPTANCE",
+  "parent": "data/wpaws-academic-integrity-guardian.json",
+  "policy_dependencies": [
+    "data/wpa-preventive-source-compliance-gate.json",
+    "data/wpa-academic-quality-standard.json",
+    "institute-ethics-integrity.html",
+    "tools/academic-search-hub/wpa-final-v3.1/connectors.json"
+  ],
+  "runtime": "scripts/wpa_integrity_guardian.py",
+  "external_metadata": {
+    "enabled_by_default": false,
+    "explicit_public_doi_opt_in": true,
+    "providers": [
+      {
+        "id": "crossref",
+        "host": "api.crossref.org",
+        "path": "/works/",
+        "documentation": "https://www.crossref.org/documentation/retrieve-metadata/rest-api"
+      },
+      {
+        "id": "datacite",
+        "host": "api.datacite.org",
+        "path": "/dois/",
+        "documentation": "https://support.datacite.org/docs/api-get-doi"
+      }
+    ],
+    "fallback": "DataCite only after Crossref HTTP 404; neither registry is a complete corpus. Independent from WPA, not two independent witnesses to content.",
+    "maximum_references": 20,
+    "minimum_interval_seconds": 1.5,
+    "timeout_seconds": 7,
+    "maximum_response_bytes": 1048576,
+    "fields": [
+      "doi",
+      "title",
+      "published_year",
+      "optional_first_author_family"
+    ],
+    "fail_closed": [
+      "404 in both registries: unresolved, not fabricated",
+      "429/403: stop further network requests",
+      "timeout, invalid or mismatched record: incomplete",
+      "no live call: NOT_SEARCHED"
+    ]
+  },
+  "local_comparison": {
+    "maximum_sources": 12,
+    "maximum_bytes_each": 524288,
+    "maximum_tokens_each": 80000,
+    "exact_window_tokens": 12,
+    "maximum_match_candidates_per_source": 20,
+    "rights_and_source_identity": "reviewer-attested; hash-bound source file; no independent legal attestation",
+    "source_url_is_never_fetched": true,
+    "output": "offsets, token count, SHA-256, attribution review; no raw text excerpts",
+    "coverage": "SUPPLIED_SNAPSHOT_ONLY"
+  },
+  "reviewer_handoff": {
+    "external_reviewer_required_for_independent_academic_verdict": true,
+    "required_fields": [
+      "reviewer identity and independence",
+      "conflict-of-interest declaration",
+      "document and source snapshot SHA-256",
+      "source URL/version and page or section",
+      "right to compare",
+      "quotation/citation/context/self-reuse assessment",
+      "author response where appropriate",
+      "dated reviewer recommendation",
+      "human editor decision"
+    ],
+    "not_automated": [
+      "semantic matching",
+      "translated matching",
+      "plagiarism determination",
+      "whole-corpus clearance",
+      "independent source full-text retrieval",
+      "reviewer authentication"
+    ]
+  },
+  "boundary": {
+    "automatic_verdict": false,
+    "originality_percentage": false,
+    "manuscript_upload": false,
+    "paid_api_calls": false,
+    "automatic_ingestion": false,
+    "automatic_publication": false,
+    "human_gate_required": true,
+    "production_enabled": false
+  },
+  "integration": "Separate owner-run CLI candidate; existing Guardian current_runtime flags unchanged. Synthetic Synthesis Loop remains offline. WPA Academic Search Hub remains discovery-only for restricted providers. No new public collection endpoint or private data in repository.",
+  "local_workbench_candidate": {
+    "version": "1.0.0-rc1",
+    "status": "CANDIDATE_PENDING_USER_ACCEPTANCE",
+    "entrypoint": "scripts/wpa_integrity_workbench.py",
+    "documentation": "docs/WPA_INTEGRITY_WORKBENCH_R01.md",
+    "network_default": false,
+    "production_enabled": false,
+    "reviewer_authenticated": false,
+    "public_upload_endpoint": false
+  }
+}

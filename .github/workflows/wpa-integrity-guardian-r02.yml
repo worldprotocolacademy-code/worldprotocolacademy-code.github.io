@@ -1,0 +1,73 @@
+name: WPA Integrity Guardian R02 Acceptance
+on:
+  pull_request:
+    paths:
+      - 'scripts/wpa_integrity_guardian.py'
+      - 'scripts/test_wpa_integrity_guardian.py'
+      - 'scripts/wpa_integrity_workbench.py'
+      - 'scripts/test_wpa_integrity_workbench.py'
+      - 'docs/WPA_INTEGRITY_WORKBENCH_R01.md'
+      - 'data/wpaws-academic-integrity-guardian.json'
+      - 'data/wpaws-integrity-external-verification-r02.json'
+      - 'docs/WPA_INTEGRITY_GUARDIAN_R02.md'
+      - '.github/workflows/wpa-integrity-guardian-r02.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deterministic-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Verify local review and fail-closed metadata boundaries
+        run: |
+          python -m py_compile scripts/wpa_integrity_guardian.py
+          python -m unittest discover -s scripts -p test_wpa_integrity_guardian.py -v
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          parent = json.loads(Path('data/wpaws-academic-integrity-guardian.json').read_text())
+          contract = json.loads(Path(parent['external_verification_candidate']['contract']).read_text())
+          assert parent['current_runtime']['external_fulltext_similarity_adapter'] is False
+          assert parent['current_runtime']['wpa_corpus_similarity_adapter'] is False
+          assert parent['current_runtime']['cross_language_external_verification'] is False
+          assert parent['external_verification_candidate']['activates_current_runtime'] is False
+          assert contract['boundary']['production_enabled'] is False
+          assert contract['boundary']['automatic_verdict'] is False
+          assert contract['boundary']['human_gate_required'] is True
+          print('PASS governed candidate boundary')
+          PY
+  public-metadata-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Live official API acceptance (two fixed published DOI identifiers only)
+        run: python scripts/wpa_integrity_guardian.py public-probe
+  desktop-workbench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Real local Tk workbench and offline R02 subprocess acceptance
+        run: |
+          python -m py_compile scripts/wpa_integrity_workbench.py
+          python -c 'import tkinter'
+          command -v xvfb-run
+          xvfb-run -a python scripts/test_wpa_integrity_workbench.py
