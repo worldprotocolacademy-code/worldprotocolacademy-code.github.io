@@ -100,24 +100,32 @@ jobs:
               'open_access': False,
               'external_only': False,
               'source_verified': True,
+              'manually_approved': True,
+              'approved_by': 'Synthetic test reviewer',
+              'rights_reviewed': True,
+              'evidence_locator': 'Synthetic fixture record',
               'evidence_source_url': 'https://worldprotocolacademy.mk/evidence/test',
               'evidence_status': 'verified',
               'source_type': 'Official API',
           }
           allowed = engine.rag_gate(dict(base))
-          assert allowed['rag_include'] is True, allowed
+          assert allowed['review_candidate'] is True, allowed
+          assert allowed['rag_include'] is False, allowed
 
           unverified = dict(base, source_verified=False, open_access=False, manually_approved=False)
-          assert engine.rag_gate(unverified)['rag_include'] is False
+          assert engine.rag_gate(unverified)['review_candidate'] is False
 
           missing_evidence = dict(base, evidence_source_url=None, url=None, doi=None, evidence_status='missing')
-          assert engine.rag_gate(missing_evidence)['rag_include'] is False
+          assert engine.rag_gate(missing_evidence)['review_candidate'] is False
 
           external = dict(base, external_only=True)
-          assert engine.rag_gate(external)['rag_include'] is False
+          assert engine.rag_gate(external)['review_candidate'] is False
 
           supplementary = dict(base, source_type='Supplementary')
-          assert engine.rag_gate(supplementary)['rag_include'] is False
+          assert engine.rag_gate(supplementary)['review_candidate'] is False
+          for change in ({'evidence_status':''}, {'evidence_source_url':None}, {'source_database':'Google Scholar'}, {'source_verified':'true'}, {'rights_reviewed':False}, {'manually_approved':False}, {'evidence_locator':''}):
+              result=engine.rag_gate(dict(base,**change))
+              assert result['review_candidate'] is False and result['rag_include'] is False, result
           PY
 
       - name: Deterministic staging smoke tests
@@ -136,6 +144,17 @@ jobs:
           grep -F 'Do not automatically include weak-traceability records in Virtual Sande / RAG.' RAG_GATE_POLICY.md
           grep -F 'authority_score >= 60' RAG_GATE_POLICY.md
           grep -F 'traceability_score >= 50' RAG_GATE_POLICY.md
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: R01 evidence ledger and guard tests
+        working-directory: .
+        run: node --test tools/academic-search-hub/evidence-ledger-r01.test.cjs
+      - name: Reject unavailable automatic retrieval
+        run: |
+          if python wpa_harvester.py --query 'synthetic'; then exit 1; fi
+          if python wpa_harvester.py --full; then exit 1; fi
 
       - name: Diff hygiene
         working-directory: .
