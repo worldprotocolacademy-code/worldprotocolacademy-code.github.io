@@ -1,0 +1,30 @@
+name: WPA Sublimate Research Pack R01 CI
+on:
+  pull_request:
+    paths:
+      - 'wpa-sublimate-engine.html'
+      - 'scripts/build_wpa_sublimate_research_pack.py'
+      - 'scripts/test_wpa_sublimate_research_pack.py'
+      - 'docs/WPA_SUBLIMATE_RESEARCH_PACK_R01.md'
+      - '.github/workflows/wpa-sublimate-research-pack-r01-ci.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Offline synthesis and boundary tests
+        run: python scripts/test_wpa_sublimate_research_pack.py
+      - name: Guard production generation and data
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git diff --exit-code "$PR_BASE"...HEAD -- scripts/generate_wpa_institute_daily.py institute/daily/ data/institute-daily/ workers/ tools/journal-live-production-bridge/ .github/workflows/wpa-institute-daily-product.yml .github/workflows/deploy-wpa-sublimate.yml
