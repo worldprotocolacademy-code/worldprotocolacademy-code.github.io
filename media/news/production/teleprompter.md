@@ -1,59 +1,61 @@
-# WPA NEWS · Дневни вести — 2026-11-12
+# WPA NEWS · Дневни вести — 2026-12-02
 
 **Status:** SHORT_EDITION_READY_FOR_HUMAN_GATE__VOICE_VIDEO_RENDER_PENDING
-**Runtime estimate:** 4.1 min · 596 words
+**Runtime estimate:** 3.4 min · 490 words
+
+**Опфат на вклучени прилози:** протокол: нема вклучен прилог · дипломатија: 2 · односи со јавност: нема вклучен прилог · безбедност: 2 · комуникологија: нема вклучен прилог · вештачка интелигенција: 1
 
 ## Dual-host teleprompter
 
 **Дипломатка:** Добро утро. Ова е WPA NEWS — дневниот бриф на Светската академија за протокол.
 
-**Дипломат:** Ги следиме само петте WPA дисциплини: протокол, дипломатија, односи со јавност, безбедност и комуникологија.
+**Дипломат:** Ги следиме шесте WPA дисциплини: протокол, дипломатија, односи со јавноста, комуникологија, безбедност и вештачка интелигенција.
 
 **Дипломатка:** Сите прилози се засноваат на јавни извори. Изворните факти и WPA анализата се јасно одделени, а оригиналниот извор останува авторитативен за сопствените тврдења.
 
-**Дипломатка:** Главна тема. Според MFA Germany (Auswärtiges Amt), изворниот наслов е „Joint declaration following the G7 Foreign Ministers Meeting in Paris on 9 and 10 November 2026“. Во достапниот краток опис се наведува: We, the G7 Foreign Ministers representing Canada, France, Germany, Italy, Japan, the United Kingdom and the United States of America, along with the High Representative of the European Union, met under the 2026 French G7 Presidency in Paris, on 9 and 10 November 2026. Ukraine We reaffirmed our unwavering support to Ukrai…
+**Дипломатка:** Шведското Министерство за надворешни работи на 30 ноември соопшти дека министерот за надворешна трговија Бенјамин Дуса учествува на состанок на министрите за трговија на Европската унија во Брисел. На дневниот ред биле економската безбедност и трговските односи со Соединетите Американски Држави и со земјите од транспацифичкото трговско партнерство.
 
-_Source: MFA Germany (Auswärtiges Amt) · https://www.auswaertiges-amt.de/en/newsroom/news/2810400-2810400_
+_Source: Government of Sweden (incl. MFA) · https://www.government.se/press-releases/2026/11/benjamin-dousa-takes-part-in-meeting-of-eu-trade-ministers_
 
-**Дипломат:** WPA анализа — дипломатија: ги разграничуваме актерите, форматот, сигналите и евентуалните обврски, без изворното известување да се претвори во WPA институционална позиција.
+**Дипломат:** Од дипломатски аспект, изборот на темите ја покажува поврзаноста на трговската политика со економската безбедност. Соопштението ја опишува агендата, а за усвоените заклучоци е потребна посебна проверка на документите на Советот на Европската унија.
 
-_Source: MFA Germany (Auswärtiges Amt) · https://www.auswaertiges-amt.de/en/newsroom/news/2810400-2810400_
+_Source: Government of Sweden (incl. MFA) · https://www.government.se/press-releases/2026/11/benjamin-dousa-takes-part-in-meeting-of-eu-trade-ministers_
 
-**Дипломат:** Тема 2. Според BTA (Bulgarian Telegraph Agency), изворниот наслов е „Banat Bulgarians to Fund Monument to Prince Fruzhin in Romania“. Во достапниот краток опис се наведува: A monument to Prince Fruzhin (c. 1380 – c. 1460), a Bulgarian royal heir and military leader, will be unveiled in Lipova, Arad County, western Romania, next year, according to Gheorghe Nacov, the representative of the Bulgarian minority in the Romanian Parliament, who is also Honorary Consul of Bulgaria in Timisoara and chairman of the Union of Banat Bu…
+**Дипломат:** Агенцијата Анадолија на 1 декември објави дека Саудиска Арабија и Катар потпишале договор за одбранбена соработка, повикувајќи се на изјава на саудискиот министер за одбрана. Министрите разговарале за регионалната безбедност. Според агенцијата, условите на договорот не биле обелоденети.
 
-_Source: BTA (Bulgarian Telegraph Agency) · https://www.bta.bg/en/news/balkans/1245861-banat-bulgarians-to-fund-monument-to-prince-fruzhin-in-romania_
+_Source: Anadolu Agency · https://www.aa.com.tr/en/world/saudi-arabia-qatar-sign-defense-cooperation-agreement/4144662_
 
-**Дипломатка:** WPA анализа — дипломатија: ги разграничуваме актерите, форматот, сигналите и евентуалните обврски, без изворното известување да се претвори во WPA институционална позиција.
+**Дипломатка:** Јавното соопштување на договорот е сигнал за институционална координација. Без неговиот текст не можеме да утврдиме конкретни обврски, рокови или механизми за спроведување.
 
-_Source: BTA (Bulgarian Telegraph Agency) · https://www.bta.bg/en/news/balkans/1245861-banat-bulgarians-to-fund-monument-to-prince-fruzhin-in-romania_
+_Source: Anadolu Agency · https://www.aa.com.tr/en/world/saudi-arabia-qatar-sign-defense-cooperation-agreement/4144662_
 
-**Дипломатка:** Тема 3. Според Anadolu Agency, изворниот наслов е „UN Security Council's dysfunction is undermining international law: Crisis Group president“. Во достапниот краток опис се наведува: Comfort Ero says geopolitical rivalries, veto powers and lack of accountability are weakening the UN's ability to resolve conflicts, threatening its credibility and legitimacy
+**Дипломатка:** Британскиот институт за безбедност на вештачката интелигенција соопшти дека моделот Џи-Пи-Ти 6.2 Астра успешно ја завршил симулираната сајбер-проверка во сите дванаесет обиди. Најбрзиот обид траел пет часа и осумнаесет минути. Заштитните механизми биле исклучени, а почетната конфигурација овозможила поширок пристап од планираниот.
 
-_Source: Anadolu Agency · https://www.aa.com.tr/en/world/un-security-councils-dysfunction-is-undermining-international-law-crisis-group-president/4121611_
+_Source: Anadolu Agency · https://www.aa.com.tr/en/world/openais-gpt-62-astra-cracks-uks-toughest-cyber-test-in-just-5-hours/4144660_
 
-**Дипломат:** WPA анализа — безбедност: го разгледуваме само јавно потврдениот ризик, институционалниот одговор и комуникациските последици; ова не е оперативна или разузнавачка проценка.
+**Дипломат:** Резултатот е важен за процената на способностите на вештачката интелигенција, но не докажува исто однесување во јавната верзија на моделот. Потребни се независни проверки, ограничени овластувања и човечка одговорност при институционалната примена.
 
-_Source: Anadolu Agency · https://www.aa.com.tr/en/world/un-security-councils-dysfunction-is-undermining-international-law-crisis-group-president/4121611_
+_Source: Anadolu Agency · https://www.aa.com.tr/en/world/openais-gpt-62-astra-cracks-uks-toughest-cyber-test-in-just-5-hours/4144660_
 
-**Дипломат:** Тема 4. Според Anadolu Agency, изворниот наслов е „Turkish president meets Bosnia-Herzegovina leaders in Antalya“. Во достапниот краток опис се наведува: Talks at COP31 focused on bilateral ties, regional and global issues, Türkiye's support for Bosnia-Herzegovina's sovereignty and territorial integrity
+**Дипломат:** На 1 декември, турскиот претседател Реџеп Таип Ердоган прими акредитивни писма од новите амбасадори на Ангола, Пакистан, Камбоџа, Унгарија и Екваторијална Гвинеја. Одделните приеми се евидентирани во официјалниот регистар на вести на турското претседателство.
 
-_Source: Anadolu Agency · https://www.aa.com.tr/en/world/turkish-president-meets-bosnia-herzegovina-leaders-in-antalya/4121249_
+_Source: Anadolu Agency · https://www.aa.com.tr/en/turkiye/new-ambassadors-present-their-credentials-to-turkish-president-erdogan/4144632_
 
-**Дипломатка:** WPA анализа — дипломатија: ги разграничуваме актерите, форматот, сигналите и евентуалните обврски, без изворното известување да се претвори во WPA институционална позиција.
+**Дипломатка:** Предавањето акредитивни писма е формален чин на претставување на шефот на дипломатската мисија пред шефот на државата. Одделните приеми не се доказ за различен политички статус без дополнителна документација.
 
-_Source: Anadolu Agency · https://www.aa.com.tr/en/world/turkish-president-meets-bosnia-herzegovina-leaders-in-antalya/4121249_
+_Source: Anadolu Agency · https://www.aa.com.tr/en/turkiye/new-ambassadors-present-their-credentials-to-turkish-president-erdogan/4144632_
 
-**Дипломатка:** Тема 5. Според BTA (Bulgarian Telegraph Agency), изворниот наслов е „Rada Laykova Nominated for European Parliament Vice-President“. Во достапниот краток опис се наведува: Rada Laykova of Vazrazhdane/Europe of Sovereign Nations Group is among the two candidates for a new European Parliament Vice-President, according to the institution’s website. The other MEP standing for election is Tilly Metz of the Group of the Greens (Luxembourg). The vote will be held during the European Parliament’s plenary session in Brussels on Thu…
+**Дипломатка:** Издавачката куќа на Универзитетот во Оксфорд на 1 декември го прогласи зборот слопаганда за свој англиски збор на 2026 година. Со него се означува неквалитетна пропаганда создадена со генеративна вештачка интелигенција и распространета на интернет, особено преку социјалните мрежи.
 
-_Source: BTA (Bulgarian Telegraph Agency) · https://www.bta.bg/en/news/world/1244622-rada-laykova-nominated-for-european-parliament-vice-president_
+_Source: Deutsche Welle - Top Stories · https://www.dw.com/en/slopaganda-is-named-the-oxford-word-of-the-year-reflecting-ai-disinformation-fears-and-awareness/a-80106529?maca=en-rss-en-top-1022-rdf_
 
-**Дипломат:** WPA анализа — протокол: проверуваме официјално претставување, редослед, церемонијална постапка и видлив институционален поредок; заклучок се носи само по проверка на оригиналниот извор.
+**Дипломат:** Масовното создавање ваква содржина ја нагласува потребата од медиумска писменост и проверка на потеклото на пораките. Институциите треба да го разграничуваат автентичното известување од синтетичките и манипулативните содржини.
 
-_Source: BTA (Bulgarian Telegraph Agency) · https://www.bta.bg/en/news/world/1244622-rada-laykova-nominated-for-european-parliament-vice-president_
+_Source: Deutsche Welle - Top Stories · https://www.dw.com/en/slopaganda-is-named-the-oxford-word-of-the-year-reflecting-ai-disinformation-fears-and-awareness/a-80106529?maca=en-rss-en-top-1022-rdf_
 
-**Дипломатка:** Протоколарна минута. Денешна тема: Криза и протокол. Во криза протоколот не исчезнува — тој станува уште поважен затоа што луѓето бараат стабилност во формата кога содржината е несигурна.
+**Дипломатка:** Протоколарна минута. Денешна тема: Тостови. Тостот е кратка форма со долги последици — секој збор во него се памети подолго од настанот.
 
-**Дипломат:** Типична грешка за вежба: отфрлање на протоколарните чекори во итност, што дополнително ја зголемува перцепцијата на хаос. Ова е генерички образовен пример, не тврдење за конкретен настан или лице.
+**Дипломат:** Типична грешка за вежба: тост кој спомнува чувствителна политичка тема без претходна проверка со домаќинскиот тим. Ова е генерички образовен пример, не тврдење за конкретен настан или лице.
 
 **Дипломатка:** За секоја тема, оригиналните извори се дел од provenance пакетот. WPA не користи непотврдена визуелна содржина како документарен доказ.
 
@@ -63,27 +65,27 @@ _Source: BTA (Bulgarian Telegraph Agency) · https://www.bta.bg/en/news/world/12
 
 ### SHORT-01 · Дипломатка
 
-**Hook:** Што значи ова за дипломатија?
+**Hook:** Шведското Министерство за надворешни работи на 30 ноември соопшти дека министерот за надворешна трговија Бенјамин Дуса учествува на состанок на министрите за трговија на Европската унија во Брисел
 
-Според MFA Germany (Auswärtiges Amt), изворниот наслов е „Joint declaration following the G7 Foreign Ministers Meeting in Paris on 9 and 10 November 2026“. Во достапниот краток опис се наведува: We, the G7 Foreign Ministers representing Canada, France, Germany, Italy, Japan, the United Kingdom and the United States of America, along with the High Representative of the European Union, met under the 2026 French G7 Presidency in Paris, on 9 and 10 November 2026. Ukraine We reaffirmed our unwavering support to Ukrai… WPA анализа — дипломатија: ги разграничуваме актерите, форматот, сигналите и евентуалните обврски, без изворното известување да се претвори во WPA институционална позиција. Оригиналниот извор е наведен во описот.
+Шведското Министерство за надворешни работи на 30 ноември соопшти дека министерот за надворешна трговија Бенјамин Дуса учествува на состанок на министрите за трговија на Европската унија во Брисел. На дневниот ред биле економската безбедност и трговските односи со Соединетите Американски Држави и со земјите од транспацифичкото трговско партнерство. Од дипломатски аспект, изборот на темите ја покажува поврзаноста на трговската политика со економската безбедност. Соопштението ја опишува агендата, а за усвоените заклучоци е потребна посебна проверка на документите на Советот на Европската унија.
 
-Source: https://www.auswaertiges-amt.de/en/newsroom/news/2810400-2810400
+Source: https://www.government.se/press-releases/2026/11/benjamin-dousa-takes-part-in-meeting-of-eu-trade-ministers
 
 ### SHORT-02 · Дипломат
 
-**Hook:** Што значи ова за дипломатија?
+**Hook:** Агенцијата Анадолија на 1 декември објави дека Саудиска Арабија и Катар потпишале договор за одбранбена соработка, повикувајќи се на изјава на саудискиот министер за одбрана
 
-Според BTA (Bulgarian Telegraph Agency), изворниот наслов е „Banat Bulgarians to Fund Monument to Prince Fruzhin in Romania“. Во достапниот краток опис се наведува: A monument to Prince Fruzhin (c. 1380 – c. 1460), a Bulgarian royal heir and military leader, will be unveiled in Lipova, Arad County, western Romania, next year, according to Gheorghe Nacov, the representative of the Bulgarian minority in the Romanian Parliament, who is also Honorary Consul of Bulgaria in Timisoara and chairman of the Union of Banat Bu… WPA анализа — дипломатија: ги разграничуваме актерите, форматот, сигналите и евентуалните обврски, без изворното известување да се претвори во WPA институционална позиција. Оригиналниот извор е наведен во описот.
+Агенцијата Анадолија на 1 декември објави дека Саудиска Арабија и Катар потпишале договор за одбранбена соработка, повикувајќи се на изјава на саудискиот министер за одбрана. Министрите разговарале за регионалната безбедност. Според агенцијата, условите на договорот не биле обелоденети. Јавното соопштување на договорот е сигнал за институционална координација. Без неговиот текст не можеме да утврдиме конкретни обврски, рокови или механизми за спроведување.
 
-Source: https://www.bta.bg/en/news/balkans/1245861-banat-bulgarians-to-fund-monument-to-prince-fruzhin-in-romania
+Source: https://www.aa.com.tr/en/world/saudi-arabia-qatar-sign-defense-cooperation-agreement/4144662
 
 ### SHORT-03 · Дипломатка
 
-**Hook:** Што значи ова за безбедност?
+**Hook:** Британскиот институт за безбедност на вештачката интелигенција соопшти дека моделот Џи-Пи-Ти 6.2 Астра успешно ја завршил симулираната сајбер-проверка во сите дванаесет обиди
 
-Според Anadolu Agency, изворниот наслов е „UN Security Council's dysfunction is undermining international law: Crisis Group president“. Во достапниот краток опис се наведува: Comfort Ero says geopolitical rivalries, veto powers and lack of accountability are weakening the UN's ability to resolve conflicts, threatening its credibility and legitimacy WPA анализа — безбедност: го разгледуваме само јавно потврдениот ризик, институционалниот одговор и комуникациските последици; ова не е оперативна или разузнавачка проценка. Оригиналниот извор е наведен во описот.
+Британскиот институт за безбедност на вештачката интелигенција соопшти дека моделот Џи-Пи-Ти 6.2 Астра успешно ја завршил симулираната сајбер-проверка во сите дванаесет обиди. Најбрзиот обид траел пет часа и осумнаесет минути. Заштитните механизми биле исклучени, а почетната конфигурација овозможила поширок пристап од планираниот. Резултатот е важен за процената на способностите на вештачката интелигенција, но не докажува исто однесување во јавната верзија на моделот. Потребни се независни проверки, ограничени овластувања и човечка одговорност при институционалната примена.
 
-Source: https://www.aa.com.tr/en/world/un-security-councils-dysfunction-is-undermining-international-law-crisis-group-president/4121611
+Source: https://www.aa.com.tr/en/world/openais-gpt-62-astra-cracks-uks-toughest-cyber-test-in-just-5-hours/4144660
 
 ## Human Gate
 
