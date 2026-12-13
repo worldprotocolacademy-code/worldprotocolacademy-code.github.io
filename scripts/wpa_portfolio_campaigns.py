@@ -141,13 +141,82 @@ def self_test():
     print("PASS portfolio coverage, unique IDs, source holds, bilingual copy, UTM links, cadence, unknown metrics and payment/publication gates")
     print(json.dumps({k:data[k] for k in ("total","metadata_review_candidates","blocked_for_metadata")},ensure_ascii=False))
 
+
+def tool_campaigns():
+    """Use the existing portfolio governance; scores are editorial proposals only."""
+    spec=json.loads((ROOT/"data/wpa-portfolio-tool-campaigns-r01.json").read_text(encoding="utf-8"))
+    weights=(30,25,20,15,10)
+    if spec.get("schema")!="wpa-portfolio-tool-campaigns/1.0" or tuple(spec["weights"])!=weights:
+        raise ValueError("Unexpected tool campaign schema")
+    rows=[]; ids=set()
+    for r in spec["rows"]:
+        cid,path,ch=r["id"],r["path"],r["channel"]
+        if not re.fullmatch(r"WPA-TOOL-[A-Z]+",cid) or cid in ids or ch not in CHANNELS:
+            raise ValueError("Invalid or duplicate tool campaign")
+        ids.add(cid)
+        if not re.fullmatch(r"/[a-zA-Z0-9/_-]+(?:\.html)?",path) or ".." in path:
+            raise ValueError("Invalid local destination")
+        target=ROOT/path.lstrip("/")
+        if path.endswith("/"):target=target/"index.html"
+        if not target.is_file():raise ValueError("Missing local route: "+path)
+        scores=r["scores"]
+        if len(scores)!=5 or not all(type(n) is int and 0<=n<=5 for n in scores):
+            raise ValueError("Invalid campaign scores")
+        if not all(isinstance(r[k],str) and r[k].strip() for k in ("mk","en","audience","vertical")):
+            raise ValueError("Incomplete campaign")
+        url="https://worldprotocolacademy.mk"+path
+        link=url+"?"+urlencode({"utm_source":ch,"utm_medium":"organic_social","utm_campaign":"wpa_portfolio_tools_r01","utm_content":cid.lower()})
+        rows.append({"campaign_id":cid,"vertical":r["vertical"],"audience_proposal":r["audience"],
+            "channel":ch,"canonical_url":url,"destination_basis":"LOCAL_ROUTE_PRESENT_LIVE_UNVERIFIED",
+            "score":sum(n*w for n,w in zip(scores,weights))/5,
+            "score_basis":"EDITORIAL_ESTIMATE_NOT_MEASURED_DEMAND",
+            "status":"HUMAN_GATE_HOLD","draft":{"mk":r["mk"],"en":r["en"],"links_by_channel":{ch:link}},
+            "commercial_route":{"status":"NO_APPROVED_OFFER","purchase_url":None},
+            "human_gate":{"source_text_verified":False,"rights_verified":False,"copy_approved":False,"external_publish_approved":False,"payment_approved":False},
+            "metrics":{"impressions":None,"clicks":None,"landing_visits":None,"downloads":None,"enquiries":None,"paid_orders":None,"refunds":None,"net_revenue":None},
+            "automatic_publishing":False,"automatic_outreach":False,"paid_spend_usd":0,"suggested_wave":None})
+    return sorted(rows,key=lambda r:(-r["score"],r["campaign_id"]))
+
+def build_with_tools():
+    payload=build()
+    tools=tool_campaigns()
+    if set(r["campaign_id"] for r in tools)&set(r["campaign_id"] for r in payload["campaigns"]):
+        raise ValueError("Campaign ID overlap")
+    # Preserve the original bibliography sequence; no extra posting waves or schedule.
+    payload["tool_campaigns"]=tools
+    payload["tool_campaign_count"]=len(tools)
+    payload["tool_campaign_policy"]="Review-only tool candidates, separate from bibliography totals and wave proposals; one shared portfolio planner, no activation."
+    return payload
+
+def tool_self_test():
+    d=build_with_tools()
+    rows=d["tool_campaigns"]
+    assert len(rows)==7 and d["tool_campaign_count"]==7
+    assert rows==tool_campaigns()
+    assert rows[0]["campaign_id"]=="WPA-TOOL-PM"
+    assert len({r["campaign_id"] for r in rows})==7
+    for r in rows:
+        assert r["status"]=="HUMAN_GATE_HOLD"
+        assert all(v is False for v in r["human_gate"].values())
+        assert all(v is None for v in r["metrics"].values())
+        assert r["commercial_route"]["purchase_url"] is None
+        assert r["suggested_wave"] is None
+        assert r["paid_spend_usd"]==0 and not r["automatic_publishing"] and not r["automatic_outreach"]
+        assert r["draft"]["mk"] and r["draft"]["en"]
+    print("PASS central tool campaign extension: 7 bilingual review-only rows")
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--output",type=Path)
     p.add_argument("--self-test",action="store_true")
+    p.add_argument("--include-tools",action="store_true",help="Include review-only tool campaigns alongside the bibliography")
     args=p.parse_args()
-    if args.self_test:self_test();return
-    payload=json.dumps(build(),ensure_ascii=False,indent=2)+"\n"
+    if args.self_test:
+        self_test()
+        tool_self_test()
+        return
+    payload=json.dumps(build_with_tools() if args.include_tools else build(),ensure_ascii=False,indent=2)+"\n"
     if args.output:
         with args.output.open("x",encoding="utf-8") as f:f.write(payload)
     else:print(payload,end="")

@@ -1,0 +1,37 @@
+name: WPA Protocolometry Connector and Portfolio R01 CI
+on:
+  pull_request:
+    paths:
+      - 'protocolometry-center.html'
+      - 'scripts/protocolometry-connector-r01.js'
+      - 'scripts/test_protocolometry_connector_r01.cjs'
+      - 'scripts/wpa_portfolio_campaigns.py'
+      - 'data/wpa-portfolio-tool-campaigns-r01.json'
+      - 'docs/WPA_PROTOCOLOMETRY_PORTFOLIO_R01.md'
+      - '.github/workflows/wpa-protocolometry-portfolio-r01-ci.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Connector and portfolio review regression
+        run: |
+          node --test scripts/test_protocolometry_connector_r01.cjs
+          python scripts/wpa_portfolio_campaigns.py --self-test
+      - name: Protect methodology, evidence and Worker
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git diff --exit-code "$PR_BASE"...HEAD -- data/institute-index/ data/global-institutions/ data/institute-index-methodology-candidate.json MASTER-LIST-CANONICAL.md tools/virtual-sande/wpa-protocol-bot-v35-protocolometry-connector.mjs workers/ tools/wpa-watch/status.json journal/watch/editorial-queue.json

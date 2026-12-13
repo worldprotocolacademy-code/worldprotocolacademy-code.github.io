@@ -240,6 +240,7 @@ footer{
 </style>
 <script defer src="/scripts/wpa-performance.js?v=20260909-3"></script>
 <script defer src="/scripts/virtual-sande-connected-vessels.js?v=20260718-1"></script>
+<script src="/scripts/protocolometry-connector-r01.js"></script>
 </head>
 
 <body>
@@ -354,11 +355,11 @@ footer{
         <div class="metric"><div class="num" id="watchCount">—</div><div class="label">WPA Watch items</div></div>
         <div class="metric"><div class="num" id="topicCount">—</div><div class="label">Journal topics</div></div>
         <div class="metric"><div class="num" id="queueCount">—</div><div class="label">Editorial queue</div></div>
-        <div class="metric"><div class="num" id="sourceCount">—</div><div class="label">Live sources</div></div>
+        <div class="metric"><div class="num" id="sourceCount">—</div><div class="label">Worker-reported sources</div></div>
       </div>
 
       <div class="status-panel">
-        <p id="liveStatus" class="small">Preparing connector check…</p>
+        <p id="liveStatus" class="small" role="status" aria-live="polite">Preparing connector check…</p>
         <div class="status-row" id="endpointStatus">
           <span class="status-chip warn">Waiting for check</span>
         </div>
@@ -371,6 +372,7 @@ footer{
         <button class="btn secondary" type="button" id="downloadDigestBtn">Download digest JSON</button>
       </div>
 
+      <div class="status-panel" aria-labelledby="pmSnapshotTitle"><h4 id="pmSnapshotTitle">Датиран snapshot / Dated snapshot (not live)</h4><p id="pmSnapshotStatus" class="small" role="status" aria-live="polite">Not loaded.</p><p class="small">Snapshot counts are upstream-reported metadata, not independently verified current sources. The main metrics describe the Worker response only.</p></div>
       <details>
         <summary class="btn secondary" style="width:max-content;cursor:pointer;">Show diagnostic JSON</summary>
         <pre id="digestPreview">No digest loaded yet.</pre>
@@ -452,197 +454,75 @@ footer{
 
 <script>
 (function(){
-  const WORKER_BASE = "https://protocol-bot-workerjs.worldprotocolacademy.workers.dev";
-  const LIVE_ENDPOINT = WORKER_BASE + "/protocolometry/live";
-  const HEALTH_ENDPOINT = WORKER_BASE + "/health";
-  const TIMEOUT_MS = 7000;
-
-  let lastDigest = null;
-  let lastDigestMode = "none";
-
-  const fallbackDigest = {
-    mode: "safe-fallback-preview",
-    generated_at: "static fallback — not live",
-    live: {
-      wpa_watch_count: "—",
-      journal_topic_count: "—",
-      editorial_queue_count: "—",
-      wpa_watch_status: {
-        sources_live: "—",
-        sources_total: "—"
-      }
-    },
-    governance: {
-      public_source_only: true,
-      human_review_required: true,
-      note: "Fallback numbers are a safe preview when the live Worker endpoint is unavailable. They must not be cited as live data."
-    }
-  };
-
-  const qs = (id) => document.getElementById(id);
-  const setText = (id, value) => { const el = qs(id); if (el) el.textContent = value; };
-
-  function timeoutSignal(ms){
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), ms);
-    return { signal: controller.signal, cancel: () => clearTimeout(timer) };
-  }
-
-  function normalizeDigest(data){
-    const live = data && data.live ? data.live : data || {};
-    const status = live.wpa_watch_status || live.status || {};
-    return {
-      generated_at: data.generated_at || data.generatedAt || live.generated_at || "unknown",
-      live: {
-        wpa_watch_count: live.wpa_watch_count ?? live.watch_count ?? live.watchItems ?? "—",
-        journal_topic_count: live.journal_topic_count ?? live.topic_count ?? live.journalTopics ?? "—",
-        editorial_queue_count: live.editorial_queue_count ?? live.queue_count ?? live.editorialQueue ?? "—",
-        wpa_watch_status: {
-          sources_live: status.sources_live ?? status.live_sources ?? live.sources_live ?? "—",
-          sources_total: status.sources_total ?? status.total_sources ?? live.sources_total ?? "—"
-        }
-      }
-    };
-  }
-
-  function renderDigest(digest, mode){
-    const normalized = normalizeDigest(digest);
-    const live = normalized.live;
-    const status = live.wpa_watch_status || {};
-
-    lastDigest = normalized;
-    lastDigestMode = mode;
-
-    setText("watchCount", live.wpa_watch_count ?? "—");
-    setText("topicCount", live.journal_topic_count ?? "—");
-    setText("queueCount", live.editorial_queue_count ?? "—");
-    setText("sourceCount", status.sources_live ?? "—");
-
-    const st = qs("liveStatus");
-    if (st) {
-      if (mode === "live") {
-        st.innerHTML = '<span class="status-ok">Live connector active.</span> Generated: ' + normalized.generated_at + '. Sources live: ' + (status.sources_live ?? "—") + ' / ' + (status.sources_total ?? "—") + '.';
-      } else {
-        st.innerHTML = '<span class="status-warn">Safe fallback preview active.</span> Live endpoint is not being treated as current data. Manual verification required.';
-      }
-    }
-
-    const preview = qs("digestPreview");
-    if (preview) preview.textContent = JSON.stringify({ mode, digest: normalized }, null, 2);
-  }
-
+  const WORKER_BASE="https://protocol-bot-workerjs.worldprotocolacademy.workers.dev";
+  const LIVE_ENDPOINT=WORKER_BASE+"/protocolometry/live";
+  const qs=id=>document.getElementById(id);
+  const setText=(id,v)=>{const e=qs(id);if(e)e.textContent=String(v??"—");};
+  const fallbackCounts=Object.freeze({wpa_watch_count: "—",journal_topic_count: "—",editorial_queue_count: "—",sources_live: "—"});
+  let serial=0,controller=null,state={mode:"NOT_LOADED",worker:null,snapshot:null,workerError:null,snapshotError:null};
   function renderEndpointStatus(items){
-    const holder = qs("endpointStatus");
-    if (!holder) return;
-    holder.innerHTML = items.map((item) => '<span class="status-chip ' + item.kind + '">' + item.label + '</span>').join("");
-  }
-
-  async function fetchJson(url){
-    const t = timeoutSignal(TIMEOUT_MS);
-    try {
-      const response = await fetch(url, { headers: { "Accept": "application/json" }, signal: t.signal });
-      if (!response.ok) throw new Error("HTTP " + response.status);
-      return await response.json();
-    } finally {
-      t.cancel();
+    const holder=qs("endpointStatus");holder.replaceChildren();
+    for(const item of items){
+      const chip=document.createElement("span");
+      chip.className="status-chip "+(["ok","warn","danger"].includes(item.kind)?item.kind:"warn");
+      chip.textContent=item.label;holder.appendChild(chip);
     }
   }
-
+  function payload(){
+    return {schema:"wpa-protocolometry-digest-review/1.0",exported_at:new Date().toISOString(),...state,
+      governance:{public_source_only:true,human_review_required:true,not_intelligence_service:true,not_automatic_publication:true,current_source_verification:false}};
+  }
+  function render(){
+    const w=state.worker,s=state.snapshot,accepted=state.mode==="WORKER_RESPONSE_UNVERIFIED"&&w;
+    setText("watchCount",accepted?w.watch:fallbackCounts.wpa_watch_count);setText("topicCount",accepted?w.topics:fallbackCounts.journal_topic_count);
+    setText("queueCount",accepted?w.queue:fallbackCounts.editorial_queue_count);setText("sourceCount",accepted?w.sources:fallbackCounts.sources_live);
+    setText("liveStatus",accepted?"Worker response received · "+w.generatedAt+" · upstream freshness not established; counts are reported, not verified.":state.mode==="CHECKING"?"Checking connector and dated snapshot…":"Safe fallback preview active. No current Worker counts asserted.");
+    setText("pmSnapshotStatus",s?"Watch: "+s.watchGeneratedAt+" · Queue: "+s.queueGeneratedAt+" · "+s.freshness+" · reported Watch items: "+s.watch+" · queue entries: "+s.queue+" · sources: "+s.sources+"/"+s.total+". No topic total inferred.":state.snapshotError?"Snapshot unavailable or inconsistent: "+state.snapshotError:"Snapshot not loaded.");
+    renderEndpointStatus([{kind:accepted?"ok":"warn",label:accepted?"Worker JSON accepted; source freshness unverified":state.mode},{kind:"warn",label:"Human review required"},...(state.workerError?[{kind:"danger",label:state.workerError}]:[])]);
+    setText("digestPreview",JSON.stringify(payload(),null,2));
+  }
+  async function fetchJson(url,signal){
+    const response=await fetch(url,{headers:{"Accept":"application/json"},signal,cache:"no-store",credentials:"omit",redirect:"error"});
+    if(!response.ok)throw Error("HTTP "+response.status);
+    const raw=await response.text();
+    if(raw.length>2*1024*1024)throw Error("RESPONSE_LIMIT");
+    return JSON.parse(raw);
+  }
   async function refreshDigest(){
-    renderEndpointStatus([{ kind:"warn", label:"Checking live endpoint…" }]);
-    const st = qs("liveStatus");
-    if (st) st.innerHTML = '<span class="status-warn">Checking live digest…</span>';
-
-    try {
-      const data = await fetchJson(LIVE_ENDPOINT);
-      renderDigest(data, "live");
-      renderEndpointStatus([
-        { kind:"ok", label:"/protocolometry/live OK" },
-        { kind:"ok", label:"JSON parsed" },
-        { kind:"warn", label:"Human review still required" }
+    const run=++serial;
+    if(controller)controller.abort();
+    controller=new AbortController();
+    const c=controller,timer=setTimeout(()=>c.abort(),8000);
+    state={mode:"CHECKING",worker:null,snapshot:null,workerError:null,snapshotError:null};render();
+    try{
+      const results=await Promise.allSettled([
+        fetchJson(LIVE_ENDPOINT,c.signal).then(p=>WPAPMConnectorR01.workerResponse(p)),
+        Promise.all([fetchJson("/tools/wpa-watch/status.json",c.signal),fetchJson("/journal/watch/editorial-queue.json",c.signal)]).then(([w,q])=>WPAPMConnectorR01.snapshot(w,q))
       ]);
-    } catch (error) {
-      renderDigest(fallbackDigest, "safe-fallback");
-      renderEndpointStatus([
-        { kind:"danger", label:"Live fetch unavailable" },
-        { kind:"warn", label:String(error.message || error) },
-        { kind:"ok", label:"Safe fallback loaded" }
-      ]);
-    }
+      if(run!==serial)return;
+      const [w,s]=results;
+      const worker=w.status==="fulfilled"?w.value:null;
+      state={mode:worker?.responseFreshness==="WITHIN_24H"?"WORKER_RESPONSE_UNVERIFIED":"SAFE_FALLBACK",worker,
+        snapshot:s.status==="fulfilled"?s.value:null,
+        workerError:w.status==="rejected"?String(w.reason?.message||"Worker unavailable").slice(0,200):worker.responseFreshness==="OLDER_THAN_24H"?"Worker response older than 24 hours":null,
+        snapshotError:s.status==="rejected"?String(s.reason?.message||"Snapshot unavailable").slice(0,200):null};render();
+    }finally{clearTimeout(timer);}
   }
-
-  async function checkHealth(){
-    try {
-      await fetchJson(HEALTH_ENDPOINT);
-      return true;
-    } catch (error) {
-      return false;
-    }
+  async function copyDigest(){
+    const text=JSON.stringify(payload(),null,2);
+    try{if(!navigator.clipboard?.writeText)throw Error("Clipboard unavailable");await navigator.clipboard.writeText(text);}
+    catch(e){window.prompt("Copy diagnostic review / Копирај:",text);}
   }
-
-  function copyDigest(){
-    const live = lastDigest && lastDigest.live ? lastDigest.live : normalizeDigest(fallbackDigest).live;
-    const status = live.wpa_watch_status || {};
-    const text = [
-      "WPA Protocolometry Digest",
-      "Mode: " + lastDigestMode,
-      "WPA Watch items: " + (live.wpa_watch_count ?? "—"),
-      "Journal topics: " + (live.journal_topic_count ?? "—"),
-      "Editorial queue: " + (live.editorial_queue_count ?? "—"),
-      "Sources live: " + (status.sources_live ?? "—") + " / " + (status.sources_total ?? "—"),
-      "Public-source only. Human review required."
-    ].join("\n");
-
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(() => alert("Digest summary copied."));
-    } else {
-      prompt("Copy digest summary:", text);
-    }
-  }
-
   function downloadDigest(){
-    const payload = {
-      exported_at: new Date().toISOString(),
-      mode: lastDigestMode,
-      digest: lastDigest || normalizeDigest(fallbackDigest),
-      governance: {
-        public_source_only: true,
-        human_review_required: true,
-        not_intelligence_service: true,
-        not_automatic_publication: true
-      }
-    };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "wpa-protocolometry-digest.json";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    const u=URL.createObjectURL(new Blob([JSON.stringify(payload(),null,2)],{type:"application/json"}));
+    const a=document.createElement("a");a.href=u;a.download="wpa-protocolometry-digest-review-r01.json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);
   }
-
-  document.addEventListener("DOMContentLoaded", async () => {
-    const refreshBtn = qs("refreshDigestBtn");
-    const fallbackBtn = qs("fallbackDigestBtn");
-    const copyBtn = qs("copyDigestBtn");
-    const downloadBtn = qs("downloadDigestBtn");
-
-    if (refreshBtn) refreshBtn.addEventListener("click", refreshDigest);
-    if (fallbackBtn) fallbackBtn.addEventListener("click", () => {
-      renderDigest(fallbackDigest, "safe-fallback");
-      renderEndpointStatus([{ kind:"ok", label:"Safe fallback loaded" }, { kind:"warn", label:"Not live data" }]);
-    });
-    if (copyBtn) copyBtn.addEventListener("click", copyDigest);
-    if (downloadBtn) downloadBtn.addEventListener("click", downloadDigest);
-
-    renderDigest(fallbackDigest, "safe-fallback");
-    const healthy = await checkHealth();
-    if (healthy) {
-      renderEndpointStatus([{ kind:"ok", label:"Worker health OK" }, { kind:"warn", label:"Loading live digest…" }]);
-    }
-    refreshDigest();
+  document.addEventListener("DOMContentLoaded",()=>{
+    qs("refreshDigestBtn").addEventListener("click",refreshDigest);
+    qs("fallbackDigestBtn").addEventListener("click",()=>{serial++;if(controller)controller.abort();state={...state,mode:"SAFE_FALLBACK",worker:null,workerError:null};render();});
+    qs("copyDigestBtn").addEventListener("click",copyDigest);
+    qs("downloadDigestBtn").addEventListener("click",downloadDigest);
+    render();refreshDigest();
   });
 })();
 </script>
