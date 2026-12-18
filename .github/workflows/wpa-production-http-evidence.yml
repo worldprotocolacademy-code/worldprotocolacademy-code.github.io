@@ -30,7 +30,7 @@ jobs:
         run: python scripts/audit_wpa_production_http.py --critical-routes --require-worker-cors --timeout 8
       - name: Upload immutable HTTP evidence (even if a route fails)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: wpa-production-http-security-evidence
           path: qa-output/production-http/report.json
