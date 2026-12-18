@@ -16,6 +16,7 @@ on:
       - 'scripts/wpa_news_release.py'
       - 'scripts/wpa_news_editorial_qc.py'
       - 'scripts/wpa_news_captions.py'
+      - 'scripts/wpa_protocol_tv_review.py'
       - 'scripts/publish_protected_main.sh'
       - 'media/news/app.js'
       - 'media/news/index.html'
@@ -56,10 +57,12 @@ on:
       - 'scripts/wpa_news_release.py'
       - 'scripts/wpa_news_editorial_qc.py'
       - 'scripts/wpa_news_captions.py'
+      - 'scripts/wpa_protocol_tv_review.py'
       - 'scripts/publish_protected_main.sh'
       - 'tests/test_wpa_news_release.py'
       - 'tests/test_wpa_news_editorial_qc.py'
       - 'tests/test_wpa_news_captions.py'
+      - 'tests/test_wpa_protocol_tv_review.py'
       - 'tests/wpa-news-web.test.cjs'
       - 'tests/test_wpa_protected_publisher.py'
       - 'media/**'
@@ -92,10 +95,11 @@ jobs:
         run: |
           set -euo pipefail
           bash -n scripts/publish_protected_main.sh
-          python -m py_compile scripts/generate_wpa_media_programmes.py scripts/materialize_wpa_news_web.py scripts/wpa_news_release.py scripts/wpa_news_editorial_qc.py scripts/wpa_news_captions.py
+          python -m py_compile scripts/generate_wpa_media_programmes.py scripts/materialize_wpa_news_web.py scripts/wpa_news_release.py scripts/wpa_news_editorial_qc.py scripts/wpa_news_captions.py scripts/wpa_protocol_tv_review.py
           python -m unittest discover -s tests -p test_wpa_news_release.py -v
           python -m unittest discover -s tests -p test_wpa_news_editorial_qc.py -v
           python -m unittest discover -s tests -p test_wpa_news_captions.py -v
+          python -m unittest discover -s tests -p test_wpa_protocol_tv_review.py -v
           python -m unittest discover -s tests -p test_wpa_protected_publisher.py -v
           node --test tests/wpa-news-web.test.cjs tests/wpa-media-scope.test.cjs
           node --check media/app.js
@@ -261,8 +265,18 @@ jobs:
           python scripts/wpa_news_release.py verify-web wpa-media-output/web
 
       - name: Record editorial findings before archiving
+        id: editorial_findings
         if: ${{ steps.mode.outputs.value == 'daily' || steps.mode.outputs.value == 'all' }}
-        run: python scripts/wpa_news_editorial_qc.py audit --web wpa-media-output/web --report wpa-media-output/editorial-report.json --report-only
+        run: |
+          set -euo pipefail
+          python scripts/wpa_news_editorial_qc.py audit --web wpa-media-output/web --report wpa-media-output/editorial-report.json --report-only
+          result="$(python -c 'import json; from pathlib import Path; print(json.loads(Path("wpa-media-output/editorial-report.json").read_text())["status"])')"
+          case "$result" in
+            PREFLIGHT_PASS) echo 'prepare=true' >> "$GITHUB_OUTPUT" ;;
+            REVISE) echo 'prepare=false' >> "$GITHUB_OUTPUT"
+              echo 'Editorial revision needed. Archive only; no review branch or web publication.' >> "$GITHUB_STEP_SUMMARY" ;;
+            *) echo "Unexpected editorial result: $result" >&2; exit 1 ;;
+          esac
 
       - name: Archive draft and editorial findings
         if: ${{ !cancelled() && steps.mode.outputs.value != 'skip' && steps.mode.outputs.value != '' }}
@@ -274,7 +288,7 @@ jobs:
           retention-days: 90
 
       - name: Prepare protected WPA NEWS review without automatic merge
-        if: ${{ steps.mode.outputs.value == 'daily' || steps.mode.outputs.value == 'all' }}
+        if: ${{ steps.editorial_findings.outputs.prepare == 'true' }}
         env:
           GH_TOKEN: ${{ secrets.WPA_AUTOMATION_TOKEN || github.token }}
           PUBLISH_BRANCH_PREFIX: wpa-news-daily
