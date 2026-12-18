@@ -225,6 +225,7 @@ def daily_coverage(pack):
 
 
 def build_daily_pack(product, programmes, presenters, minutes, audio, now):
+    from wpa_news_release import edition_timing
     local = now.astimezone(SKOPJE)
     cfg = programmes["programmes"]["wpa_news_daily"]
     pm = presenter_meta(presenters)
@@ -241,7 +242,7 @@ def build_daily_pack(product, programmes, presenters, minutes, audio, now):
     if not selected:
         raise RuntimeError("No broadcast-fit WPA NEWS items passed the domain relevance gate.")
     lines = [
-        line(female, "Добро утро. Ова е WPA NEWS — дневниот бриф на Светската академија за протокол."),
+        line(female, "Добредојдовте. Ова е WPA NEWS — дневниот бриф на Светската академија за протокол."),
         line(male, "Ги следиме шесте WPA дисциплини: протокол, дипломатија, односи со јавноста, комуникологија, безбедност и вештачка интелигенција."),
         line(female, "Сите прилози се засноваат на јавни извори. Изворните факти и WPA анализата се јасно одделени, а оригиналниот извор останува авторитативен за сопствените тврдења.")
     ]
@@ -262,9 +263,7 @@ def build_daily_pack(product, programmes, presenters, minutes, audio, now):
     ]
 
     runtime, wc = runtime_minutes(lines)
-    status = "READY_FOR_HUMAN_GATE__VOICE_VIDEO_RENDER_PENDING"
-    if runtime < cfg["target_runtime_minutes"][0]:
-        status = "SHORT_EDITION_READY_FOR_HUMAN_GATE__VOICE_VIDEO_RENDER_PENDING"
+    status = "EDITORIAL_HOLD__SOURCE_REVIEW_REQUIRED"
 
     shorts = []
     for i, item in enumerate(selected[:3], 1):
@@ -287,6 +286,7 @@ def build_daily_pack(product, programmes, presenters, minutes, audio, now):
         "programme_id":cfg["programme_id"],
         "title":cfg["title_mk"],
         "status":status,
+        "edition_timing":edition_timing(now.isoformat()),
         "target_publication_local_time":cfg["target_publication_local_time"],
         "timezone":cfg["timezone"],
         "presenters":pm,
@@ -327,6 +327,8 @@ def daily_markdown(pack):
         "",
         "**Опфат на вклучени прилози:** " + daily_coverage(pack),
         "",
+        "**Рок:** " + ("Подготовка по планираниот термин; не е утринско издание." if pack.get("edition_timing", {}).get("state") == "AFTER_TARGET" else "Нема потврда за навремено објавување."),
+        "",
         "## Dual-host teleprompter",
         ""
     ]
@@ -340,7 +342,7 @@ def daily_markdown(pack):
     out += [
         "## Human Gate",
         "",
-        "Ready for editorial/recording review. External publication, voice rendering, avatar rendering, visual reuse and platform delivery remain Human-Gated.",
+        "Editorial candidate only. Unreviewed source extracts are not approved script. Recording and external release remain Human-Gated.",
         ""
     ]
     return "\n".join(out)

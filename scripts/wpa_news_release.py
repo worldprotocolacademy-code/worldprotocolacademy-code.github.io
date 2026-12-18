@@ -41,6 +41,36 @@ def timestamp(value):
     return result
 
 
+def edition_timing(generated_at, prepared_at=None):
+    generated = timestamp(generated_at)
+    prepared = timestamp(prepared_at) if prepared_at is not None else generated
+    day = generated.astimezone(SKOPJE).date()
+    if prepared < generated or prepared.astimezone(SKOPJE).date() != day:
+        raise ValueError("Editorial preparation date mismatch")
+    target = datetime.combine(day, time(7, 0), SKOPJE)
+    return {"target_local": target.isoformat(),
+            "prepared_at": prepared.astimezone(timezone.utc).isoformat(),
+            "state": "AFTER_TARGET" if prepared > target else "BEFORE_OR_AT_TARGET",
+            "late_minutes": max(0, int((prepared-target).total_seconds()/60)),
+            "publication_performed": False}
+
+
+def validate_fresh(pack, now):
+    """Freshness at actual preparation, not only at original generation."""
+    day = now.astimezone(SKOPJE).date().isoformat()
+    validate_pack(pack, day)
+    generated = timestamp(pack["generated_at"])
+    require(0 <= (now-generated).total_seconds() <= 8*3600,
+            "Draft is no longer current for review")
+    packet = timestamp(pack["canonical_input"]["packet_generated_at"])
+    require(-1800 <= (now-packet).total_seconds() <= 8*3600,
+            "Journal Live packet no longer fresh")
+    for item in pack["source_items"]:
+        published = timestamp(item["published_at"])
+        require(-1800 <= (now-published).total_seconds() <= 48*3600,
+                "Source item no longer fresh for review")
+
+
 def require(condition, message):
     if not condition:
         raise ValueError(message)
@@ -60,6 +90,10 @@ def validate_pack(pack, expected_date):
     day = date.fromisoformat(pack['product_date']).isoformat()
     generated = timestamp(pack.get('generated_at'))
     require(day == expected_date == generated.astimezone(SKOPJE).date().isoformat(), 'Pack date is not the requested Skopje date')
+    if 'edition_timing' in pack:
+        timing = pack['edition_timing']
+        require(isinstance(timing, dict) and timing == edition_timing(pack['generated_at'], timing.get('prepared_at')),
+                'Edition timing metadata mismatch')
     boundaries = pack.get('boundaries', {})
     require(boundaries.get('automatic_external_publication') is False and boundaries.get('human_gate_required') is True,
             'Human Gate boundary drift')
@@ -139,12 +173,17 @@ def main():
     web = subs.add_parser('verify-web')
     web.add_argument('root', type=Path)
     web.add_argument('--expected-date')
+    web.add_argument('--require-fresh', action='store_true', help='Recheck the actual current time, not a historical fixture')
     args = parser.parse_args()
     now = datetime.now(timezone.utc)
     if args.command == 'mode':
         print(choose_mode(args.event, args.schedule, args.manual, now))
     else:
         status = validate_web(args.root, args.expected_date or now.astimezone(SKOPJE).date().isoformat())
+        if args.require_fresh:
+            if args.expected_date and args.expected_date != now.astimezone(SKOPJE).date().isoformat():
+                raise ValueError("Freshness cannot be overridden by a fixture date")
+            validate_fresh(json.loads((args.root / 'latest.json').read_bytes()), now)
         print('PASS: verified daily web pack', status['product_date'], status['source_count'], 'sources')
 
 
