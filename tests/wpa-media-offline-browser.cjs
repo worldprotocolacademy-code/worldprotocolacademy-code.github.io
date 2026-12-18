@@ -10,6 +10,7 @@ const routes=new Map([
  ['/media/',['media/index.html','text/html']],['/media/audio-library/',['media/audio-library/index.html','text/html']],
  ['/media/news/',['media/news/index.html','text/html']],['/media/protocol-tv/',['media/protocol-tv/index.html','text/html']],
  ['/media/app.css',['media/app.css','text/css']],['/media/app.js',['media/app.js','text/javascript']],
+ ['/scripts/wpa-intake-identity.js',['scripts/wpa-intake-identity.js','text/javascript']],
  ['/media/scope.js',['media/scope.js','text/javascript']],['/media/sw.js',['media/sw.js','text/javascript']],
  ['/media/news/app.js',['media/news/app.js','text/javascript']],['/media/manifest.json',['media/manifest.json','application/json']],
  ['/logo.png',['logo.png','image/png']],
@@ -33,6 +34,9 @@ const server=createServer(async(req,res)=>{
  let child,input,output,diagnostics='',failure,seq=0,buffer='',session,liveCalls=0;
  const pending=new Map();
  const rejectAll=e=>{failure=e;for(const p of pending.values()){clearTimeout(p.timer);p.reject(e);}pending.clear();};
+ // Chromium can discard a paused request while we switch to offline and
+ // navigate the same target. UI/cache assertions still have to pass.
+ const interceptionError=e=>{if(serverOnline||!/Invalid InterceptionId/.test(String(e)))rejectAll(e);};
  function cdp(method,params={},target=null,timeout=12000){
   if(failure)return Promise.reject(failure);
   const id=++seq;
@@ -59,13 +63,13 @@ const server=createServer(async(req,res)=>{
     if(p){pending.delete(m.id);clearTimeout(p.timer);m.error?p.reject(Error(p.method+' '+JSON.stringify(m.error))):p.resolve(m.result);continue;}
     if(m.method==='Fetch.requestPaused'){
      const u=new URL(m.params.request.url);
-     if(u.origin===origin){cdp('Fetch.continueRequest',{requestId:m.params.requestId},m.sessionId).catch(rejectAll);continue;}
+     if(u.origin===origin){cdp('Fetch.continueRequest',{requestId:m.params.requestId},m.sessionId).catch(interceptionError);continue;}
      if(u.origin==='https://wpa-live-production-bridge.worldprotocolacademy.workers.dev'&&u.pathname==='/api/v1/live'){
       liveCalls++;
       const now=new Date().toISOString();
       const packet={generated_at:now,items:[{title:'Diplomatic protocol fixture',summary:'Official visit',source:'Offline acceptance fixture',published_at:now,original_url:'https://example.invalid/fixture'}]};
-      cdp('Fetch.fulfillRequest',{requestId:m.params.requestId,responseCode:200,responseHeaders:[{name:'Content-Type',value:'application/json'},{name:'Access-Control-Allow-Origin',value:'*'},{name:'Cache-Control',value:'no-store'}],body:Buffer.from(JSON.stringify(packet)).toString('base64')},m.sessionId).catch(rejectAll);
-     }else cdp('Fetch.failRequest',{requestId:m.params.requestId,errorReason:'BlockedByClient'},m.sessionId).catch(rejectAll);
+      cdp('Fetch.fulfillRequest',{requestId:m.params.requestId,responseCode:200,responseHeaders:[{name:'Content-Type',value:'application/json'},{name:'Access-Control-Allow-Origin',value:'*'},{name:'Cache-Control',value:'no-store'}],body:Buffer.from(JSON.stringify(packet)).toString('base64')},m.sessionId).catch(interceptionError);
+     }else cdp('Fetch.failRequest',{requestId:m.params.requestId,errorReason:'BlockedByClient'},m.sessionId).catch(interceptionError);
     }
    }
   });
@@ -87,8 +91,8 @@ const server=createServer(async(req,res)=>{
   await navigate('/media/');
   await wait('controlled shell','Boolean(navigator.serviceWorker.controller)');
   await wait('fresh candidate','document.querySelector("#liveStatus")?.textContent.startsWith("LIVE INTAKE")&&document.querySelectorAll("#feed .item").length===1');
-  const keys=await evaluate('(async()=> (await (await caches.open("wpa-media-v19-offline-20261203")).keys()).map(x=>new URL(x.url).pathname+new URL(x.url).search).sort())()');
-  assert.equal(keys.length,10);assert(keys.includes('/media/app.js?v=20261203-offline-r01'));assert(keys.includes('/media/scope.js?v=20261202-intake-r02'));assert(keys.includes('/media/app.css?v=20261203-offline-r01'));
+  const keys=await evaluate('(async()=> (await (await caches.open("wpa-media-v20-rescue-20261218")).keys()).map(x=>new URL(x.url).pathname+new URL(x.url).search).sort())()');
+  assert.equal(keys.length,11);assert(keys.includes('/scripts/wpa-intake-identity.js?v=20261218-rescue-r01'));assert(keys.includes('/media/app.js?v=20261218-rescue-r01'));assert(keys.includes('/media/scope.js?v=20261218-rescue-r01'));assert(keys.includes('/media/app.css?v=20261203-offline-r01'));
   assert(!keys.some(x=>x.includes('/data/')||x.includes('/production/')));
   const liveBefore=liveCalls;
   serverOnline=false;

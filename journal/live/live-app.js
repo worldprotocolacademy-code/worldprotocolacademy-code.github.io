@@ -101,19 +101,7 @@
   }
 
   function canonicalUrl(value) {
-    const url = safeUrl(value);
-    if (!url) return "";
-    try {
-      const u = new URL(url);
-      u.hash = "";
-      for (const key of [...u.searchParams.keys()]) {
-        if (/^(utm_|fbclid$|gclid$|mc_)/i.test(key)) u.searchParams.delete(key);
-      }
-      u.pathname = u.pathname.replace(/\/$/, "") || "/";
-      return u.href.toLowerCase();
-    } catch {
-      return url.toLowerCase();
-    }
+    return window.WPAIntakeIdentity?.articleKey(value) || "";
   }
 
   function itemKey(item) {
@@ -353,7 +341,9 @@
     const region = $("region").value;
     const sourceType = $("sourceType").value;
     return state.items.filter((item) => {
-      if (category !== "all" && item.primary_category !== category) return false;
+      const values = [item.primary_category, ...(item.signals || [])].map(v => normalizeKey(v).replace(/[ -]+/g, "_"));
+      if (category !== "all" && !values.includes(category) &&
+          !(category === "artificial_intelligence" && values.some(v => ["ai","вештачка_интелигенција"].includes(v)))) return false;
       if (region !== "all" && item.region !== region) return false;
       if (sourceType !== "all" && item.source_type !== sourceType) return false;
       if (!term) return true;

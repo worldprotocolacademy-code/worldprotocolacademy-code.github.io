@@ -1,10 +1,11 @@
 /* WPA Media: versioned public shell only. Live/approval data is never cached. */
-const CACHE='wpa-media-v19-offline-20261203';
+const CACHE='wpa-media-v20-rescue-20261218';
 const SHELL=new Map([
  ['/media/','html'],
+ ['/scripts/wpa-intake-identity.js?v=20261218-rescue-r01','js'],
  ['/media/app.css?v=20261203-offline-r01','css'],
- ['/media/scope.js?v=20261202-intake-r02','js'],
- ['/media/app.js?v=20261203-offline-r01','js'],
+ ['/media/scope.js?v=20261218-rescue-r01','js'],
+ ['/media/app.js?v=20261218-rescue-r01','js'],
  ['/media/manifest.json','json'],
  ['/media/audio-library/','html'],
  ['/media/news/','html'],
