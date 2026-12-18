@@ -1,29 +1,32 @@
 (() => {
   'use strict';
 
-  const VERSION = '1.2.0';
+  const VERSION = '1.3.0';
   const API_ROOT = 'https://wpa-live-production-bridge.worldprotocolacademy.workers.dev';
-  const DOMAINS = ['protocol','diplomacy','public_relations','security','communicology'];
+  const DOMAINS = ['protocol','diplomacy','public_relations','security','communicology','artificial_intelligence'];
   const LABELS = {
     protocol: 'Протокол · Protocol',
     diplomacy: 'Дипломатија · Diplomacy',
     public_relations: 'Односи со јавност · Public Relations',
     security: 'Безбедност · Security',
-    communicology: 'Комуникологија · Communicology'
+    communicology: 'Комуникологија · Communicology',
+    artificial_intelligence: 'Вештачка интелигенција · Artificial Intelligence'
   };
   const ANGLES = {
     protocol: 'Испитај официјална репрезентација, акредитиви, пресеанс, церемонијална постапка и видлив институционален ред. Провери го оригиналниот извор пред WPA заклучок.',
     diplomacy: 'Оцени дипломатско сигнализирање, актери, формат, обврски и билатерални/мултилатерални импликации, со јасно раздвојување на изворните факти од WPA интерпретацијата.',
     public_relations: 'Оцени јавна порака, репутација, stakeholder комуникација, медиумско врамување и легитимност; раздвој институционални изјави од независно известување.',
     security: 'Оцени јавно поткрепен ризик, институционален одговор, стратегиски импликации и комуникациски ефекти. Ова не е разузнавачка проценка или оперативен совет.',
-    communicology: 'Оцени врамување, создавање значење, убедување, интеркултурен контекст, тек на информации и односот меѓу порака, публика и институција.'
+    communicology: 'Оцени врамување, создавање значење, убедување, интеркултурен контекст, тек на информации и односот меѓу порака, публика и институција.',
+    artificial_intelligence: 'Провери ги документираните способности, ограничувања и управување со ВИ. Изјавата на давателот на услугата не е независна потврда.'
   };
   const ROUTES = {
     protocol: 'Protocol Note / Scenario Analysis candidate',
     diplomacy: 'Research Brief / Journal Analysis candidate',
     public_relations: 'Public Communication Brief candidate',
     security: 'Policy / Research Brief candidate',
-    communicology: 'Journal Explainer / Research Note candidate'
+    communicology: 'Journal Explainer / Research Note candidate',
+    artificial_intelligence: 'AI Research / Governance Brief candidate'
   };
   const CONFIG = Object.freeze({
     apiMaxAgeHours: 8,
@@ -41,25 +44,15 @@
 
   const $ = id => document.getElementById(id);
   const clean = v => String(v ?? '').replace(/\s+/g, ' ').trim();
-  const clamp = v => Math.max(0, Math.min(100, Number(v) || 0));
+  const clamp = v => Number.isFinite(Number(v)) ? Math.max(0, Math.min(100, Number(v))) : 0;
   const parseDate = v => {
+    if (typeof v !== 'string' || !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(v.trim())) return null;
     const d = new Date(v);
     return Number.isFinite(d.getTime()) ? d : null;
   };
   const hoursBetween = (a, b) => (a.getTime() - b.getTime()) / 3600000;
-  const safeUrl = value => {
-    try {
-      const u = new URL(String(value || ''));
-      if (!/^https?:$/.test(u.protocol)) return '';
-      [...u.searchParams.keys()].forEach(k => {
-        if (/^(utm_|fbclid$|gclid$|mc_)/i.test(k)) u.searchParams.delete(k);
-      });
-      u.hash = '';
-      return u.toString();
-    } catch {
-      return '';
-    }
-  };
+  const safeUrl = value => window.WPAIntakeIdentity?.articleKey(value) || "";
+  const sourceHost = value => window.WPAIntakeIdentity?.sourceHost(value) || "";
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({
     '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
   })[c]);
@@ -81,6 +74,9 @@
   }
 
   function classify(item) {
+    const signals = Array.isArray(item.signals) ? item.signals : [];
+    const ai = /\b(?:ai|artificial intelligence|generative ai|large language models?|machine learning|llms?|foundation models?)\b|вештачк[аеи]\s+интелигенц|машинско учење/i;
+    if ([item.primary_category, ...signals].some(v => /^(ai|artificial intelligence|вештачка интелигенција|ви)$/i.test(clean(v).replaceAll('_',' '))) || ai.test(clean(item.title))) return 'artificial_intelligence';
     const primary = mapDomain(item.primary_category);
     if (primary) return primary;
     for (const signal of (Array.isArray(item.signals) ? item.signals : [])) {
@@ -98,6 +94,7 @@
   }
 
   function buildProduct(packet, now = new Date()) {
+    if (!window.WPAIntakeIdentity) throw new Error('Нема достапна проверка на идентитетот на изворите.');
     const packetTime = parseDate(packet?.generated_at);
     if (!packetTime) throw new Error('Journal Live packet нема валиден generated_at.');
     const packetAge = hoursBetween(now, packetTime);
@@ -107,6 +104,7 @@
 
     const byKey = new Map();
     for (const raw of (Array.isArray(packet.items) ? packet.items : [])) {
+      if (!raw || typeof raw !== 'object' || !clean(raw.title) || !clean(raw.source)) continue;
       const published = parseDate(raw.published_at);
       const originalUrl = safeUrl(raw.original_url);
       const domain = classify(raw);
@@ -125,14 +123,15 @@
       const official = /single_official_source/i.test(clean(raw.verification_status));
       const freshness = Math.max(0, 100 - (age / 48) * 70);
       const score = Math.min(100, Math.round(.45 * relevance + .35 * confidence + .20 * freshness + (official ? 3 : 0)));
-      const key = originalUrl || clean(raw.id) || `${clean(raw.source)}|${clean(raw.title)}|${clean(raw.published_at)}`.toLowerCase();
+      const key = originalUrl;
 
       const item = {
         id: clean(raw.id) || null,
         title: clean(raw.title) || 'Без наслов',
         summary: clean(raw.summary) || 'Нема достапно резиме.',
         source: clean(raw.source) || 'Unknown source',
-        original_url: originalUrl,
+        original_url: raw.original_url.trim(),
+        source_family: sourceHost(originalUrl),
         published_at: published.toISOString(),
         fetched_at: parseDate(raw.fetched_at)?.toISOString() || null,
         region: clean(raw.region) || 'International',
@@ -150,7 +149,9 @@
         _key: key
       };
       const old = byKey.get(key);
-      if (!old || item.score > old.score) byKey.set(key, item);
+      const aliases = [...new Set([...(old?.source_aliases || []), item.source])];
+      const winner = !old || item.score > old.score || (item.score === old.score && (item.source_confidence > old.source_confidence || (item.source_confidence === old.source_confidence && item.published_at > old.published_at))) ? item : old;
+      byKey.set(key, {...winner, source_aliases: aliases});
     }
 
     const eligible = [...byKey.values()].sort((a,b) =>
@@ -166,7 +167,7 @@
 
     const take = (item, force = false) => {
       if (!item || seen.has(item._key)) return false;
-      const sourceKey = item.source.toLowerCase();
+      const sourceKey = item.source_family;
       if (!force && ((sourceCounts.get(sourceKey) || 0) >= CONFIG.maxPerSource || (domainCounts.get(item.domain) || 0) >= CONFIG.maxPerDomain)) return false;
       chosen.push(item);
       seen.add(item._key);
@@ -176,7 +177,7 @@
     };
 
     for (const d of DOMAINS) {
-      const candidate = eligible.find(x => x.domain === d && !seen.has(x._key) && (sourceCounts.get(x.source.toLowerCase()) || 0) < CONFIG.maxPerSource);
+      const candidate = eligible.find(x => x.domain === d && !seen.has(x._key) && (sourceCounts.get(x.source_family) || 0) < CONFIG.maxPerSource);
       if (candidate) take(candidate, true);
     }
     for (const item of eligible) {
@@ -190,7 +191,7 @@
       Date.parse(b.published_at) - Date.parse(a.published_at)
     );
     const domains = new Set(selected.map(x => x.domain));
-    const sources = new Set(selected.map(x => x.source.toLowerCase()));
+    const sources = new Set(selected.map(x => x.source_family));
 
     if (selected.length < CONFIG.minItems) throw new Error(`Health Gate: само ${selected.length} eligible ставки.`);
     if (domains.size < CONFIG.minDomains) throw new Error(`Health Gate: само ${domains.size} WPA домени.`);
@@ -308,8 +309,9 @@
       `<strong>Generated:</strong> ${esc(skopjeTime(new Date(product.generated_at)))}`,
       `<strong>Journal Live packet:</strong> ${esc(skopjeTime(new Date(product.canonical_input.packet_generated_at)))}`,
       `<strong>Selected:</strong> ${product.automation.selected_items}`,
-      `<strong>Domains:</strong> ${product.automation.domains_represented}`,
-      `<strong>Source families:</strong> ${product.automation.unique_sources}`
+      `<strong>Domains:</strong> ${product.automation.domains_represented}/${DOMAINS.length}`,
+      `<strong>Source hosts:</strong> ${product.automation.unique_sources}`,
+      ...DOMAINS.map(d => `<strong>${esc(LABELS[d])}:</strong> ${product.automation.domain_counts[d]}`)
     ].map(x => `<span>${x}</span>`).join('');
 
     $('snapshot').hidden = false;
@@ -337,6 +339,7 @@
   }
 
   function fail(message) {
+    delete window.WPA_INSTITUTE_DAILY_PRODUCT;
     $('status').textContent = 'FAIL-CLOSED · CURRENT DAILY PRODUCT UNAVAILABLE';
     $('status').className = 'status bad';
     $('error').hidden = false;

@@ -5,8 +5,8 @@ const vm=require('node:vm');
 const origin='https://wpa.test';
 const source=fs.readFileSync('media/sw.js','utf8');
 const expected=[
- '/media/','/media/app.css?v=20261203-offline-r01',
- '/media/scope.js?v=20261202-intake-r02','/media/app.js?v=20261203-offline-r01',
+ '/media/','/scripts/wpa-intake-identity.js?v=20261218-rescue-r01','/media/app.css?v=20261203-offline-r01',
+ '/media/scope.js?v=20261218-rescue-r01','/media/app.js?v=20261218-rescue-r01',
  '/media/manifest.json','/media/audio-library/','/media/news/',
  '/media/news/app.js?v=20261129-recovery1','/media/protocol-tv/','/logo.png'
 ];
@@ -25,7 +25,7 @@ function setup(){
  vm.runInNewContext(source,{self,caches:cacheStorage,fetch,URL,Response,Map});
  function lifecycle(n){let work;events.get(n)({waitUntil(p){work=p;}});return work;}
  function request(p,options={}){let response;events.get('fetch')({request:{url:url(p),method:'GET',mode:'same-origin',cache:'default',headers:new Headers(),...options},respondWith(p){response=p;}});return response;}
- return {storage,network,deleted,cacheStorage,lifecycle,request,setFail(fn){fail=fn;},setOffline(value){offline=value;},get claimed(){return claimed;},key:'wpa-media-v19-offline-20261203'};
+ return {storage,network,deleted,cacheStorage,lifecycle,request,setFail(fn){fail=fn;},setOffline(value){offline=value;},get claimed(){return claimed;},key:'wpa-media-v20-rescue-20261218'};
 }
 test('precache exact HTML-dependent script and stylesheet URLs',async()=>{
  const x=setup();await x.lifecycle('install');

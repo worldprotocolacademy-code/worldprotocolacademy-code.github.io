@@ -178,7 +178,9 @@ jobs:
             throw new Error("Production visual gate did not reject unsafe URL.");
 
           // Exercise the real normalize helper, including the canonical original_url.
-          const intakeSandbox={URL, classify:()=>[], roleFor:()=>"PUBLIC_SOURCE", statusFor:()=>"UNREGISTERED_SOURCE"};
+          const WPAIntakeIdentity=require("./scripts/wpa-intake-identity.js");
+          const intakeSandbox={URL, classify:()=>[], window:{WPAIntakeIdentity},
+            catalog:[{id:"FIXTURE",official_url:"https://example.com/",family:"FIXTURE_PUBLISHER",status:"VERIFIED_OFFICIAL"}]};
           vm.createContext(intakeSandbox);
           vm.runInContext(extract("function safeHttpUrl(value)","function validateVisualForApproval(v)")+
             extract("function normalize(x)","async function load()")+";this.normalize=normalize;",intakeSandbox);
@@ -196,6 +198,12 @@ jobs:
             if(intakeSandbox.normalize(input).url!==expected)
               throw new Error("Production intake URL validation/precedence failed.");
           }
+          const catalogued = intakeSandbox.normalize({original_url:"https://example.com/original"});
+          if(catalogued.status!=="CATALOG_MATCH · CANDIDATE" || !catalogued.registry.includes("VERIFIED_OFFICIAL"))
+            throw new Error("Registry status must remain distinct from article verification.");
+          const unmatched = intakeSandbox.normalize({original_url:"https://example.com.other.test/original"});
+          if(unmatched.status!=="CATALOG MATCH NOT CONFIRMED · CANDIDATE" || unmatched.registry)
+            throw new Error("Registry hostname matching leaked to an unrelated domain.");
           const stateStart=src.indexOf("let languagePolicy=null");
           const jsonStart=src.indexOf("async function json",stateStart);
           if(stateStart<0||jsonStart<0)throw new Error("Sensitivity helper extraction failed.");
