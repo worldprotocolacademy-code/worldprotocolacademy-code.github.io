@@ -1,3 +1,4 @@
+import {unsupportedMediaIntent} from './wpa-media-scope-r01.mjs';
 import {isProceduralSymbolQuestion,findNamedEntity,presentAnthemTitle} from './wpa-symbols-procedure-routing-r01.mjs';
 const VERSION = 'wpa-symbols-active-router-v1.1';
 const ACTIVE_PATH = '/wpaws/protocol-symbols/data/active-runtime-197.json';
@@ -301,6 +302,8 @@ export async function tryHandleSymbols(request, env) {
   const p = await parsePayload(request, url);
   if (url.pathname === '/symbols/profile' && !p.message) p.message = url.searchParams.get('id') || url.searchParams.get('country') || '';
   if (!p.message) return null;
+  // Let the safe entrypoint validate the request and return the media limitation.
+  if (url.pathname === '/ask' && unsupportedMediaIntent(p.message)) return null;
   if (url.pathname === '/ask' && isProceduralSymbolQuestion(p.message)) return null;
   const hit = registerQuestion(clean(p.message));
   if (url.pathname === '/ask' && !isSymbolsIntent(p.message) && !hit) return null;
