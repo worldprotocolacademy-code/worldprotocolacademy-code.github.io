@@ -1,3 +1,4 @@
+import {unsupportedMediaIntent,mediaLimit} from './wpa-media-scope-r01.mjs';
 import {anthemOrderReference} from './wpa-symbols-procedure-routing-r01.mjs';
 import orchestrator from './wpa-protocol-bot-v35.1-multisystem-orchestrator.mjs';
 import {
@@ -211,6 +212,10 @@ export default {
     const invalid = validateAsk(request, env, p.message);
     if (invalid) {
       return contractJson({ ok: false, error: invalid.error, hasContext: false, mode: 'request_error', servedBy: VERSION }, request, env, invalid.status);
+    }
+
+    if(unsupportedMediaIntent(p.message)){
+      return contractJson({ok:true,mode:'unsupported_media',servedBy:VERSION,hasContext:false,sources:[],sourceDetails:[],human_review_required:true,answer:mediaLimit(isEnglish(p.lang,p.message))},request,env);
     }
 
     const greetingLang = greetingIntent(p.message);

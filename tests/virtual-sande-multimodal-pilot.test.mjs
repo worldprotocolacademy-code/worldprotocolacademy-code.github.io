@@ -120,3 +120,40 @@ test('Macedonian language review withholds nonstandard generated wording but pre
  f.env.AI.run=async()=>({response:JSON.stringify({blocks:[{kind:'excerpt',text:'министар',refs:[{ref:'D1-E1',quote:'министар'}]}]})});
  const v=await (await analyze(f,[d],{lang:'mk'})).json();assert.equal(v.semantic.status,'TRACE_CHECKED_NOT_FACT_VERIFIED');assert.equal(v.semantic.blocks[0].text,'министар');
 });
+
+test('operating mode requires one signed bounded packet; no raw finance or public corpus',async()=>{
+ const f=fixture();
+ const packet={version:'WPA_VS_OPERATING_PACKET_R01',human_gate:'HOLD',release_authorised:false,live_verified:false,external_calls:false,paid_calls:0,summary_only:true,private_financial_data:'NOT_SHARED',self_sustaining_proven:false,status:'REVIEW_CANDIDATE',
+ engines:Object.fromEntries([['institutional','WPA_SYNTHESIS_LOOP_R01'],['positive','WPA_POSITIVE_SYNTHESIS_R02'],['value','WPA_VALUE_LOOP_R01']].map(([k,algorithm])=>[k,{algorithm,status:'REVIEW_CANDIDATE',sha256:'a'.repeat(64)}])),
+ task_counts:{P0:0,P1:0,P2:0,P3:0},priority_sample:[],candidate_count:0,critical_count:0,candidate_hold_count:0,portfolio_count:10,portfolio_source_hold_count:0,scenarios:['conservative','base','high'].map(name=>({name,basis:'ASSUMPTION',monthly_surplus_cents:0,break_even_units:1}))};
+ const mode={taskMode:'operations'};
+ assert.equal((await analyze(f,[],mode)).status,400);
+ const d=await convert(f,'operating-packet.json',JSON.stringify(packet));
+ assert.equal((await analyze(f,[d],{...mode,publicCorpusQuery:'public topic',corpusConsent:true})).status,400);
+ assert.equal((await analyze(f,[{...d,text:'tampered'}],mode)).status,422);
+ for(const patch of [{self_sustaining_proven:true},{private_financial_data:'SHARED'},{release_authorised:true},{actuals:123}]){
+  const bad=await convert(f,'invalid.json',JSON.stringify({...packet,...patch}));
+  assert.equal((await analyze(f,[bad],mode)).status,400);
+ }
+ assert.equal(f.calls.length,0);
+ const r=await analyze(f,[d],mode);assert.equal(r.status,200);const data=await r.json();
+ assert.equal(data.operating_review.source_authenticated,false);assert.equal(data.operating_review.self_sustaining_proven,false);
+ assert.equal(data.operating_review.sha256,d.sha256);assert.equal(data.operating_review.human_gate,'HOLD');
+ assert.equal(data.coverage[0].selected_chars,d.text.length);
+ assert.match(f.calls[0][2].messages[0].content,/economic assumptions/);
+});
+
+test('WPA-AV-002: protected convert/analyze reject full video and audio even with a still frame; no model or scanner call',async()=>{
+ const f=fixture();
+ const q='Анализирај го видеото и дај ми ги главните поенти од истото, однапред многу ти благодарам, Со почит Петар';
+ for(const question of [q,'Analyse this video','Transcribe this audio recording']){
+  const r=await analyze(f,[],{question});assert.equal(r.status,415);assert.equal((await r.json()).error,'AUDIOVISUAL_ANALYSIS_UNSUPPORTED');
+  const form=new FormData();form.append('file',new File([png],'frame.png'));form.append('question',question);
+  const c=await f.worker.fetch(request('convert',form),f.env);assert.equal(c.status,415);assert.equal((await c.json()).error,'AUDIOVISUAL_ANALYSIS_UNSUPPORTED');
+ }
+ assert.equal(f.calls.length,0);
+ const frameQuestion='Analyse this frame from the video';
+ const doc=await convert(f,'frame.png',png,frameQuestion);
+ const r=await analyze(f,[doc],{question:frameQuestion});assert.equal(r.status,200);
+ assert.equal((await r.json()).coverage[0].method,'vision_observation_not_verified_ocr');
+});

@@ -63,9 +63,13 @@ jobs:
           base="${{ github.event.pull_request.base.sha }}"
           head="${{ github.event.pull_request.head.sha }}"
           merge_base="$(git merge-base "$base" "$head")"
-          git diff --name-only "$merge_base" "$head" | sort > /tmp/changed.txt
+          git diff --no-renames --name-only "$merge_base" "$head" | sort > /tmp/changed.txt
           cat /tmp/changed.txt
-          python3 - <<'PY'
+          python3 - "$merge_base" "$head" <<'PY'
+          import json
+          import os
+          import subprocess
+          import sys
           from pathlib import Path
           allowed = {
               '.github/workflows/virtual-sande-v35-1-1-consistency-audit.yml',
@@ -91,7 +95,85 @@ jobs:
               'tools/virtual-sande/wpa-symbols-procedure-routing-r01.mjs',
               'tools/virtual-sande/wpa-symbols-procedure-routing-r01.test.mjs',
           }
-          if actual == procedure_r01:
+          event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_bytes())
+          if event['number'] == 846:
+              # R05.1 is scoped to one PR. No additions to either historical set.
+              pr = event['pull_request']
+              repo = 'worldprotocolacademy-code/worldprotocolacademy-code.github.io'
+              merge_base, head = sys.argv[1:]
+              if (pr['base']['repo']['full_name'] != repo or pr['head']['repo']['full_name'] != repo
+                      or pr['base']['ref'] != 'main' or pr['head']['ref'] != 'fix/virtual-sande-attachment-scope-r01'
+                      or merge_base != 'df2a50535bc5587805749344718f7185091eb6f9'):
+                  raise SystemExit('Unreviewed R05 repository, branch or merge base')
+              r05 = {
+                  # #841 via #847: WPA operating loop
+                  '.github/workflows/site-quality.yml',
+                  '.github/workflows/virtual-sande-multimodal-pilot-ci.yml',
+                  'data/wpa-value-loop-r01.json',
+                  'docs/WPA_FIRST_SALE_R01.md',
+                  'docs/WPA_POSITIVE_SYNTHESIS_R02.md',
+                  'docs/WPA_POSITIVE_SYNTHESIS_VALIDATION_R01.md',
+                  'docs/WPA_VALUE_LOOP_R01.md',
+                  'docs/WPA_VIRTUAL_SANDE_OPERATING_LOOP_R01.md',
+                  'products/wpa-protocol-briefing-kit/R01.md',
+                  'scripts/test_wpa_first_sale.py',
+                  'scripts/test_wpa_positive_journal_input.py',
+                  'scripts/test_wpa_positive_media_validation.py',
+                  'scripts/test_wpa_positive_synthesis.py',
+                  'scripts/test_wpa_value_loop.py',
+                  'scripts/test_wpa_virtual_sande_operating_loop.py',
+                  'scripts/virtual-sande-multimodal-workspace.mjs',
+                  'scripts/wpa_first_sale.py',
+                  'scripts/wpa_positive_journal_input.py',
+                  'scripts/wpa_positive_media_validation.py',
+                  'scripts/wpa_positive_synthesis.py',
+                  'scripts/wpa_value_loop.py',
+                  'scripts/wpa_virtual_sande_operating_loop.py',
+                  'tests/virtual-sande-multimodal-pilot.test.mjs',
+                  'tools/virtual-sande/wpa-hybrid-profile-v1.mjs',
+                  'tools/virtual-sande/wpa-operating-packet-r01.mjs',
+                  'tools/virtual-sande/wpa-private-workspace-pilot.mjs',
+                  # #845 via #848: academic routing
+                  'docs/VIRTUAL_SANDE_ACADEMIC_INTENT_R01.md',
+                  'tools/virtual-sande/wpa-protocol-bot-v35-protocolometry-connector.mjs',
+                  'tools/virtual-sande/wpa-protocol-bot-v35.1-multisystem-orchestrator.test.mjs',
+                  # #846: public attachments, audiovisual limits and this audit
+                  'scripts/virtual-sande-public-widget.js',
+                  'scripts/wpa-performance.js',
+                  'tests/virtual-sande-public-phase1-browser.mjs',
+                  'tests/virtual-sande-public-transport.test.mjs',
+                  'tools/virtual-sande/wpa-media-scope-r01.mjs',
+                  'tools/virtual-sande/wpa-protocol-bot-v35.1-safe-entrypoint.mjs',
+                  '.github/workflows/virtual-sande-v35-1-1-consistency-audit.yml',
+                  # R05.1: enforce the same limitation at the Worker routing layers
+                  'tools/virtual-sande/wpa-symbols-active-router-v1.mjs',
+                  'tools/virtual-sande/wpa-strategic-prompt-router.mjs',
+              }
+              if actual != r05:
+                  raise SystemExit(f'R05 extra={sorted(actual - r05)} missing={sorted(r05 - actual)}')
+
+              # Freeze the reviewed tree except for this single, separately reviewed correction.
+              def git(*args):
+                  return subprocess.check_output(['git', *args], text=True).strip()
+
+              reviewed = '3400680e71f645c1c087b35e2a215c94e82fae72'
+              if git('show', '-s', '--format=%P', head) != reviewed:
+                  raise SystemExit('R05 requires one correction commit on the reviewed head')
+              edits = {
+                  '.github/workflows/virtual-sande-v35-1-1-consistency-audit.yml': None,
+                  'tools/virtual-sande/wpa-symbols-active-router-v1.mjs': 'fd60daf987ddd8b6973579cfa4267ac83913e00b',
+                  'tools/virtual-sande/wpa-strategic-prompt-router.mjs': '41b498244495cb7d5b64b39f60f2ffb06e1ab521',
+                  'tools/virtual-sande/wpa-protocol-bot-v35.1-multisystem-orchestrator.test.mjs': '020273135324e91972140711f95225cde73bafad',
+              }
+              delta = git('diff', '--no-renames', '--name-status', reviewed, head).splitlines()
+              if set(delta) != {'M\t' + path for path in edits}:
+                  raise SystemExit(f'Unreviewed R05 correction: {delta}')
+              for path, blob in edits.items():
+                  mode, kind, oid, _ = git('ls-tree', head, '--', path).split()
+                  if (mode, kind) != ('100644', 'blob') or (blob and oid != blob):
+                      raise SystemExit(f'Unreviewed R05 mode or content: {path}')
+              print('Exact R05.1 source candidate. Same-commit staging and Human Gate HOLD.')
+          elif actual == procedure_r01:
               print('Exact procedural-routing R01 source candidate; staging recertification and Human Gate HOLD.')
           else:
               extra = actual - allowed
@@ -111,7 +193,12 @@ jobs:
             echo '- Greeting fast-path: **Passed**'
             echo '- no-context metadata: **Passed**'
             echo '- Existing security tests: **Passed**'
-            echo '- Public consumers changed: **No**'
+            if [[ "${{ github.event.number }}" == 846 ]]; then
+              echo '- Public consumers changed: **Yes (R05.1 source only)**'
+              echo '- Human Gate: **HOLD**'
+            else
+              echo '- Public consumers changed: **No**'
+            fi
             echo '- Production deployment performed: **No**'
             echo '- Next gate: same-commit staging recertification'
           } >> "$GITHUB_STEP_SUMMARY"

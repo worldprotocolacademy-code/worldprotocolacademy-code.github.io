@@ -21,6 +21,7 @@
   var proactiveIntent = null;
   var publicVoice = null;
   var privateWorkspace = null;
+  var localPreview = null; // Local-only; never serialize files into public /ask.
   var workspaceView = null; // Conversation first; tools have their own bounded view.
   function privateWorkspaceOnly(){return document.querySelector('meta[name="wpa-private-workspace-only"]')?.content==='true';}
   function privateReady(){if(!privateWorkspaceOnly()||privateWorkspace?.ready())return true;var s=document.getElementById('wpaPublicVsStatus');if(s)s.textContent=isEnglish()?'Protected analysis requires explicit consent and a configured service.':'За заштитена анализа е потребна изречна согласност и конфигуриран сервис.';return false;}
@@ -509,11 +510,60 @@
     return { answer: answer, data: data };
   }
 
+  // WPA-AV-002: mirrored from the server guard; parity checked by tests.
+  function unsupportedMediaIntent(question) {
+    const q=String(question||'').normalize('NFKC').toLowerCase();
+    const mkMedia=/(?:видеото|видеозаписот|видео-записот|снимката|клипот|аудиото|аудиозаписот|аудио-записот|звукот|(?:ова|оваа|овој|приложен\p{L}*|прикачен\p{L}*)\s+(?:видео\p{L}*|аудио\p{L}*|снимк\p{L}*|клип\p{L}*))/u;
+    const mkTask=/(?:анализира|резимира|сумира|опиши|опишете|транскриб|преслуш|слушни|погледни|извлеч|преведи|прочита|главн\p{L}*\s+поент|што\s+(?:се\s+случува|се\s+слуша|се\s+гледа|има|пишува|гледаш|слушаш|содржи|прикажува|кажува))/u;
+    const enMedia=/\b(?:(?:this|the|attached|uploaded|selected)\s+(?:(?:attached|uploaded|selected)\s+)?(?:video|clip|recording|audio|sound|footage|movie)|(?:video|audio)\s+(?:file|recording|clip))\b/i;
+    const enTask=/\b(?:analy[sz]e|summari[sz]e|describe|transcribe|listen|watch|extract|translate|review|identify|read|what|key points|main points)\b/i;
+    const direct=/(?:анализира\p{L}*|резимира\p{L}*|сумира\p{L}*|транскриб\p{L}*|преслуш\p{L}*|погледни|опиши)\s+(?:(?:го|ја|ги)\s+)?(?:видео\p{L}*|аудио\p{L}*|снимк\p{L}*|клип\p{L}*)|\b(?:analy[sz]e|summari[sz]e|transcribe|watch|listen to|describe)\s+(?:(?:this|the|attached|uploaded)\s+)*(?:video|audio|recording|clip|footage)\b/iu;
+    if(direct.test(q))return true;
+    // Explicit still-frame or transcript tasks are not whole audiovisual analysis.
+    const derivative=/(?:анализира\p{L}*|опиши|прочита\p{L}*|резимира\p{L}*)\s+(?:(?:го|ја|ги|овој|оваа|ова)\s+)*(?:кадар\p{L}*|слик\p{L}*|фотограф\p{L}*|транскрипт\p{L}*)|\b(?:analy[sz]e|describe|read|summari[sz]e)\s+(?:(?:this|the|attached|uploaded|still)\s+)*(?:frame|image|photo|transcript)\b/iu;
+    if(derivative.test(q))return false;
+    return (mkMedia.test(q)&&mkTask.test(q))||(enMedia.test(q)&&enTask.test(q));
+  }
+  function mediaLimit(en) {
+    return en?'Video/audio not analysed. This service does not process moving images or audio tracks. No model or corpus request was sent for this task. You may explicitly request analysis of a still frame or a supplied transcript in an appropriately configured workspace; neither represents full video analysis.':'Видеото/аудиозаписот не е анализиран. Овој сервис не обработува подвижна слика или звучни записи. За оваа задача не е испратено барање до ВИ-модел или корпус. Може изречно да побарате анализа на статичен кадар или доставен транскрипт во соодветно конфигуриран простор; ниту едното не претставува целосна анализа на видео.';
+  }
+
+  // WPA-VISION-001: an attachment request must not be answered by text retrieval.
+  // This is a conservative input-scope guard, not a vision model or semantic classifier.
+  function publicAttachmentScope(question) {
+    var q=String(question||'').trim();
+    var prefix=/^(?:само\s+текст|text\s+only)\s*:\s*/iu;
+    var textOnly=prefix.test(q);
+    var plain=q.replace(prefix,'').trim();
+    var staged=Boolean(localPreview?.getCount()>0);
+    var mkRef=/(?:сликата|фотографијата|плакатот|постерот|документот|датотеката|прилогот|(?:оваа|ова|овој|приложен\p{L}*|прикачен\p{L}*)\s+(?:слик\p{L}*|фотограф\p{L}*|плакат\p{L}*|постер\p{L}*|документ\p{L}*|датотек\p{L}*|pdf))/iu;
+    var mkTask=/(?:анализира|прочита|опиши|опишете|препозна|извлеч|транскриб|преведи|провери|спореди|што\s+(?:има|пишува|гледаш|содржи|прикажува)|резимира|сумира)/iu;
+    var enRef=/\b(?:(?:this|the|attached|uploaded|selected)\s+(?:(?:attached|uploaded|selected)\s+)?(?:image|photo(?:graph)?|picture|poster|file|document|attachment|pdf)|attachment)\b/i;
+    var enTask=/\b(?:analy[sz]e|read|describe|identify|extract|transcribe|translate|review|summari[sz]e|compare|what|check)\b/i;
+    var explicit=mkRef.test(plain)&&mkTask.test(plain)||enRef.test(plain)&&enTask.test(plain);
+    return {blocked:explicit||(staged&&!textOnly)||(textOnly&&!plain),textOnly:textOnly,question:plain};
+  }
+  function attachmentLimit() {
+    return isEnglish()
+      ? 'Attachment not analysed. The public chat cannot read local images or documents. No AI or corpus request was sent for this turn. For a general text question, remove the local files or start with “Text only:”. Actual file analysis requires the separately configured protected pilot.'
+      : 'Прилогот не е анализиран. Јавниот разговор не може да чита локални слики или документи. За ова прашање не е испратено барање до ВИ или корпусот. За општо текстуално прашање, отстранете ги локалните датотеки или почнете со „Само текст:“. За вистинска анализа е потребен посебно конфигуриран заштитен пилот.';
+  }
+  function textOnlyNotice() {
+    return isEnglish()?'Text-only answer — local files were not read.':'Само текстуален одговор — локалните датотеки не се прочитани.';
+  }
+
   async function requestAnswer(question, signal) {
+    if(signal?.aborted)throw new DOMException('Aborted','AbortError');
+    if(unsupportedMediaIntent(question))return {answer:mediaLimit(isEnglish()),local:false,attachmentBlocked:true};
     if(privateWorkspaceOnly()){
       if(!privateWorkspace?.ready())throw Error('CONSENT_REQUIRED');
-      return privateWorkspace.analyze({question,history:history.slice(0,-1),signal});
+      return privateWorkspace.analyze({question,history:history.slice(0,-1).filter(function(x){return !x.attachmentBlocked;}),signal});
     }
+    if(signal?.aborted)throw new DOMException('Aborted','AbortError');
+    var scope=publicAttachmentScope(question);
+    if(scope.blocked)return {answer:attachmentLimit(),local:false,attachmentBlocked:true};
+    question=scope.question;
+    function scoped(answer){return scope.textOnly?textOnlyNotice()+'\n\n'+answer:answer;}
     var lang = String(document.documentElement.lang || 'mk').toLowerCase().slice(0, 2) || 'mk';
     var payload = {
       message: question,
@@ -521,7 +571,7 @@
       query: question,
       lang: lang,
       language: lang,
-      history: history.slice(-6),
+      history: history.filter(function(x){return !x.attachmentBlocked;}).slice(-6).map(function(x){return {role:x.role,content:x.content};}),
       quality: '3layer_academic',
       source_priority: 'sande_author_corpus_first',
       proactive_fallback: true,
@@ -532,8 +582,9 @@
       try {
         if(signal?.aborted)throw new DOMException('Aborted','AbortError');
         var remote = await callEndpoint(ENDPOINTS[i], payload, signal);
+        if(remote.data?.mode==='unsupported_media')return {answer:mediaLimit(isEnglish()),local:false,attachmentBlocked:true};
         if (!isNoContextAnswer(remote.answer, remote.data)) {
-          return { answer: remote.answer, local: false, data: remote.data };
+          return { answer: scoped(remote.answer), local: false, data: remote.data };
         }
         lastError = new Error('Academic backend returned no-context after retrieval/proactive path');
       } catch (error) {
@@ -544,7 +595,7 @@
     // Last-resort fail-safe only. It must never pre-empt the author corpus or proactive agent.
     if(signal?.aborted)throw new DOMException('Aborted','AbortError');
     var local = localCoreAnswer(question);
-    if (local) return { answer: copy().localNotice + '\n\n' + local, local: true };
+    if (local) return { answer: scoped(copy().localNotice + '\n\n' + local), local: true };
     throw lastError || new Error('All endpoints unavailable');
   }
 
@@ -580,8 +631,9 @@
       if (working) working.remove();
       workspaceView?.show(false);
       addMessage(result.answer, 'bot', elapsedSeconds(startedAt));
-      history.push({ role: 'assistant', content: result.answer });
-      if(privateWorkspaceOnly())document.getElementById('wpaPublicVsMsgs').closest('.wpa-public-vs-panel')?.dispatchEvent(new CustomEvent('wpa-private-answer',{detail:{answer:result.data?.answer||result.answer}}));
+      if(result.attachmentBlocked)history[history.length-1].attachmentBlocked=true;
+      history.push({ role: 'assistant', content: result.answer, attachmentBlocked: Boolean(result.attachmentBlocked) });
+      if(privateWorkspaceOnly()&&!result.attachmentBlocked)document.getElementById('wpaPublicVsMsgs').closest('.wpa-public-vs-panel')?.dispatchEvent(new CustomEvent('wpa-private-answer',{detail:{answer:result.data?.answer||result.answer}}));
       refreshProactive();
       if (status) status.textContent = result.local ? copy().offline : '';
       if (result.local) window.setTimeout(function () { if (status && status.textContent === copy().offline) status.textContent = ''; }, 2200);
@@ -683,6 +735,7 @@
     import('/scripts/virtual-sande-local-preview.mjs?v=20261124-preview-v1')
       .then(function(mod){
         var preview=mod.mountLocalPreview(panel,{privateMode:privateWorkspaceOnly()});
+        localPreview=preview;
         workspaceView?.add('[data-wpa-local-preview]');
         // A file drop is an explicit request to open the tools view; never send it.
         if(preview)panel.addEventListener('drop',function(event){
