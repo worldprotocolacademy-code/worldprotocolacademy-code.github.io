@@ -1,16 +1,16 @@
-# WPA Sublimate Engine v0.3.0
+# WPA Sublimate Engine v0.3.1 review candidate
 
-This directory contains the completed, isolated source package for the WPA Sublimate Engine.
+This directory contains the isolated source candidate for the WPA Sublimate Engine.
 
 ## Status
 
-- **Code package:** COMPLETE
-- **Local unit tests:** 8/8 PASS
+- **Code package:** LOCAL REVIEW CANDIDATE
+- **Local unit tests:** 14/14 PASS
 - **JavaScript syntax checks:** PASS
 - **Existing `wpa-live-production-bridge`:** UNCHANGED
 - **D1 migrations:** NONE
 - **Automatic AI calls:** NONE
-- **Production deployment:** PENDING Cloudflare secret configuration and one authenticated upstream smoke test
+- **Production deployment:** PENDING Cloudflare secret configuration and one authorised deployment decision and an authenticated runtime smoke test
 
 ## Architecture
 
@@ -20,9 +20,19 @@ The engine is intentionally isolated from the current production bridge. It read
 
 It does not assume an unverified D1 schema and does not write to the production database.
 
+## Intake changes
+
+- The input is still Journal Live, read-only. Missing, over-eight-hour, or implausibly future-dated envelope timestamps fail closed.
+- Records without an original public web link or explicit publication timestamp do not enter the draft. A fetch timestamp is not a publication timestamp.
+- Equivalent DW campaign links and standard tracking variants are collapsed for display, keeping the representative original URL, alias count and source names. No cross-publisher matching or independent confirmation is implied.
+- The existing five lenses remain alongside the new `artificial_intelligence` lens and template. Human Gate remains pending and no provider, payment, voice or publishing action is enabled.
+- Direct requests to the public isolated Worker health URL returned HTTP 404 during the audit. The live Journal Live upstream read succeeded. Neither observation substitutes for a deployment check.
+- PR #791 concerns a separate weekly research pack. This candidate does not apply, close or replace that PR.
+
 ## Package files
 
-- `wpa-sublimate-engine-v0.3.0.tar.gz.b64` — Base64-encoded source archive
+- `wpa-sublimate-engine-v0.3.0.tar.gz.b64` — Base64-encoded source archive (legacy filename, see manifest for actual runtime version)
+- `source-review-v0.3.1.patch` — reviewable diff against the v0.3.0 extracted source
 - `extract-bundle.mjs` — deterministic local extractor
 - `package-manifest.json` — checksums, file inventory and validation status
 
@@ -35,6 +45,7 @@ After extraction, the archive contains:
 - `src/security.js`
 - `src/filter.js`
 - `src/scoring.js`
+- `src/intake.js`
 - `src/snapshot.js`
 - `src/templates.js`
 - `src/output.js`
