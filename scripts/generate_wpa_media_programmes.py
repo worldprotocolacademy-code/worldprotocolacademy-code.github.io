@@ -4,6 +4,7 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
+from wpa_news_recording import json_bytes as recording_json_bytes, plan_for as daily_recording_plan
 
 SKOPJE = ZoneInfo("Europe/Skopje")
 ROOT = Path(__file__).resolve().parents[1]
@@ -537,6 +538,9 @@ def build_outputs(args, now):
         write(d / "captions-draft.vtt", vtt(pack["script_lines"]))
         write(d / "video-description.md", daily_description(pack))
         jwrite(out / "daily" / "latest.json", pack)
+        # The archived plan has the full exact daily script, but no authority to record.
+        jwrite(d / "recording-plan.json", daily_recording_plan(recording_json_bytes(pack), now))
+        created.append(str(d / "recording-plan.json"))
         created += [str(d / "manifest.json"), str(d / "teleprompter.md"), str(d / "captions-draft.vtt"), str(d / "video-description.md")]
 
     if args.mode in ("weekly","all"):

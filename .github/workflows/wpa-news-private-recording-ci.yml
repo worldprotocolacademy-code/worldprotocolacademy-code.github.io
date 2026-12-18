@@ -1,0 +1,44 @@
+name: WPA NEWS private recording acceptance
+on:
+  pull_request:
+    paths:
+      - 'scripts/wpa_news_recording.py'
+      - 'scripts/generate_wpa_media_programmes.py'
+      - 'scripts/generate_wpa_institute_daily.py'
+      - 'scripts/wpa_news_editorial_qc.py'
+      - 'scripts/wpa_news_release.py'
+      - 'tests/test_wpa_news_recording.py'
+      - '.github/workflows/wpa-news-private-recording-ci.yml'
+permissions:
+  contents: read
+jobs:
+  private-recording-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Verify edited text, ordered PCM, provenance and non-publication gates
+        run: |
+          python -m unittest discover -s tests -p 'test_wpa_news*.py'
+          python scripts/generate_wpa_media_programmes.py --repo-root . --mode all --self-test
+          python scripts/materialize_wpa_news_web.py --repo-root . --input-dir .wpa-media-selftest/out --output-dir .wpa-media-selftest/web --expected-date 2026-10-29
+          python scripts/wpa_news_release.py verify-web .wpa-media-selftest/web --expected-date 2026-10-29
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          root = Path('.wpa-media-selftest')
+          raw = (root / 'web/latest.json').read_bytes()
+          doc = json.loads(raw)
+          plan = json.loads((root / 'out/daily/2026-10-29/recording-plan.json').read_bytes())
+          assert plan['status'] == 'PLAN_ONLY_NOT_AUTHORISED_TO_RECORD'
+          assert plan['pack_sha256'] == hashlib.sha256(raw).hexdigest()
+          assert [x['text'] for x in plan['lines']] == [x['text'] for x in doc['script_lines']]
+          assert plan['human_gate'] == 'PENDING'
+          assert not (root / 'web/recording-plan.json').exists()
+          print('Full daily recording handoff and private/public output separation: PASS')
+          PY
