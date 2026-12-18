@@ -4,7 +4,6 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
-from wpa_news_recording import json_bytes as recording_json_bytes, plan_for as daily_recording_plan
 
 SKOPJE = ZoneInfo("Europe/Skopje")
 ROOT = Path(__file__).resolve().parents[1]
@@ -530,6 +529,8 @@ def build_outputs(args, now):
     created = []
 
     if args.mode in ("daily","all"):
+        from wpa_news_recording import json_bytes as recording_json_bytes, plan_for as daily_recording_plan
+
         product = current_product(args, now, include_ai=True, packet=packet)
         pack = build_daily_pack(product, programmes, presenters, minutes, audio, now)
         d = out / "daily" / local_date
