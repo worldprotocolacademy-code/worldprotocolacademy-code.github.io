@@ -82,3 +82,22 @@ The existing browser certificate module remains preview-only. An official creden
 The primary emergency stop is to set `WPA_BACKEND_MODE=DISABLED` and/or disable the Cloudflare route/Access application. This blocks all mutating API actions without deleting audit or credential history.
 
 Revocation never deletes a credential audit trail.
+
+## Security maintenance — Zod 4.6.7 (2026-12-01)
+
+Dependency maintenance only: GHSA-mrhx-c7xc-m3w5 / CVE-2023-54404 affects Zod versions below 4.6.6. The exact 4.6.7 release is pinned, and the npm-generated lockfile is committed for reproducible installation. The four request schemas retain their existing field, type, enum and length constraints; they reside in `src/validation.mjs` for direct tests. The advisory match does not establish exploitable reachability in this Worker; the existing request schemas do not accept collections.
+
+Local verification (Node 22, no deployment):
+```sh
+npm ci --ignore-scripts
+npm audit --omit=dev --audit-level=high
+npm audit --audit-level=high
+npm test
+python3 tests/verify_invariants.py
+npm run dry-run
+```
+CI also checks the locked registry origin, integrity metadata and installed Zod version. Do not use `npm audit fix --force` or replace the lockfile without reviewing the resolved changes. Future security updates must adjust the exact version assertion and lockfile together.
+
+The regression tests use synthetic data only. They are not a complete authenticated staging acceptance or privacy review. The committed runtime remains DISABLED with no D1 binding and no preview routes. No activation gate is waived. If acceptance fails, keep the backend disabled; do not deploy the vulnerable 4.4.3 dependency as a rollback. Do not modify or delete stored audit records.
+
+References: https://github.com/advisories/GHSA-mrhx-c7xc-m3w5 and https://github.com/colinhacks/zod/releases/tag/v4.6.7.
