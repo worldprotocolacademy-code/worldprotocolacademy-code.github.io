@@ -6,7 +6,7 @@ import {join,resolve} from 'node:path';
 import {spawn} from 'node:child_process';
 const temp=await mkdtemp(join(tmpdir(),'wpa-social-planner-browser-'));
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
-const allowed=new Set(['/social-studio/planner/','/social-studio/planner/app.mjs','/social-studio/planner/model.mjs','/social-studio/planner/seed.mjs','/social-studio/planner/style.css']);
+const allowed=new Set(['/social-studio/planner/','/social-studio/planner/app.mjs','/social-studio/planner/model.mjs','/social-studio/planner/seed.mjs','/social-studio/planner/style.css','/social-studio/planner/radar-ui.mjs','/social-studio/planner/radar.mjs']);
 const server=createServer(async(req,res)=>{
  try{
   const path=new URL(req.url,'http://localhost').pathname;
@@ -58,6 +58,12 @@ async function suite(){
   window.confirm=()=>true;importFile('{"schema":"wrong","records":[]}');await wait(()=>$('message').classList.contains('error')&&$('import').value==='');ok(JSON.stringify(saved())===backup,'invalid import does not overwrite');
   const replacement=JSON.parse(backup);replacement.records.pop();importFile(JSON.stringify(replacement));await wait(()=>saved().records.length===2);ok(saved().records.length===2,'valid confirmed backup restores');
   let captured;const original=URL.createObjectURL;URL.createObjectURL=(blob)=>{captured=blob;return original(blob)};$('export').click();ok(captured&&JSON.parse(await captured.text()).records.length===2,'JSON backup export');
+  const radar=$('social-radar'),radarForm=radar.querySelector('form');
+  radarForm.requestSubmit();
+  ok(radar.querySelector('output').textContent.includes('Се чека потврдена јавна објава.')&&radar.querySelector('output ul')===null,'radar waits for real public video');
+  radarForm.elements.namedItem('correction').checked=true;radarForm.requestSubmit();
+  ok(radar.querySelector('output').textContent.includes('Стоп: отворена исправка.'),'radar preserves critical correction');
+  radarForm.elements.namedItem('correction').checked=false;
   let blocked=false;try{await fetch(location.href)}catch{blocked=true}ok(blocked,'CSP blocks network requests');
   ok(document.documentElement.scrollWidth<=innerWidth+1,'no overflow after interactions');
   return {pass:true,checks};
