@@ -1,5 +1,5 @@
 import {STORAGE_KEY,ROUTES_KEY,validateRoutes,ZONE,CHANNELS,FIELDS,STATES,METRICS,createDraft,editDraft,approve,transitions,recordStatus,recordMetrics,validateStore,monthCells,shiftMonth,duplicate,summary,validMonth} from './model.mjs';
-import {initialStore} from './seed.mjs';
+import {initialStore,reconcileInstagram} from './seed.mjs';
 const $=id=>document.getElementById(id);
 const now=()=>new Date().toISOString();
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:ZONE,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
@@ -94,6 +94,14 @@ $('copy').onclick=async()=>{const r=current();if(!r)return;try{await navigator.c
 $('gate').onsubmit=guarded(()=>{const r=current();if(!r)return;replace(approve(r,Object.fromEntries(['facts','rights','identity','human'].map(k=>[k,$(k).checked])),now()));message('Евидентирано е локално човечко одобрување. Нема автоматско објавување.');});
 $('status-form').onsubmit=guarded(()=>{const r=current();if(!r)return;replace(recordStatus(r,$('status-choice').value,$('status-note').value,$('status-date').value,now()));message('Надворешниот статус е рачно евидентиран.');});
 $('metrics-form').onsubmit=guarded(()=>{const r=current();if(!r)return;replace(recordMetrics(r,Object.fromEntries(Object.keys(METRICS).map(k=>[k,$('metric-'+k).value])),$('metric-note').value,$('metric-date').value,now()));message('Агрегатните резултати се зачувани.');});
+$('reconcile-instagram').onclick=guarded(()=>{
+ if(!storageReadable)throw Error('Прво врати проверена резервна копија.');
+ const result=reconcileInstagram(store);
+ if(result.action==='conflict')throw Error('Постои локален запис за Instagram/кампањата со различни податоци. Не е изменет. Провери го записот рачно.');
+ if(result.action==='already-recorded'){message('PN-004 Instagram веќе е евидентирана. Нема дупликат или промена.');return;}
+ if(!confirm('Додај само потврдена објава PN-004 на Instagram (6 декември 2026)? Другите записи и локални линкови остануваат непроменети.'))return;
+ save(result.store);selectedId='reach001-instagram';$('month').value='2026-12';$('filter').value='';render();message('PN-004 Instagram е додадена во календарот како пријавена објава. Ништо не е објавено повторно.');
+});
 $('prev').onclick=guarded(()=>{$('month').value=shiftMonth($('month').value,-1);renderCalendar();});
 $('next').onclick=guarded(()=>{$('month').value=shiftMonth($('month').value,1);renderCalendar();});
 $('month').onchange=renderCalendar;$('filter').onchange=renderCalendar;
