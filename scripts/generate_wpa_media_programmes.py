@@ -4,6 +4,7 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
+from wpa_protocol_tv_review import ROUTES as TV_OUTPUTS, validate_bundle as validate_tv_bundle
 
 SKOPJE = ZoneInfo("Europe/Skopje")
 ROOT = Path(__file__).resolve().parents[1]
@@ -380,12 +381,19 @@ def source_map(items):
         "verification_status":x.get("verification_status")
     } for x in items]
 
+def weekly_source_prompt(speaker, item):
+    # Original title/summary are evidence for the editor, never an automatic Macedonian speaking line.
+    return line(speaker, "Редакциска проверка: отвори го изворот и внеси проверени факти на македонски.",
+                "editorial_placeholder", item["original_url"], item["source"], item["domain"])
+
+
 def build_weekly_pack(product, programmes, presenters, minutes, audio, now):
     local = now.astimezone(SKOPJE)
     cfg = programmes["programmes"]["wpa_protocol_tv"]
     pm = presenter_meta(presenters)
     female, male = pm["female"]["public_alias"], pm["male"]["public_alias"]
-    items = product["items"]
+    # The weekly show must not admit an item that the daily source/domain gate rejects.
+    items = [item for item in product["items"] if broadcast_fit(item)]
     by_domain = {d:[x for x in items if x["domain"]==d] for d in ["protocol","diplomacy","public_relations","security","communicology"]}
     flag = find_flag_minute(minutes)
     today = minute_for_date(minutes, local.date())
@@ -409,7 +417,7 @@ def build_weekly_pack(product, programmes, presenters, minutes, audio, now):
     ]
     for x in proto_items:
         proto_script += [
-            line(female, item_spoken(x), "source_report", x["original_url"], x["source"]),
+            weekly_source_prompt(female, x),
             line(male, angle_spoken(x), "wpa_analysis", x["original_url"], x["source"])
         ]
     segments.append({"id":"protocol_clinic","label":"Protocol Clinic","target_minutes":[5,6],"script":proto_script,"source_map":source_map(proto_items)})
@@ -419,7 +427,7 @@ def build_weekly_pack(product, programmes, presenters, minutes, audio, now):
     if dip_items:
         for x in dip_items:
             dip_script += [
-                line(male, item_spoken(x), "source_report", x["original_url"], x["source"]),
+                weekly_source_prompt(male, x),
                 line(female, angle_spoken(x), "wpa_analysis", x["original_url"], x["source"])
             ]
     else:
@@ -437,7 +445,7 @@ def build_weekly_pack(product, programmes, presenters, minutes, audio, now):
     sec_script = []
     for x in sec_items:
         sec_script += [
-            line(male, item_spoken(x), "source_report", x["original_url"], x["source"]),
+            weekly_source_prompt(male, x),
             line(female, angle_spoken(x), "wpa_analysis", x["original_url"], x["source"])
         ]
     if not sec_script:
@@ -448,7 +456,7 @@ def build_weekly_pack(product, programmes, presenters, minutes, audio, now):
     pub_script = []
     for x in public_items:
         pub_script += [
-            line(female, item_spoken(x), "source_report", x["original_url"], x["source"]),
+            weekly_source_prompt(female, x),
             line(male, angle_spoken(x), "wpa_analysis", x["original_url"], x["source"])
         ]
     if not pub_script:
@@ -466,16 +474,21 @@ def build_weekly_pack(product, programmes, presenters, minutes, audio, now):
         ]
     })
 
-    all_lines = [x for seg in segments for x in seg["script"]]
+    # Editorial instructions are not dialogue, captions or runtime material.
+    all_lines = weekly_spoken_lines(segments)
     estimate, wc = runtime_minutes(all_lines)
     return {
         "schema":"wpa-protocol-tv-production-pack/1.0",
-        "version":"1.0.0",
+        "version":"1.1.0",
         "episode_date":local.date().isoformat(),
         "generated_at":now.astimezone(timezone.utc).isoformat().replace("+00:00","Z"),
         "programme_id":cfg["programme_id"],
         "title":cfg["title_mk"],
         "status":"EPISODE_MASTER_READY_FOR_HUMAN_LONGFORM_EXPANSION__RENDER_PENDING",
+        "master_language": cfg["master_language"],
+        "human_gate": "PENDING_HUMAN_REVIEW",
+        "voice_readiness": "PENDING_APPROVED_RECORDINGS",
+        "video_readiness": "PENDING_APPROVED_RENDER",
         "target_runtime_minutes":cfg["target_runtime_minutes"],
         "current_script_runtime_estimate_minutes":estimate,
         "current_script_word_count":wc,
@@ -484,8 +497,9 @@ def build_weekly_pack(product, programmes, presenters, minutes, audio, now):
         "segments":segments,
         "chapter_markers":[{"label":s["label"],"target_minutes":s["target_minutes"]} for s in segments],
         "short_cut_plan":[
-            {"segment":s["label"],"target_seconds":[35,60],"rule":"Cut one source-locked educational moment; no unsupported hook."}
-            for s in segments if s["id"] not in ("open","close")
+            {"segment":s["label"],"target_seconds":[35,60],"human_gate":"REQUIRED",
+             "rule":"Select a cleared source-linked teaching moment or visibly labelled WPA educational commentary."}
+            for s in segments if s["id"] not in ("open", "close") and (s.get("source_map") or s["id"] in ("protocol_clinic", "flag_check", "close"))
         ],
         "boundaries":{
             "final_24_30_minute_script_requires_human_editorial_expansion":True,
@@ -496,6 +510,24 @@ def build_weekly_pack(product, programmes, presenters, minutes, audio, now):
             "human_gate_required_before_recording_or_release":True
         }
     }
+
+def weekly_spoken_lines(segments):
+    return [x for seg in segments for x in seg["script"] if x["kind"] != "editorial_placeholder"]
+
+
+def weekly_description(pack):
+    return "\n".join([
+        f"# WPA Protocol TV · {pack['episode_date']}",
+        "",
+        "Работен план за епизода. Не е снимена или објавена емисија.",
+        "Работен јазик: македонски. Авторската редакција, гласовите и видеопродукцијата се чекаат.",
+        "",
+        *[f"- {s['label']}: планирана рубрика" for s in pack["segments"] if s["id"] != "open"],
+        "",
+        "Изворните записи се во манифестот. Тие се кандидати за редакциска проверка.",
+        "",
+    ])
+
 
 def weekly_markdown(pack):
     out = [
@@ -511,7 +543,10 @@ def weekly_markdown(pack):
     for s in pack["segments"]:
         out += [f"## {s['label']} · target {s['target_minutes'][0]}–{s['target_minutes'][1]} min", ""]
         for x in s["script"]:
-            out += [f"**{x['speaker']}:** {x['text']}", ""]
+            if x["kind"] == "editorial_placeholder":
+                out += [f"**Редакциска задача (не се чита):** {x['text']}", ""]
+            else:
+                out += [f"**{x['speaker']}:** {x['text']}", ""]
             if x.get("source_url"):
                 out += [f"_Source: {x['source']} · {x['source_url']}_", ""]
     out += ["## Human Gate", "", "Expand, author-review, rights-check, lock exact script, then render/record. No automatic external publication.", ""]
@@ -550,9 +585,11 @@ def build_outputs(args, now):
         d = out / "weekly" / local_date
         jwrite(d / "episode-master.json", pack)
         write(d / "episode-master.md", weekly_markdown(pack))
-        write(d / "captions-skeleton.vtt", vtt([x for s in pack["segments"] for x in s["script"]]))
+        write(d / "captions-skeleton.vtt", vtt(weekly_spoken_lines(pack["segments"])))
+        write(d / "episode-description.md", weekly_description(pack))
+        validate_tv_bundle(d, expected_date=local_date)
         jwrite(out / "weekly" / "latest.json", pack)
-        created += [str(d / "episode-master.json"), str(d / "episode-master.md"), str(d / "captions-skeleton.vtt")]
+        created += [str(d / name) for name in TV_OUTPUTS]
 
     return created
 
