@@ -13,6 +13,7 @@
 <meta name="author" content="Doc. Dr Sande Smiljanov">
 <meta name="wpa-static-translation" content='{"source":"institute.html","template":".github/wpa-publication-guard/templates/en/institute.html.tpl","lang":"en","source_kind":"curated_static_mirror_template","generated_by":"scripts/wpa_publication_guard.py"}'>
 <link rel="stylesheet" href="/en/wpa-en-mirror.css">
+<link rel="stylesheet" href="/styles/wpa-institute-start.css">
 </head>
 <body class="notranslate" translate="no">
 <div class="topline"><div class="wrap"><span>Institute for Protocol, Diplomacy, Public Communication and Security Studies</span><span>Skopje · 2026</span></div></div>
@@ -26,6 +27,16 @@
   </div>
 </div></header>
 <main>
+<section class="wpa-inst-start" id="institute-start" aria-labelledby="institute-start-title">
+  <h2 id="institute-start-title">Start here</h2>
+  <p>Four starting points for readers, researchers and practitioners.</p>
+  <ul role="list">
+    <li><a href="/en/journal/"><strong>WPA Journal</strong><span>Issues and archive</span><p>Open the journal page to see which issue has been published.</p></a></li>
+    <li><a href="/institute/daily/"><strong>Daily Brief</strong><span>Check the date</span><p>The package date tells you whether you are reading a current brief or an archive.</p></a></li>
+    <li><a href="/media/news/"><strong>WPA NEWS</strong><span>Editorial approval</span><p>A production draft is not a broadcast. Recording and publication are approved separately.</p></a></li>
+    <li><a href="/governance-and-status.html"><strong>Methodology and status</strong><span>Evidence and responsibility</span><p>Check what is in development, what has been tested and who approves public release.</p></a></li>
+  </ul>
+</section>
 <section class="section" id="identity"><div class="wrap"><div class="section-label">Institutional Identity</div><h2 class="section-title">World Protocol Academy as a specialised institute.</h2><div class="notice" style="margin:0 0 24px"><strong>Institutional and professional status — 30 September 2026:</strong> The founder and head of World Protocol Academy, Doc. Dr Sande Smiljanov, has received official consent from the Ministry of Interior of the Republic of North Macedonia to perform supplementary activity encompassing authorial, academic, educational, scientific-research, publishing and digital professional activities through World Protocol Academy (WPA), as an independent digital educational, research and authorial platform.</div><p class="section-lead">WPA is a specialised academic and professional platform for research, training, applied practice, certification discipline, analytics and institutional benchmark models within the Institute's domain.</p><div class="grid"><article class="card"><h3>Specialised academic and professional platform</h3><p>The Institute develops its own specialised methodology, professional standards, research outputs and analytical indicators.</p></article><article class="card"><h3>No academic or legal overreach</h3><p>WPA does not present itself as a university and does not claim state accreditation. It operates as an independent specialised institute and professional platform.</p></article><article class="card"><h3>A living school</h3><p>Theory, verifiable sources, real practice and measurable results are combined within a governed institutional architecture.</p></article></div></div></section>
 
 <section class="section alt" id="opc-2027"><div class="wrap"><div class="section-label">OPC 2027 · In preparation</div><h2 class="section-title">Ohrid Protocol Conference 2027</h2><p>Proposed location: Ohrid, North Macedonia. Date and final venue: <strong>To be confirmed</strong>. Expression of interest does not constitute registration or acceptance.</p><div class="links"><a class="btn light" href="/en/opc2027/">Conference information</a></div></div></section>
