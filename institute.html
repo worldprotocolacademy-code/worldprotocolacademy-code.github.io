@@ -1066,6 +1066,7 @@ html[data-wpa-page="institute"] .hero-cta a[href="/journal/index.html"]:hover{
 }
 </style>
   <script defer src="/scripts/wpa-canonical-language-select.js?v=20260919-1"></script>
+<link rel="stylesheet" href="/styles/wpa-institute-start.css">
 </head>
 <body>
 <a class="skip-link" href="#main-content">Прескокни до главната содржина / Skip to main content</a>
@@ -1165,6 +1166,16 @@ html[data-wpa-page="institute"] .hero-cta a[href="/journal/index.html"]:hover{
 </div>
   </div>
 </nav>
+<section class="wpa-inst-start" id="institute-start" aria-labelledby="institute-start-title">
+  <h2 id="institute-start-title">Започни од тука</h2>
+  <p>Четири патеки за читатели, истражувачи и практичари.</p>
+  <ul role="list">
+    <li><a href="/journal/"><strong>WPA Journal</strong><span>Броеви и архив</span><p>Отвори ја страницата на списанието и провери кој број е објавен.</p></a></li>
+    <li><a href="/institute/daily/"><strong>Дневен бриф</strong><span>Проверка на датумот</span><p>Датумот на пакетот покажува дали читаш тековен бриф или архива.</p></a></li>
+    <li><a href="/media/news/"><strong>WPA NEWS</strong><span>Уредничко одобрување</span><p>Продукциски нацрт не е емитувана вест. Снимањето и објавата се одобруваат одделно.</p></a></li>
+    <li><a href="/governance-and-status.html"><strong>Методологија и статус</strong><span>Докази и одговорност</span><p>Провери што е во развој, што е тестирано и кој ја одобрува јавната објава.</p></a></li>
+  </ul>
+</section>
 <!-- WPA Institutional Identity (current governed identity, embeddable) -->
 <!-- ============================================================
      WPA · Institutional Identity — EMBEDDABLE SECTION (namespaced)

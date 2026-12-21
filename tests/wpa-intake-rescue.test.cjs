@@ -47,7 +47,7 @@ async function browserProduct(input){
  const document={getElementById:id=>{if(!nodes.has(id)) nodes.set(id,{addEventListener(){},innerHTML:'',textContent:''});return nodes.get(id);}};
  class FixtureDate extends Date {constructor(...args){super(...(args.length?args:[now]));}}
  const window={WPAIntakeIdentity:identity,setInterval(){}};
- vm.runInNewContext(fs.readFileSync('institute/daily/app.js','utf8'),{window,document,Date:FixtureDate,Intl,URL,fetch:async()=>({ok:true,json:async()=>input}),console:{error(){}}});
+ vm.runInNewContext(fs.readFileSync('institute/daily/app.js','utf8'),{window,document,Date:FixtureDate,Intl,URL,AbortController,setTimeout,clearTimeout,fetch:async()=>({ok:true,json:async()=>input}),console:{error(){}}});
  await new Promise(r=>setImmediate(r));
  return {product:window.WPA_INSTITUTE_DAILY_PRODUCT,nodes};
 }
@@ -85,7 +85,7 @@ test('empty disciplines are explicit, and stale data fails closed without an exp
  assert.deepEqual(JSON.parse(JSON.stringify(p.automation.domain_counts)),pythonProduct(sparse).automation.domain_counts);
  const stale={...packet,generated_at:'2026-12-17T12:00:00Z'};
  const {product,nodes}=await browserProduct(stale);
- assert.equal(product,undefined);assert.equal(nodes.get('downloadJson').disabled,true);assert.match(nodes.get('status').textContent,/FAIL-CLOSED/);
+ assert.equal(product,undefined);assert.equal(nodes.get('downloadJson').disabled,true);assert.match(nodes.get('status').textContent,/НЕМА ДОСТАПЕН ТЕКОВЕН БРИФ/);
  assert.match(pythonProduct(stale).error,/stale/);
 });
 test('Journal Live HTTP response drops DW alias but keeps two different originals with the same title',async()=>{
