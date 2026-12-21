@@ -81,6 +81,8 @@ def inspect(pack, day):
     norm = [' '.join(x.get('text', '').casefold().split()) for x in analyses]
     if len(norm) != len(set(norm)):
         issues.append('REPEATED_ANALYSIS')
+    if any(x.get('editorial_placeholder') for x in lines + pack.get('shorts', [])):
+        issues.append('EDITORIAL_PLACEHOLDERS_NOT_FOR_RECORDING')
     review = pack.get('editorial_review', {})
     kept = {x.get('source_url'): x for x in review.get('items', []) if x.get('disposition') == 'KEEP'}
     if (review.get('schema') != SCHEMA or review.get('source_verification') != 'REVIEWER_ATTESTED_NOT_MACHINE_VERIFIED'
@@ -191,8 +193,8 @@ def main():
             validate_web(a.web, day)
             raw = (a.web / 'latest.json').read_bytes()
             pack = json.loads(raw)
-            from generate_wpa_media_programmes import daily_markdown, daily_description, vtt
-            for filename, expected in [('teleprompter.md', daily_markdown(pack)), ('captions.vtt', vtt(pack['script_lines'])), ('video-description.md', daily_description(pack))]:
+            from generate_wpa_media_programmes import daily_markdown, daily_description, daily_captions
+            for filename, expected in [('teleprompter.md', daily_markdown(pack)), ('captions.vtt', daily_captions(pack)), ('video-description.md', daily_description(pack))]:
                 if (a.web / filename).read_text(encoding='utf-8') != expected:
                     raise ValueError('Output is not synchronized with manifest: ' + filename)
             result = inspect(pack, day)
@@ -204,7 +206,7 @@ def main():
         write_json(a.report, result)
         print('WPA NEWS EDITORIAL:', result['status'], ', '.join(result['issues']))
         return 0 if result['status'] == 'PREFLIGHT_PASS' or (a.report_only and result['status'] == 'REVISE') else 1
-    from generate_wpa_media_programmes import daily_markdown, daily_description, vtt
+    from generate_wpa_media_programmes import daily_markdown, daily_description, daily_captions
     raw = a.draft.read_bytes()
     validate_pack(json.loads(raw), day)
     revised = apply_edits(raw, json.loads(a.review.read_bytes()), now)
@@ -216,7 +218,7 @@ def main():
     dated.mkdir(parents=True)
     write_json(dated / 'manifest.json', revised)
     write_json(out / 'daily' / 'latest.json', revised)
-    for filename, text in [('teleprompter.md', daily_markdown(revised)), ('captions-draft.vtt', vtt(revised['script_lines'])), ('video-description.md', daily_description(revised))]:
+    for filename, text in [('teleprompter.md', daily_markdown(revised)), ('captions-draft.vtt', daily_captions(revised)), ('video-description.md', daily_description(revised))]:
         (dated / filename).write_text(text, encoding='utf-8')
     print('Corrected candidate created; estimated captions and Human Gate pending:', out)
     return 0

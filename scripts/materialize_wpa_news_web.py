@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import argparse, json, shutil
 from pathlib import Path
+from generate_wpa_media_programmes import daily_evidence_links
 from datetime import datetime, timezone
 from wpa_news_release import SKOPJE, validate_pack, output_hashes, validate_web
 
@@ -65,13 +66,16 @@ def main():
     jwrite(out/"shorts.json", pack.get("shorts") or [])
 
     transcript=["# WPA NEWS · Full transcript — "+date, ""]
+    evidence = daily_evidence_links(pack)
     for x in pack.get("script_lines") or []:
-        speaker=str(x.get("speaker") or "WPA").strip()
+        speaker=str("Редакциска задача" if x.get("editorial_placeholder") else x.get("speaker") or "WPA").strip()
         text=str(x.get("text") or "").strip()
         if not text:
             continue
         transcript += [f"**{speaker}:** {text}", ""]
         if x.get("source_url"):
+            if x.get("kind") == "source_report" and x["source_url"] in evidence:
+                transcript += [f"Уреднички извор: <{evidence[x['source_url']]}>", ""]
             transcript += [f"_Source: {x.get('source') or 'Original source'} · {x['source_url']}_", ""]
     transcript += ["## Human Gate", "", "PENDING. This transcript is a production master, not an automatically released broadcast.", ""]
     write(out/"transcript.md", "\n".join(transcript))
@@ -83,12 +87,14 @@ def main():
         if u and u not in seen:
             seen.add(u)
             source_lines.append(f"- {x.get('source') or 'Source'}: {u}")
+    unreviewed = any(x.get("editorial_placeholder") for x in pack.get("script_lines", []))
     social=[
         f"# WPA NEWS · Social copy draft — {date}",
         "",
         "WPA NEWS · Дневни вести",
         "",
-        "Денешниот двоен production pack со Дипломатка и Дипломат е подготвен за Human Gate.",
+        ("Редакциски распоред. Не е подготвен за објава или снимање." if unreviewed else
+         "Денешниот двоен production pack со Дипломатка и Дипломат е подготвен за Human Gate."),
         "Изворните факти и WPA анализата се одделени; оригиналните извори остануваат авторитативни.",
         "",
         "Протокол · Дипломатија · Односи со јавноста · Комуникологија · Безбедност · Вештачка интелигенција",

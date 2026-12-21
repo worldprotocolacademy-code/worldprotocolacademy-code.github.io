@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import argparse, importlib.util, json, math, re, sys
+import argparse, copy, importlib.util, json, math, re, sys
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -225,6 +225,43 @@ def daily_coverage(pack):
     return " · ".join(f"{BROADCAST_LABELS_MK[d]}: {n if n else 'нема вклучен прилог'}" for d, n in counts.items())
 
 
+DAILY_EDITORIAL_DRAFT = "SOURCE_REVIEW_REQUIRED__NOT_FOR_RECORDING"
+
+
+def prepare_daily_editorial_draft(pack):
+    """Retain evidence and slot provenance without scripting unverified facts.
+
+    The review path uses the same kinds and source links to bind KEEP/DROP and
+    replaces each entire placeholder. No report wording is inferred here.
+    """
+    if pack.get("schema") != "wpa-news-daily-production-pack/1.0" or pack.get("editorial_review"):
+        raise ValueError("Expected an unreviewed daily source pack")
+    pack = copy.deepcopy(pack)
+    indices = {item["original_url"]: i for i, item in enumerate(pack["source_items"], 1)}
+    for row in pack["script_lines"]:
+        if row["kind"] == "source_report":
+            row["text"] = f"Тема {indices[row['source_url']]}. Прочитај го оригиналниот извор и внеси проверени факти."
+        elif row["kind"] == "wpa_analysis":
+            i = indices[row["source_url"]]
+            domain = BROADCAST_LABELS_MK.get(row["domain"], row["domain"])
+            row["text"] = f"Тема {i}, {domain}. WPA анализа: наведи ги и границите на доказите."
+        else:
+            continue
+        row["editorial_placeholder"] = True
+    for short in pack["shorts"]:
+        short["script"] = "Краткиот прилог е задржан за проверка на изворот и редакциска разработка."
+        short["editorial_placeholder"] = True
+    pack["status"] = DAILY_EDITORIAL_DRAFT
+    pack["runtime_estimate_minutes"], pack["word_count"] = runtime_minutes(pack["script_lines"])
+    return pack
+
+
+def daily_captions(pack):
+    if pack.get("status") == DAILY_EDITORIAL_DRAFT:
+        return "WEBVTT\n\nNOTE Source review pending; no captions for recording.\n"
+    return vtt(pack["script_lines"])
+
+
 def build_daily_pack(product, programmes, presenters, minutes, audio, now):
     local = now.astimezone(SKOPJE)
     cfg = programmes["programmes"]["wpa_news_daily"]
@@ -242,7 +279,7 @@ def build_daily_pack(product, programmes, presenters, minutes, audio, now):
     if not selected:
         raise RuntimeError("No broadcast-fit WPA NEWS items passed the domain relevance gate.")
     lines = [
-        line(female, "Добро утро. Ова е WPA NEWS — дневниот бриф на Светската академија за протокол."),
+        line(female, "Добредојдовте. Ова е WPA NEWS — дневниот бриф на Светската академија за протокол."),
         line(male, "Ги следиме шесте WPA дисциплини: протокол, дипломатија, односи со јавноста, комуникологија, безбедност и вештачка интелигенција."),
         line(female, "Сите прилози се засноваат на јавни извори. Изворните факти и WPA анализата се јасно одделени, а оригиналниот извор останува авторитативен за сопствените тврдења.")
     ]
@@ -250,9 +287,8 @@ def build_daily_pack(product, programmes, presenters, minutes, audio, now):
     for i, item in enumerate(selected):
         a = female if i % 2 == 0 else male
         b = male if a == female else female
-        label = "Главна тема" if i == 0 else f"Тема {i+1}"
-        lines.append(line(a, f"{label}. {item_spoken(item)}", "source_report", item["original_url"], item["source"], item["domain"]))
-        lines.append(line(b, angle_spoken(item), "wpa_analysis", item["original_url"], item["source"], item["domain"]))
+        lines.append(line(a, "Се чека изворна проверка.", "source_report", item["original_url"], item["source"], item["domain"]))
+        lines.append(line(b, "Се чека редакциска анализа.", "wpa_analysis", item["original_url"], item["source"], item["domain"]))
 
     pmn = minute_for_date(minutes, local.date())
     lines += [
@@ -274,7 +310,7 @@ def build_daily_pack(product, programmes, presenters, minutes, audio, now):
             "target_seconds":[35,50],
             "host": female if i % 2 else male,
             "hook": f"Што значи ова за {BROADCAST_LABELS_MK.get(item['domain'], item['domain'])}?",
-            "script": f"{item_spoken(item)} {angle_spoken(item)} Оригиналниот извор е наведен во описот.",
+            "script": "Се чека изворна проверка.",
             "source_url": item["original_url"],
             "source": item["source"],
             "human_gate":"REQUIRED"
@@ -317,23 +353,43 @@ def build_daily_pack(product, programmes, presenters, minutes, audio, now):
             "macedonian_editorial_review_required_before_on_air":True
         }
     }
-    return pack
+    return prepare_daily_editorial_draft(pack)
+
+def daily_evidence_links(pack):
+    """Link to editorial evidence without replacing original intake provenance."""
+    review = pack.get("editorial_review") or {}
+    return {
+        item["source_url"]: item["evidence_url"]
+        for item in review.get("items", [])
+        if item.get("disposition") == "KEEP"
+        and item.get("source_url")
+        and isinstance(item.get("evidence_url"), str)
+        and item["evidence_url"].startswith("https://")
+        and not any(c.isspace() for c in item["evidence_url"])
+    }
 
 def daily_markdown(pack):
     out = [
         f"# {pack['title']} — {pack['product_date']}",
         "",
         f"**Status:** {pack['status']}",
-        f"**Runtime estimate:** {pack['runtime_estimate_minutes']} min · {pack['word_count']} words",
+        ("**Редакциски распоред, не за читање или снимање. Времетраењето ќе се пресмета по редакцијата.**"
+         if pack.get("status") == DAILY_EDITORIAL_DRAFT else
+         f"**Runtime estimate:** {pack['runtime_estimate_minutes']} min · {pack['word_count']} words"),
         "",
         "**Опфат на вклучени прилози:** " + daily_coverage(pack),
         "",
         "## Dual-host teleprompter",
+        "",
+        "> Ознака за прв кадар (не се чита): Виртуелни презентери · Уредувачка одговорност: WPA Media",
         ""
     ]
+    evidence = daily_evidence_links(pack)
     for x in pack["script_lines"]:
-        out += [f"**{x['speaker']}:** {x['text']}", ""]
+        out += [f"**{'Редакциска задача' if x.get('editorial_placeholder') else x['speaker']}:** {x['text']}", ""]
         if x.get("source_url"):
+            if x.get("kind") == "source_report" and x["source_url"] in evidence:
+                out += [f"Уреднички извор: <{evidence[x['source_url']]}>", ""]
             out += [f"_Source: {x['source']} · {x['source_url']}_", ""]
     out += ["## Short-form cuts", ""]
     for s in pack["shorts"]:
@@ -341,18 +397,23 @@ def daily_markdown(pack):
     out += [
         "## Human Gate",
         "",
-        "Ready for editorial/recording review. External publication, voice rendering, avatar rendering, visual reuse and platform delivery remain Human-Gated.",
+        ("Изворната проверка е задолжителна. Нема одобрение за снимање или објава."
+         if pack.get("status") == DAILY_EDITORIAL_DRAFT else
+         "Ready for editorial/recording review. External publication, voice rendering, avatar rendering, visual reuse and platform delivery remain Human-Gated."),
         ""
     ]
     return "\n".join(out)
 
 def daily_description(pack):
+    evidence = daily_evidence_links(pack)
     sources = []
     seen = set()
     for x in pack["script_lines"]:
         u = x.get("source_url")
         if u and u not in seen:
             seen.add(u)
+            if u in evidence:
+                sources.append(f"- Уреднички извор: <{evidence[u]}>")
             sources.append(f"- {x.get('source','Source')}: {u}")
     return "\n".join([
         f"# Video description · {pack['product_date']}",
@@ -363,7 +424,7 @@ def daily_description(pack):
         "",
         "Ова издание користи јавни извори и јасно ги одделува изворните факти од WPA анализата.",
         "",
-        "## Original sources",
+        "## Уреднички извори и првични записи" if evidence else "## Original sources",
         *sources,
         "",
         "World Protocol Academy · Human-governed public-source media.",
@@ -569,7 +630,7 @@ def build_outputs(args, now):
         d = out / "daily" / local_date
         jwrite(d / "manifest.json", pack)
         write(d / "teleprompter.md", daily_markdown(pack))
-        write(d / "captions-draft.vtt", vtt(pack["script_lines"]))
+        write(d / "captions-draft.vtt", daily_captions(pack))
         write(d / "video-description.md", daily_description(pack))
         jwrite(out / "daily" / "latest.json", pack)
         created += [str(d / "manifest.json"), str(d / "teleprompter.md"), str(d / "captions-draft.vtt"), str(d / "video-description.md")]

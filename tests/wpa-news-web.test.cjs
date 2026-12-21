@@ -18,3 +18,17 @@ test('future or mixed cache editions fail closed',()=>{const {status,pack}=fixtu
 test('unsafe route or weakened gate rejected',()=>{let {status,pack}=fixture();status.outputs.transcript='javascript:alert(1)';assert.throws(()=>classify(status,pack,day),/route/);({status,pack}=fixture());status.boundaries.automatic_external_publication=true;assert.throws(()=>classify(status,pack,day),/boundary/);});
 test('escaped source text and exact short count',()=>{const {status,pack}=fixture();const html=render(status,pack,classify(status,pack,day));assert.ok(html.includes('&lt;script&gt;'));assert.ok(!html.includes('<script>'));assert.ok(html.includes('1 Shorts'));});
 test('all seven files verified; changed file rejected',async()=>{const {status}=fixture();await verifyOutputs(status.integrity.files,bytes,async()=>bytes,async b=>hash(b));await assert.rejects(verifyOutputs(status.integrity.files,bytes,async url=>url.endsWith('transcript.md')?Buffer.from('wrong'):bytes,async b=>hash(b)),/integrity mismatch/);});
+test('shows only the lead editorial source; blocks fake links and placeholders',()=>{
+  const {status,pack}=fixture();
+  pack.editorial_review={product_date:day,items:[{disposition:'KEEP',source_url:'https://example.org',evidence_url:'https://official.example/notice?q=1&x=2'}]};
+  const html=()=>render(status,pack,classify(status,pack,day));
+  assert.match(html(),/official\.example\/notice\?q=1&amp;x=2/);
+  assert.doesNotMatch(html(),/href="https:\/\/example\.org"/);
+  pack.script_lines[0].editorial_placeholder=true;
+  assert.doesNotMatch(html(),/Извор за главната вест/);
+  pack.script_lines[0].editorial_placeholder=false;
+  for (const bad of ['javascript:bad','https://a:b@example.org','http://example.org']) {
+    pack.editorial_review.items[0].evidence_url=bad;
+    assert.doesNotMatch(html(),/Извор за главната вест/);
+  }
+});

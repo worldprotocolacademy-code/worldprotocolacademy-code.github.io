@@ -1,12 +1,16 @@
 import copy
 import json
 import sys
+import tempfile
+from unittest.mock import patch
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 from wpa_news_editorial_qc import apply_edits, digest, inspect, text_issues
+from generate_wpa_media_programmes import daily_captions, daily_description, daily_markdown, prepare_daily_editorial_draft
+import materialize_wpa_news_web as web
 
 DAY = '2026-11-29'
 NOW = datetime(2026, 11, 29, 21, 20, tzinfo=timezone.utc)
@@ -36,6 +40,28 @@ def sample():
 
 
 class EditorialQC(unittest.TestCase):
+    def test_generator_keeps_titles_as_evidence_and_mutes_placeholders(self):
+        original, _, review = sample()
+        original['schema'] = 'wpa-news-daily-production-pack/1.0'
+        original['shorts'][0]['source_url'] = original['source_items'][0]['original_url']
+        for x in original['script_lines']:
+            if x.get('source_url'):
+                x['domain'] = 'protocol'
+        draft = prepare_daily_editorial_draft(original)
+        self.assertEqual(draft['source_items'], original['source_items'])
+        self.assertNotIn('Original source test story', json.dumps(draft['script_lines']))
+        self.assertNotIn('Official source test story', json.dumps(draft['script_lines']))
+        self.assertNotIn(' --> ', daily_captions(draft))
+        self.assertEqual(set(inspect(draft, DAY)['issues']), {
+            'EDITORIAL_PLACEHOLDERS_NOT_FOR_RECORDING', 'SOURCE_REVIEW_RECORD_MISSING'})
+        raw = json.dumps(draft).encode()
+        review['draft_sha256'] = digest(raw)
+        reviewed = apply_edits(raw, review, NOW)
+        self.assertEqual(inspect(reviewed, DAY)['status'], 'PREFLIGHT_PASS')
+        self.assertIn(' --> ', daily_captions(reviewed))
+        self.assertFalse(any(x.get('editorial_placeholder') for x in reviewed['script_lines']))
+        self.assertEqual(reviewed['editorial_review']['human_gate'], 'PENDING')
+
     def test_raw_revise(self):
         p, _, _ = sample()
         result = inspect(p, DAY)
@@ -59,6 +85,40 @@ class EditorialQC(unittest.TestCase):
         self.assertEqual(p['word_count'], sum(len(x['text'].split()) for x in p['script_lines']))
         self.assertEqual(p['script_lines'][1]['speaker'], F)
         self.assertEqual(p['script_lines'][2]['speaker'], M)
+
+    def test_evidence_links_follow_the_fact_but_preserve_intake_url(self):
+        original, raw, review = sample()
+        original['title'] = 'Fixture'
+        original['programme_id'] = 'WPA-NEWS-DAILY-v1'
+        supplied = original['source_items'][0]['original_url']
+        official = 'https://authority.example/statement'
+        review['items'][0]['evidence_url'] = official
+        raw = json.dumps(original).encode()
+        review['draft_sha256'] = digest(raw)
+        result = apply_edits(raw, review, NOW)
+        self.assertEqual(result['script_lines'][1]['source_url'], supplied)
+        self.assertEqual(result['editorial_review']['human_gate'], 'PENDING')
+        for output in (daily_markdown(result), daily_description(result)):
+            self.assertIn(f'Уреднички извор: <{official}>', output)
+            self.assertIn(supplied, output)
+        self.assertNotIn(official, daily_captions(result))
+        self.assertNotIn(official, daily_description(original))
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = Path(tmp)
+            dated = paths / 'raw' / 'daily' / DAY
+            dated.mkdir(parents=True)
+            web.jwrite(dated.parent / 'latest.json', result)
+            for name, value in [('teleprompter.md', daily_markdown(result)),
+                                ('captions-draft.vtt', daily_captions(result)),
+                                ('video-description.md', daily_description(result))]:
+                web.write(dated / name, value)
+            with patch.object(sys, 'argv', ['web', '--repo-root', tmp,
+                    '--input-dir', 'raw', '--output-dir', 'out', '--expected-date', DAY]), \
+                    patch.object(web, 'validate_pack'), patch.object(web, 'validate_web'):
+                web.main()
+            transcript = (paths / 'out' / 'transcript.md').read_text()
+        self.assertIn(f'{FACT}\n\nУреднички извор: <{official}>', transcript)
+        self.assertIn(supplied, transcript)
 
     def test_wrong_digest(self):
         _, raw, review = sample(); review['draft_sha256'] = '0' * 64
