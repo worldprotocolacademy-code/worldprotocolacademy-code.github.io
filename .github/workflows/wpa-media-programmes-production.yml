@@ -323,7 +323,7 @@ jobs:
           test -n "$REVIEW_JSON"
           printf '%s' "$REVIEW_JSON" > .wpa-editorial-review.json
       - name: Download existing draft data only
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: ${{ inputs.editorial_artifact_name }}
           run-id: ${{ inputs.editorial_run_id }}
@@ -370,7 +370,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: wpa-news-editorial-candidate-${{ github.run_number }}
           path: .wpa-reviewed-candidate
