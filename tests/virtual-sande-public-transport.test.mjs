@@ -11,7 +11,7 @@ async function loadPublicTransport(fetcher,lang='mk'){
  const timers=new Map();let seq=0;
  const window={location:{pathname:'/'},setTimeout:(fn,ms)=>{const id=++seq;timers.set(id,{fn,ms});return id;},clearTimeout:id=>timers.delete(id)};
  const sandbox={window,document:{readyState:'loading',documentElement:{lang},querySelector:()=>null,addEventListener(){}},AbortController,DOMException,fetch:fetcher};
- runInNewContext(source.replace(anchor,'  globalThis.__transportProbe = {callEndpoint,requestAnswer};\n'+anchor),sandbox);
+ runInNewContext(source.replace(anchor,'  globalThis.__transportProbe = {callEndpoint,requestAnswer,setFileCount:n=>{localPreview={getCount:()=>n};}};\n'+anchor),sandbox);
  return {...sandbox.__transportProbe,timers};
 }
 test('public transport retains the bounded 30-second deadline and cleans up after success',async()=>{
@@ -108,4 +108,49 @@ test('strategically reformatted no-context responses cannot be promoted to live 
  }
  const greeting=await loadPublicTransport(async()=>({ok:true,json:async()=>({ok:true,mode:'greeting',hasContext:false,answer:'Здраво!'})}));
  assert.equal((await greeting.requestAnswer('Здраво',new AbortController().signal)).local,false);
+});
+
+// WPA-VISION-001: exact reported request and bounded public attachment policy.
+test('WPA-VISION-001: public attachment analysis never calls text corpus',async()=>{
+ let calls=0;
+ const t=await loadPublicTransport(async()=>{calls++;return {ok:true,json:async()=>({answer:'Unrelated Paraguay flag question'})};});
+ for(const count of [0,1]){
+  t.setFileCount(count);
+  const r=await t.requestAnswer('Анализирај ја сликата и дај ми сеопфатен одговор, однапред многу ти благодарам, твојот пријател Сашо',new AbortController().signal);
+  assert.equal(r.attachmentBlocked,true);assert.match(r.answer,/Прилогот не е анализиран/);assert.doesNotMatch(r.answer,/Paraguay/);
+ }
+ for(const q of ['Што пишува на плакатот?','Прочитај го документот','Само текст: Анализирај ја сликата','Што е протокол?']){
+  const r=await t.requestAnswer(q,new AbortController().signal);assert.equal(r.attachmentBlocked,true);
+ }
+ assert.equal(calls,0);
+ const e=await loadPublicTransport(async()=>{throw Error('must not call');},'en');
+ assert.match((await e.requestAnswer('Analyse this attached image',new AbortController().signal)).answer,/Attachment not analysed/);
+});
+test('explicit text-only scope permits unrelated general questions with staged files',async()=>{
+ let payload;
+ const t=await loadPublicTransport(async(_url,options)=>{payload=JSON.parse(options.body);return {ok:true,json:async()=>({answer:'General definition'})};});
+ t.setFileCount(1);
+ const r=await t.requestAnswer('Само текст: Што е протокол?',new AbortController().signal);
+ assert.match(r.answer,/Само текстуален одговор/);assert.equal(payload.question,'Што е протокол?');assert.equal('files' in payload,false);
+ t.setFileCount(0);
+ assert.equal((await t.requestAnswer('Што е протокол?',new AbortController().signal)).answer,'General definition');
+});
+
+test('WPA-AV-002: exact MK video request and EN audiovisual variants never reach text retrieval',async()=>{
+ const {unsupportedMediaIntent}=await import('../tools/virtual-sande/wpa-media-scope-r01.mjs');
+ let calls=0;
+ const t=await loadPublicTransport(async()=>{calls++;return {ok:true,json:async()=>({answer:'Ordinary academic definition'})};});
+ const blocked=['Анализирај го видеото и дај ми ги главните поенти од истото, однапред многу ти благодарам, Со почит Петар','Кои се главните поенти од видеото?','Што се слуша во аудиозаписот?','Само текст: Анализирај го видеото','Analyse the video and give me its main points','Transcribe this audio recording','What happens in the attached clip?'];
+ for(const q of blocked){
+  assert.equal(unsupportedMediaIntent(q),true,q);
+  const result=await t.requestAnswer(q,new AbortController().signal);
+  assert.equal(result.attachmentBlocked,true,q);assert.match(result.answer,/Видеото\/аудиозаписот не е анализиран/);
+ }
+ assert.equal(calls,0);
+ for(const q of ['Што е аудиовизуелна комуникација?','Explain video editing','Анализирај го кадарот од видеото','Analyse this frame from the video','Summarise the transcript of the video']){
+  assert.equal(unsupportedMediaIntent(q),false,q);
+ }
+ const e=await loadPublicTransport(async()=>{throw Error('must not call');},'en');
+ assert.match((await e.requestAnswer('Analyse this video',new AbortController().signal)).answer,/Video\/audio not analysed/);
+ assert.equal((await t.requestAnswer('Што е аудиовизуелна комуникација?',new AbortController().signal)).answer,'Ordinary academic definition');assert.equal(calls,1);
 });
