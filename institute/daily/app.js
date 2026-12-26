@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '1.3.0';
+  const VERSION = '1.3.1';
   const API_ROOT = 'https://wpa-live-production-bridge.worldprotocolacademy.workers.dev';
   const DOMAINS = ['protocol','diplomacy','public_relations','security','communicology','artificial_intelligence'];
   const LABELS = {
@@ -39,6 +39,7 @@
     maxItems: 10,
     maxPerSource: 3,
     maxPerDomain: 3,
+    sourceTimeoutMs: 12000,
     refreshMs: 5 * 60 * 1000
   });
 
@@ -98,9 +99,8 @@
     const packetTime = parseDate(packet?.generated_at);
     if (!packetTime) throw new Error('Journal Live packet нема валиден generated_at.');
     const packetAge = hoursBetween(now, packetTime);
-    if (packetAge < -0.5 || packetAge > CONFIG.apiMaxAgeHours) {
-      throw new Error(`Journal Live packet е стар ${packetAge.toFixed(1)} часа; daily product fail-closed.`);
-    }
+    if (packetAge < -0.5) throw new Error('Пакетот од Journal Live има иден датум. Не е прикажан како тековен.');
+    if (packetAge > CONFIG.apiMaxAgeHours) throw new Error(`Последниот пакет од Journal Live е стар ${packetAge.toFixed(1)} часа. Нема нов дневен бриф за преземање.`);
 
     const byKey = new Map();
     for (const raw of (Array.isArray(packet.items) ? packet.items : [])) {
@@ -302,7 +302,7 @@
   }
 
   function render(product) {
-    $('status').textContent = 'LIVE DAILY PRODUCT · READY FOR HUMAN GATE';
+    $('status').textContent = 'ТЕКОВЕН НАЦРТ · ЧЕКА УРЕДНИЧКО ОДОБРУВАЊЕ';
     $('status').className = 'status ok';
     $('health').innerHTML = [
       `<strong>Product date:</strong> ${esc(product.product_date)}`,
@@ -340,7 +340,7 @@
 
   function fail(message) {
     delete window.WPA_INSTITUTE_DAILY_PRODUCT;
-    $('status').textContent = 'FAIL-CLOSED · CURRENT DAILY PRODUCT UNAVAILABLE';
+    $('status').textContent = 'НЕМА ДОСТАПЕН ТЕКОВЕН БРИФ';
     $('status').className = 'status bad';
     $('error').hidden = false;
     $('error').textContent = message;
@@ -349,26 +349,52 @@
     $('health').innerHTML = '';
     $('downloadJson').disabled = true;
     $('downloadMd').disabled = true;
+    $('downloadJson').onclick = null;
+    $('downloadMd').onclick = null;
     $('refresh').disabled = false;
   }
 
+  let loading = false;
   async function load() {
+    if (loading) return;
+    loading = true;
     $('refresh').disabled = true;
-    $('status').textContent = 'REFRESHING · JOURNAL LIVE';
+    $('downloadJson').disabled = true;
+    $('downloadMd').disabled = true;
+    $('downloadJson').onclick = null;
+    $('downloadMd').onclick = null;
+    $('error').hidden = true;
+    $('status').textContent = 'СЕ ОСВЕЖУВА · JOURNAL LIVE';
     $('status').className = 'status';
+    delete window.WPA_INSTITUTE_DAILY_PRODUCT;
+    const controller = new AbortController();
+    let timer;
     try {
-      const response = await fetch(API_ROOT + '/api/v1/live?limit=120', {
-        headers: {'Accept':'application/json'},
-        cache: 'no-store'
+      const deadline = new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          reject(new Error('Journal Live не одговори навреме. Обиди се повторно со „Освежи“.'));
+          controller.abort();
+        }, CONFIG.sourceTimeoutMs);
       });
-      if (!response.ok) throw new Error(`Journal Live API HTTP ${response.status}`);
-      const packet = await response.json();
+      const pull = async () => {
+        const response = await fetch(API_ROOT + '/api/v1/live?limit=120', {
+          headers: {'Accept':'application/json'},
+          cache: 'no-store',
+          signal: controller.signal
+        }).catch(() => { throw new Error('Врската со Journal Live не е достапна.'); });
+        if (!response.ok) throw new Error(`Journal Live API HTTP ${response.status}`);
+        return response.json().catch(() => { throw new Error('Journal Live не врати читлив пакет.'); });
+      };
+      const packet = await Promise.race([pull(), deadline]);
       const product = buildProduct(packet, new Date());
-      window.WPA_INSTITUTE_DAILY_PRODUCT = product;
       render(product);
+      window.WPA_INSTITUTE_DAILY_PRODUCT = product;
     } catch (err) {
-      console.error(err);
-      fail(err?.message || 'Daily Product generation failed.');
+      fail(err?.message || 'Не може да се подготви дневен бриф.');
+    } finally {
+      clearTimeout(timer);
+      loading = false;
+      $('refresh').disabled = false;
     }
   }
 

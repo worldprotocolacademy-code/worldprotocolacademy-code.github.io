@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 import generate_wpa_institute_daily as daily
+import wpa_source_registry_bridge as registry_bridge
 import generate_wpa_media_programmes as media
 from wpa_news_editorial_qc import inspect
 from wpa_news_release import validate_pack
@@ -164,7 +165,7 @@ def run(raw, now, root, output, fixture=False, weekly=False):
     week=weekly or now.astimezone(TZ).weekday()==6
     snapshot=hash_bytes(raw)
     # Exact replay is deterministic for the same timestamp, input, mode and code versions.
-    engine_paths=("scripts/wpa_daily_conductor.py","scripts/generate_wpa_institute_daily.py",
+    engine_paths=("scripts/wpa_daily_conductor.py","scripts/wpa_source_registry_bridge.py",registry_bridge.OVERLAY,"scripts/generate_wpa_institute_daily.py",
                   "scripts/generate_wpa_media_programmes.py","scripts/wpa_news_editorial_qc.py",
                   "scripts/wpa_news_release.py","media/data/programmes.json","media/data/presenters.json",
                   "media/data/audio-identity.json","tools/data/daily-protocol-minute-30-days.json",
@@ -241,8 +242,22 @@ def run(raw, now, root, output, fixture=False, weekly=False):
             states["daily_brief"]={"status":"HOLD"}
             states["news"]={"status":"HOLD_UPSTREAM"}
             states["protocol_tv"]={"status":"HOLD_UPSTREAM"}
+        try:
+            source_map, invalid_roots, overlay=registry_bridge.load_sources(root,strict_load)
+            reconciliation=registry_bridge.reconcile(rows,source_map)
+            archival=registry_bridge.archived_cases(overlay,now)
+            put("source-origin-reconciliation.json",{"items":reconciliation,"unmatchable_registry_roots":invalid_roots,
+                "scope":"Exact HTTPS host/path reconciliation only; no activation or article verification.",**AUTHORITY})
+            put("vatican/archival-research.json",{"items":archival,"status":"ARCHIVE_ONLY",**AUTHORITY})
+            states["source_reconciliation"]={"status":"REVIEW_ONLY","matched":sum(x["status"]=="ORIGIN_SCOPE_MATCH" for x in reconciliation),
+                "needs_review":sum(x["status"]!="ORIGIN_SCOPE_MATCH" or x["title_collision_urls"]!=[] for x in reconciliation),
+                "archival_cases":len(archival)}
+        except (OSError, ValueError, KeyError, TypeError):
+            reconciliation=[]
+            states["source_reconciliation"]={"status":"HOLD_REGISTRY_OR_ARCHIVE_INVALID"}
+        evidence_by_url={x["original_url"]:x for x in reconciliation}
         if rows:
-            cards=[{**x,"discipline_mk":MK[x["domain"]],"discipline_en":EN[x["domain"]],
+            cards=[{**x,"discipline_mk":MK[x["domain"]],"discipline_en":EN[x["domain"]],"source_origin":evidence_by_url.get(x["original_url"],{"status":"HOLD_NO_RECONCILIATION","article_verified":False}),
                     "machine_finding":"source-attributed candidate; no independent verification",
                     "next_step_mk":"Провери оригинален извор и одобри авторска интерпретација.",
                     "next_step_en":"Verify the original source and review authorial interpretation."} for x in rows]
@@ -262,7 +277,7 @@ def run(raw, now, root, output, fixture=False, weekly=False):
         })
         put("agent-queue.json",{"tasks":[{"agent":k,"result":v,"decision_authority":"HUMAN_GATE_ONLY"} for k,v in states.items()],
               "proactive_rule":"Failed or missing evidence becomes a review task; never fabricate a product.",**AUTHORITY})
-        manifest={"schema":"wpa-ai-native-conductor/1.0","run_id":identity,"date":day,"generated_at":now.isoformat(),
+        manifest={"schema":"wpa-ai-native-conductor/1.1","run_id":identity,"date":day,"generated_at":now.isoformat(),
                   "input_kind":"SYNTHETIC_FIXTURE_NOT_NEWS" if fixture else "PUBLIC_JOURNAL_LIVE_UNVERIFIED_ATTRIBUTION",
                   "input_sha256":snapshot,"source_endpoint":None if fixture else ENDPOINT,"engine_sha256":engines,
                   "status":"DRAFT_REVIEW_PACK" if rows else "HOLD_NO_DAILY_PRODUCT","authority":AUTHORITY,"stages":states,
