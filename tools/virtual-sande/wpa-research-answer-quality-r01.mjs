@@ -61,3 +61,57 @@ export function inadequateThirdPartyResponse(data,message='',lang=''){
   : 'Не пронајдов доволно релевантен материјал за доказно поткрепен одговор. Пронајдените извори не даваат употреблива синтеза.'+(writing?' Можам да подготвам работна истражувачка рамка (прашање, литература, методологија, аргументација и ограничувања) кога ќе обезбедиме соодветни извори.':'');
  return {...data,mode:'insufficient_evidence',servedBy:RESEARCH_QUALITY_VERSION,hasContext:false,sources:[],sourceDetails:[],results:[],human_review_required:true,answer};
 }
+
+// Source: UN Treaty Series, Vienna Convention on Consular Relations (1963).
+// Deliberately an article-indexed paraphrase, not a verbatim or authenticated translation.
+const VCCR_URL='https://legal.un.org/ilc/texts/instruments/english/conventions/9_2_1963.pdf';
+const VCCR_MK=[
+ 'Виенска конвенција за конзуларни односи (1963) — избор на клучни членови за академска ориентација.',
+ 'Член 2 — конзуларните односи се воспоставуваат со заемна согласност; прекинот на дипломатските односи сам по себе не ги прекинува конзуларните.',
+ 'Член 5 — конзуларни функции: заштита на интересите и помош на државјаните, развој на врските, издавање документи и други дозволени функции.',
+ 'Член 12 — шефот на конзуларното претставништво се прима со одобрение (егзекватура).',
+ 'Членови 31 и 33 — ограничена неповредливост на конзуларните простории; посебна неповредливост на архивите и документите. Член 31 предвидува исклучоци и услови.',
+ 'Член 35 — слобода на службена комуникација; за конзуларната торба постои посебна условна постапка при сериозно сомнение, различна од дипломатската торба.',
+ 'Член 36 — комуникација со државјани: задржаното лице се известува без одлагање за правата; конзуларното претставништво се известува без одлагање ако лицето го побара тоа. Предвидени се посети и правно застапување; изречното противење на лицето мора да се почитува.',
+ 'Член 41 — личната неповредливост на конзуларните службеници е ограничена: притвор пред судење е можен за тешко кривично дело со одлука на надлежен судски орган.',
+ 'Член 43 — функционален имунитет за службени дејствија; предвидени се исклучоци од граѓанска јурисдикција.',
+ 'Член 55 — обврска за почитување на законите на државата-примател и немешање во нејзините внатрешни работи.',
+ 'Член 58 — почесните конзуларни службеници имаат посебен режим; тој не е идентичен со режимот за кариерни конзуларни службеници.',
+ 'Извор: Обединети нации, оригинален текст на Конвенцијата, усвоена на 24 април 1963 година: '+VCCR_URL,
+ 'Ова е кратка парафраза, а не дословен цитат или заверен македонски превод. За конкретен случај проверете го целосниот текст и применливото право. Не е извршено ново пребарување во живо.'
+].join('\n\n');
+const VCCR_EN=[
+ 'Vienna Convention on Consular Relations (1963) — selected key articles for academic orientation.',
+ 'Article 2 — consular relations rest on mutual consent; severance of diplomatic relations does not by itself sever consular relations.',
+ 'Article 5 — consular functions include assisting nationals, protecting interests, developing relations and issuing documents.',
+ 'Article 12 — admission of the head of a consular post through the exequatur.',
+ 'Articles 31 and 33 — qualified protection of consular premises, and inviolability of consular archives and documents.',
+ 'Article 35 — official communications; the consular bag has a distinct conditional procedure where serious grounds for suspicion exist.',
+ 'Article 36 — detained persons must be informed of their rights without delay; notify the consular post without delay if the person requests it. Visits and arranging legal representation are provided for; express opposition must be respected.',
+ 'Article 41 — qualified personal inviolability: detention pending trial is possible for a grave crime following a competent judicial decision.',
+ 'Article 43 — functional immunity for official acts, subject to specified civil exceptions.',
+ 'Article 55 — respect host-state law and non-interference.',
+ 'Article 58 — separate regime for honorary consular officers, not identical to that for career officers.',
+ 'Source: United Nations, original Convention adopted 24 April 1963: '+VCCR_URL,
+ 'This is an article-indexed paraphrase, not a verbatim quotation or legal advice. Consult the complete treaty and applicable law for an individual case. No new live retrieval was performed.'
+].join('\n\n');
+export function consularConventionReference(message='',lang=''){
+ const q=clean(message);
+ if(!['','mk','en'].includes(lang)||!/(виенск\p{L}* конвенциј\p{L}* за конзуларн\p{L}* (?:односи|работи)|vienna convention on consular relations|vccr)/u.test(q))return null;
+ if(!/(најзначајн\p{L}*|најважн\p{L}*|клучн\p{L}*|key|main|most important|principal)/u.test(q)||!/(член\p{L}*|articles)/u.test(q))return null;
+ if(/\d|споредб\p{L}*|разлик\p{L}*|конкрет\p{L}*|мој\p{L}*|уапсен|притворен|денес|најнов|compare|difference|my |case|latest|today|verbatim|exact text|дословно|точен текст|не (?:ми )?цитирај/u.test(q))return null;
+ const en=isEnglish(lang,message);
+ return {ok:true,mode:'curated_legal_reference',servedBy:RESEARCH_QUALITY_VERSION,hasContext:false,sources:[],sourceDetails:[],human_review_required:true,reference_basis:'official_treaty_text_1963_not_live_retrieval',requestedLang:en?'en':'mk',answerLang:en?'en':'mk',answer:en?VCCR_EN:VCCR_MK};
+}
+
+// Conservative safeguard for likely incomplete generated list prose. Never invent a continuation,
+// treat a heuristic as a provider stop reason, or retry a model automatically.
+export function possiblyIncompleteResponse(data,message='',lang=''){
+ if(!data||data.ok!==true||data.servedBy!=='llm'||!['','mk','en'].includes(lang))return null;
+ const ans=String(data.answer||'').trim();
+ if(ans.length<200||!/[\p{L}]$/u.test(ans)||!/(?:член\s+\d+|article\s+\d+|(?:^|\n)\s*[-•]\s+)/iu.test(ans.replace(/\s+-\s+/g,'\n- ')))return null;
+ // Exclude URLs, fenced code and explicitly requested short fragments.
+ if(/https?:\/\/|\x60\x60\x60/u.test(ans)||/\b(?:headline|keywords)\b|наслов|клучни зборови/iu.test(message))return null;
+ const en=isEnglish(lang,message);
+ return {...data,mode:'incomplete_answer_review',servedBy:RESEARCH_QUALITY_VERSION,hasContext:false,sources:[],sourceDetails:[],results:[],human_review_required:true,answer:en?'The generated answer appears incomplete and has been withheld rather than presented as a completed response. Please narrow the question or request one section at a time.':'Генерираниот одговор изгледа нецелосен и не е прикажан како завршен. Ве молам стеснете го прашањето или побарајте поединечен дел.'};
+}
