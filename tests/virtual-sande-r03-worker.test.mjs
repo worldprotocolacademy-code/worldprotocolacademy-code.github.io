@@ -22,3 +22,38 @@ test('R03: both Worker source entrypoints abstain before flags, corpus or model'
   }
  }finally{globalThis.fetch=original;}
 });
+
+import {diplomaticDressDraft,inadequateThirdPartyResponse} from '../tools/virtual-sande/wpa-research-answer-quality-r01.mjs';
+test('Research output: exact reported Macedonian typo and English request get a labelled local draft, not fabricated retrieval',async()=>{
+ const original=globalThis.fetch, calls=[];
+ const env={WPA_PROMPT_ROUTING_MODE:'enhance', AI:{run:async()=>{calls.push('model');throw Error('unexpected');},autorag:()=>{calls.push('corpus');throw Error('unexpected');}}};
+ globalThis.fetch=async()=>{calls.push('network');throw Error('unexpected');};
+ try{
+  for(const worker of [staging,production]){
+   for(const [message,lang] of [['Да те замолам да ми наптавиш труд за Начинот за облекување во дипломатскиот свет.','mk'],['Write a research paper on diplomatic dress code and attire.','en']]){
+    for(const method of ['GET','POST']){
+     const url=new URL('https://example.test/ask'),options={method,headers:{'Content-Type':'application/json'}};
+     if(method==='GET')url.search=new URLSearchParams({message,lang});else options.body=JSON.stringify({message,lang});
+     const res=await worker.fetch(new Request(url,options),env,{});
+     const data=await res.json();assert.equal(res.status,200);assert.equal(data.mode,'curated_research_draft');assert.equal(data.hasContext,false);
+     assert.equal(data.human_review_required,true);assert.equal(data.reference_basis,'curated_public_references_not_live_retrieval');assert.deepEqual(data.sources,[]);
+     assert.match(data.answer,/https:\/\/www\.un\.org/);assert.match(data.answer,/https:\/\/1997-2001\.state\.gov/);
+     assert.match(data.answer,lang==='mk'?/РАБОТЕН НАЦРТ/:/WORKING RESEARCH DRAFT/);
+    }
+   }
+  }
+  assert.deepEqual(calls,[]);
+ }finally{globalThis.fetch=original;}
+});
+test('Research output: narrow route excludes unrelated, negative, current and non-draft requests',()=>{
+ for(const message of ['Кое е знамето на Франција?','Напиши труд за јавна дипломатија','Што е дипломатско облекување?','Do not write a paper on diplomatic dress','Write a paper on latest diplomatic clothing rules','Напиши труд за облека во секојдневниот живот'])assert.equal(diplomaticDressDraft(message),null,message);
+});
+test('Research output: generic third-party text is not evidence, real answer and unrelated modes untouched',()=>{
+ const base={ok:true,mode:'third_party_reference',servedBy:'v33.9-third-party-safe',hasContext:true,sources:['unverified source'],sourceDetails:[{filename:'unverified'}],answer:'Според доставените извори, во доставениот извор, темата се однесува на: релевантен академски контекст и содржина.'};
+ const result=inadequateThirdPartyResponse(base,'Напиши научен труд за тема','mk');
+ assert.equal(result.hasContext,false);assert.equal(result.mode,'insufficient_evidence');assert.deepEqual(result.sources,[]);assert.deepEqual(result.sourceDetails,[]);assert.match(result.answer,/Не пронајдов доволно/);assert.match(result.answer,/методологија/);assert.equal(base.hasContext,true);
+ const english=inadequateThirdPartyResponse({...base,answer:'According to the retrieved sources, in the retrieved source, the topic relates to: relevant academic context and content.'},'Write a paper about protocol','en');
+ assert.match(english.answer,/did not find enough/);assert.equal(english.hasContext,false);
+ assert.equal(inadequateThirdPartyResponse({...base,answer:'A substantive source-based answer.'},'question'),null);
+ assert.equal(inadequateThirdPartyResponse({...base,mode:'greeting',servedBy:'greeting'},'hello'),null);
+});
