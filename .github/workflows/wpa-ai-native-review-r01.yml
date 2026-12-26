@@ -1,8 +1,14 @@
-name: WPA AI-Native R04 (review only)
+name: WPA AI-Native R05 (review only)
 on:
   pull_request:
     paths:
       - 'scripts/wpa_daily_conductor.py'
+      - 'scripts/wpa_autonomous_operations.py'
+      - 'tests/test_wpa_autonomous_operations.py'
+      - 'tests/wpa_r05_fixture.py'
+      - 'scripts/wpa_self_correction.py'
+      - 'scripts/wpa_institutional_synthesis.py'
+      - 'scripts/wpa_proactive_observations.py'
       - 'scripts/wpa_r03_review.py'
       - 'scripts/wpa_r04_review.py'
       - 'scripts/wpa_r04_radar.mjs'
@@ -67,6 +73,7 @@ jobs:
           python -m unittest discover -s tests -p test_wpa_daily_conductor.py -v
           python -m unittest discover -s tests -p test_wpa_r03_review.py -v
           python -m unittest discover -s tests -p test_wpa_r04_review.py -v
+          python -m unittest discover -s tests -p test_wpa_autonomous_operations.py -v
           python -m unittest discover -s scripts -p test_wpa_value_loop.py -v
           python -m unittest discover -s scripts -p test_wpa_positive_synthesis.py -v
           node --test social-studio/planner/model.test.mjs social-studio/planner/radar.test.mjs
@@ -76,11 +83,18 @@ jobs:
           python -m unittest discover -s tests -p test_wpa_institute_start.py -v
           python scripts/generate_wpa_institute_daily.py --self-test
           python scripts/generate_wpa_media_programmes.py --repo-root . --mode all --self-test
+      - name: Execute complete isolated R05 cycle against repository source (synthetic intake)
+        run: |
+          python tests/wpa_r05_fixture.py > "$RUNNER_TEMP/r05-fixture.json"
+          python scripts/wpa_autonomous_operations.py --state-dir "$RUNNER_TEMP/r05-ci-state" --fixture "$RUNNER_TEMP/r05-fixture.json" --fixture-time 2026-12-27T06:00:00+00:00 --require-audit
   scheduled-review:
     # Both main merge and the owner-controlled repository variable are necessary.
     # Never enable from the candidate PR. No credentials beyond read-only checkout.
     if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.WPA_AI_NATIVE_REVIEW_ENABLED == 'true' }}
     needs: regression
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -95,14 +109,53 @@ jobs:
           node-version: 22
       - name: Verify and extract Sublimate source
         run: node workers/wpa-sublimate-engine-v0.3.0/extract-bundle.mjs
-      - name: Prepare current public-source review pack
-        run: python scripts/wpa_daily_conductor.py
-      - name: Archive review or hold receipt
-        if: always()
+      - name: Locate newest prior public review history (read-only)
+        id: previous
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          CURRENT_RUN: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          gh api --method GET "repos/$REPOSITORY/actions/artifacts" -f name=wpa-ai-native-r05-history -f per_page=100 > "$RUNNER_TEMP/r05-artifacts.json"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          data = json.loads((Path(os.environ["RUNNER_TEMP"])/"r05-artifacts.json").read_text())
+          candidates = [a for a in data["artifacts"] if a["name"]=="wpa-ai-native-r05-history" and
+              a.get("workflow_run",{}).get("head_branch")=="main" and str(a["workflow_run"]["id"])!=os.environ["CURRENT_RUN"]]
+          if candidates:
+              newest = max(candidates,key=lambda a:(a["created_at"],a["id"]))
+              if newest["expired"]:
+                  raise SystemExit("Prior history expired: manual recovery required; no silent reset.")
+              result = str(newest["workflow_run"]["id"])
+          else:
+              result = ""
+              print("No previous retained history found: this is a new baseline, not proof of continuity.")
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f:
+              f.write("run_id="+result+"\n")
+          PY
+      - name: Restore prior public review state
+        if: steps.previous.outputs.run_id != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: wpa-ai-native-r05-history
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.previous.outputs.run_id }}
+          path: ${{ runner.temp }}/wpa-r05-state/public
+      - name: Run daily evidence, audit, synthesis and isolated repair cycle
+        id: cycle
+        run: |
+          set +e
+          python scripts/wpa_autonomous_operations.py --state-dir "$RUNNER_TEMP/wpa-r05-state" --archive-dir "$RUNNER_TEMP/wpa-r05-history-export"
+          code=$?
+          if [ "$code" = 0 ] || [ "$code" = 2 ]; then echo "receipt=true" >> "$GITHUB_OUTPUT"; fi
+          exit "$code"
+      - name: Archive public-source review history, including HOLD receipts
+        if: always() && steps.cycle.outputs.receipt == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: wpa-ai-native-review-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .wpa-ai-native-review/
-          include-hidden-files: true
-          if-no-files-found: error
+          name: wpa-ai-native-r05-history
+          path: ${{ runner.temp }}/wpa-r05-history-export/
           retention-days: 30
+          if-no-files-found: error
