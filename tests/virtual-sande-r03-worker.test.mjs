@@ -57,3 +57,22 @@ test('Research output: generic third-party text is not evidence, real answer and
  assert.equal(inadequateThirdPartyResponse({...base,answer:'A substantive source-based answer.'},'question'),null);
  assert.equal(inadequateThirdPartyResponse({...base,mode:'greeting',servedBy:'greeting'},'hello'),null);
 });
+
+test('All six WPA disciplines fail closed on the same otherwise-empty academic summary',()=>{
+ const cases=[
+ ['протокол','Напиши труд за државен протокол'],
+ ['дипломатија','Напиши труд за дипломатско преговарање'],
+ ['односи со јавноста','Напиши труд за кризна комуникација во односи со јавноста'],
+ ['безбедност','Напиши труд за институционална безбедност'],
+ ['комуникологија','Напиши труд за комуникологија и медиумска писменост'],
+ ['вештачка интелигенција','Напиши труд за човечки надзор над вештачка интелигенција']
+ ];
+ for(const [domain,message] of cases){
+  const bad={ok:true,mode:'third_party_reference',hasContext:true,sources:[domain],sourceDetails:[{filename:domain}],answer:'Според доставените извори, во доставениот извор, темата се однесува на: релевантен академски контекст и содржина.'};
+  const corrected=inadequateThirdPartyResponse(bad,message,'mk');
+  assert.equal(corrected.mode,'insufficient_evidence',domain);
+  assert.equal(corrected.hasContext,false,domain);assert.deepEqual(corrected.sources,[]);assert.deepEqual(corrected.sourceDetails,[]);
+  assert.match(corrected.answer,/методологија/,domain);
+  assert.equal(diplomaticDressDraft(message,'mk'),null,domain); // no topic-specific response leakage
+ }
+});
