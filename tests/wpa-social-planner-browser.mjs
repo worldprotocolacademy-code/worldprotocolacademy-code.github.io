@@ -32,7 +32,11 @@ async function suite(){
   ok($('channel-link-linkedin').href==='https://www.linkedin.com/company/144955033/admin/dashboard/'&&$('linkedin-public').href==='https://www.linkedin.com/company/144955033/','WPA LinkedIn admin and public links');
   ok($('channel-link-facebook').tagName==='BUTTON'&&$('metricool-link').href==='https://app.metricool.com/','Facebook and Metricool separate before configuration');
   ok($('channel-link-x').href==='https://x.com/WPA_Institute'&&$('channel-link-instagram').href==='https://www.instagram.com/world.protocol.academy/'&&$('channel-link-tiktok').href==='https://www.tiktok.com/@world.protocol.academy'&&$('channel-link-youtube').href==='https://studio.youtube.com/channel/UCf82uwq54yYdZY1X-uzqyMg'&&$('youtube-public').href==='https://www.youtube.com/@worldprotocolacademy','exact WPA X Instagram TikTok YouTube routes');
-  ok($('channel').options.length===6&&$('filter').options.length===7&&[...$('channel').options].some(o=>o.value==='x')&&[...$('filter').options].some(o=>o.value==='x'),'six channels in draft and filter');
+  const channels=['linkedin','facebook','instagram','youtube','tiktok','threads','x'];
+  ok(JSON.stringify([...$('channel').options].map(o=>o.value))===JSON.stringify(channels)&&JSON.stringify([...$('filter').options].map(o=>o.value))===JSON.stringify(['',...channels]),'seven exact channels in draft and filter');
+  ok($('channel-link-threads').tagName==='BUTTON','Threads manual channel has no invented profile URL');
+  $('channel-link-threads').click();ok($('message').textContent.includes('Профилот не е проверен'),'Threads explains manual evidence, not Facebook routing');
+  ok([...$('social-radar').querySelector('select[name="channel"]').options].some(o=>o.value==='threads'),'Threads available in Social Radar');
   $('facebook-route').value='https://www.facebook.com/profile.php?id=123456';$('metricool-route').value='https://app.metricool.com/evolution/facebookPage?blogId=1&userId=2';submit('routes-form');
   ok($('channel-link-facebook').href==='https://www.facebook.com/profile.php?id=123456'&&$('metricool-link').href==='https://app.metricool.com/evolution/facebookPage?blogId=1&userId=2','separate configured destinations');
   ok(JSON.parse(localStorage.getItem('wpa-social-planner-r02-routes')).facebook.includes('123456'),'route preferences persist separately');

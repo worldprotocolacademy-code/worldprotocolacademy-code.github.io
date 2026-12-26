@@ -29,7 +29,7 @@ function renderChannels(){
  $('channels').replaceChildren();
  for(const [key,ch] of channelEntries){
   const card=node('div',undefined,'channel');const href=channelRoute(key);
-  if(href)card.append(link(ch.label,href,'channel-link-'+key));else{const b=node('button',ch.label+' · постави линк');b.type='button';b.id='channel-link-'+key;b.onclick=()=>{$('facebook-route').focus();};card.append(b);}
+  if(href)card.append(link(ch.label,href,'channel-link-'+key));else{const b=node('button',ch.label+(key==='facebook'?' · постави линк':' · рачен канал'));b.type='button';b.id='channel-link-'+key;b.onclick=()=>{if(key==='facebook')$('facebook-route').focus();else message('Threads: внеси јавен линк до конкретна објава во Social Radar. Профилот не е проверен.');};card.append(b);}
   card.append(node('small',key==='facebook'&&href?'WPA · локално внесена страница':ch.mode));
   if(ch.publicRoute)card.append(link('Јавна WPA страница',ch.publicRoute,key+'-public'));
   if(key==='facebook')card.append(link('Meta Business Suite','https://business.facebook.com/','facebook-meta'));
