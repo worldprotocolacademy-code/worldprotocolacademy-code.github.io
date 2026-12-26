@@ -1,4 +1,4 @@
-import {diplomaticDressDraft,inadequateThirdPartyResponse} from './wpa-research-answer-quality-r01.mjs';
+import {diplomaticDressDraft,inadequateThirdPartyResponse,consularConventionReference,possiblyIncompleteResponse} from './wpa-research-answer-quality-r01.mjs';
 import {unsupportedMediaIntent,mediaLimit} from './wpa-media-scope-r01.mjs';
 import {anthemOrderReference} from './wpa-symbols-procedure-routing-r01.mjs';
 import orchestrator from './wpa-protocol-bot-v35.1-multisystem-orchestrator.mjs';
@@ -226,12 +226,15 @@ export default {
     if(ceremonial)return contractJson(ceremonial,request,env);
 
     if (!isLiveIntent(p.message)) {
+      const treaty=consularConventionReference(p.message,p.lang);
+      if(treaty)return contractJson(treaty,request,env);
       const draft=diplomaticDressDraft(p.message,p.lang);
       if(draft)return contractJson(draft,request,env);
       const response=await orchestrator.fetch(delegated,env);
       if(response instanceof Response && response.ok && response.headers.get('content-type')?.includes('application/json')){
         try{
-          const corrected=inadequateThirdPartyResponse(await response.clone().json(),p.message,p.lang);
+          const data=await response.clone().json();
+          const corrected=inadequateThirdPartyResponse(data,p.message,p.lang)||possiblyIncompleteResponse(data,p.message,p.lang);
           if(corrected)return contractJson(corrected,request,env,response.status);
         }catch{}
       }
