@@ -82,7 +82,8 @@ class Conductor(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"integrity failed"): self.execute(packet())
     def test_no_independent_authority(self):
         m,path=self.execute(packet())
-        self.assertEqual(m["stages"]["sublimate"]["status"],"HOLD_AUTHENTICATED_RUNTIME_NOT_VERIFIED")
+        self.assertIn(m["stages"]["sublimate"]["status"],("LOCAL_RULE_BASED_DRAFT","HOLD_LOCAL_ENGINE_OR_INPUT"))
+        self.assertEqual(m["stages"]["sublimate"]["runtime"],"PROTECTED_WORKER_NOT_TESTED")
         self.assertEqual(m["stages"]["social_radar"]["status"],"HOLD_NO_VERIFIED_METRICS_INPUT")
         self.assertEqual(m["stages"]["value_loop"]["paid_provider_requests"],0)
         self.assertFalse(m["authority"]["automatic_publication"])
