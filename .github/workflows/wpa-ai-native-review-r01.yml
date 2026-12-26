@@ -60,6 +60,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install pinned parser used by the publication guard
+        run: python -m pip install beautifulsoup4==4.14.3
       - name: Verify and extract Sublimate source
         run: |
           cd workers/wpa-sublimate-engine-v0.3.0
@@ -107,6 +109,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install pinned parser used by the publication guard
+        run: python -m pip install beautifulsoup4==4.14.3
       - name: Verify and extract Sublimate source
         run: node workers/wpa-sublimate-engine-v0.3.0/extract-bundle.mjs
       - name: Locate newest prior public review history (read-only)
