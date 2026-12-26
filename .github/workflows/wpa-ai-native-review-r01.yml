@@ -1,0 +1,62 @@
+name: WPA AI-Native R01 (review only)
+on:
+  pull_request:
+    paths:
+      - 'scripts/wpa_daily_conductor.py'
+      - 'tests/test_wpa_daily_conductor.py'
+      - '.github/workflows/wpa-ai-native-review-r01.yml'
+      - 'scripts/generate_wpa_institute_daily.py'
+      - 'scripts/generate_wpa_media_programmes.py'
+      - 'scripts/wpa_news_editorial_qc.py'
+      - 'scripts/wpa_news_release.py'
+      - 'media/data/**'
+  workflow_dispatch:
+  schedule:
+    - cron: '17 6 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: wpa-ai-native-review-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Local deterministic tests, no network data
+        run: |
+          python -m py_compile scripts/wpa_daily_conductor.py
+          python -m unittest discover -s tests -p test_wpa_daily_conductor.py -v
+          python scripts/generate_wpa_institute_daily.py --self-test
+          python scripts/generate_wpa_media_programmes.py --repo-root . --mode all --self-test
+  scheduled-review:
+    # Both main merge and the owner-controlled repository variable are necessary.
+    # Never enable from the candidate PR. No credentials beyond read-only checkout.
+    if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.WPA_AI_NATIVE_REVIEW_ENABLED == 'true' }}
+    needs: regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Prepare current public-source review pack
+        run: python scripts/wpa_daily_conductor.py
+      - name: Archive review or hold receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wpa-ai-native-review-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .wpa-ai-native-review/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
