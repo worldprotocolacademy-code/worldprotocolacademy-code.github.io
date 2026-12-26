@@ -1,9 +1,13 @@
-name: WPA AI-Native R01 (review only)
+name: WPA AI-Native R02 (review only)
 on:
   pull_request:
     paths:
       - 'scripts/wpa_daily_conductor.py'
       - 'tests/test_wpa_daily_conductor.py'
+      - 'scripts/wpa_source_registry_bridge.py'
+      - 'tests/test_wpa_source_registry_bridge.py'
+      - 'tests/test_wpa_institute_start.py'
+      - 'data/wpa-ai-native/**'
       - '.github/workflows/wpa-ai-native-review-r01.yml'
       - 'scripts/generate_wpa_institute_daily.py'
       - 'scripts/generate_wpa_media_programmes.py'
@@ -31,8 +35,10 @@ jobs:
           python-version: '3.12'
       - name: Local deterministic tests, no network data
         run: |
-          python -m py_compile scripts/wpa_daily_conductor.py
+          python -m py_compile scripts/wpa_daily_conductor.py scripts/wpa_source_registry_bridge.py
           python -m unittest discover -s tests -p test_wpa_daily_conductor.py -v
+          python -m unittest discover -s tests -p test_wpa_source_registry_bridge.py -v
+          python -m unittest discover -s tests -p test_wpa_institute_start.py -v
           python scripts/generate_wpa_institute_daily.py --self-test
           python scripts/generate_wpa_media_programmes.py --repo-root . --mode all --self-test
   scheduled-review:
