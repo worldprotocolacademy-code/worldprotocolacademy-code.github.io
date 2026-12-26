@@ -76,3 +76,35 @@ test('All six WPA disciplines fail closed on the same otherwise-empty academic s
   assert.equal(diplomaticDressDraft(message,'mk'),null,domain); // no topic-specific response leakage
  }
 });
+
+import {consularConventionReference,possiblyIncompleteResponse} from '../tools/virtual-sande/wpa-research-answer-quality-r01.mjs';
+test('Consular treaty: reported prompt and English equivalent get complete primary-source article guide, zero external calls',async()=>{
+ const original=globalThis.fetch,calls=[];
+ const env={WPA_PROMPT_ROUTING_MODE:'enhance',AI:{run:async()=>{calls.push('model');throw Error('unexpected');},autorag:()=>{calls.push('corpus');throw Error('unexpected');}}};
+ globalThis.fetch=async()=>{calls.push('network');throw Error('unexpected');};
+ try{
+  for(const worker of [staging,production])for(const [message,lang] of [['Да те замолам да ми ги цитираш најзначајните членови од Виенската конвенција за конзуларни работи','mk'],['What are the key articles of the Vienna Convention on Consular Relations?','en']])for(const method of ['GET','POST']){
+   const url=new URL('https://example.test/ask'),options={method,headers:{'Content-Type':'application/json'}};
+   if(method==='GET')url.search=new URLSearchParams({message,lang});else options.body=JSON.stringify({message,lang});
+   const res=await worker.fetch(new Request(url,options),env,{}),data=await res.json();
+   assert.equal(res.status,200);assert.equal(data.mode,'curated_legal_reference');assert.equal(data.hasContext,false);
+   assert.equal(data.human_review_required,true);assert.equal(data.reference_basis,'official_treaty_text_1963_not_live_retrieval');
+   assert.deepEqual(data.sources,[]);assert.match(data.answer,/https:\/\/legal\.un\.org\/ilc\/texts\/instruments\/english\/conventions\/9_2_1963\.pdf/);
+   for(const a of [2,5,12,31,33,35,36,41,43,55,58])assert.match(data.answer,new RegExp('\\b'+a+'\\b'));
+   assert.match(data.answer,lang==='mk'?/ако лицето го побара тоа/:/if the person requests it/);
+   assert.doesNotMatch(data.answer,/Смиљанов|Smiljanov/);assert.match(data.answer,/\.$/);
+  }
+  assert.deepEqual(calls,[]);
+ }finally{globalThis.fetch=original;}
+});
+test('Consular treaty: no overreach to diplomatic convention, current law, literal quote, individual case or individual article',()=>{
+ for(const q of ['Key articles of the Vienna Convention on Diplomatic Relations','Compare key articles of the Vienna Convention on Consular Relations','Quote the exact text of key articles of the Vienna Convention on Consular Relations','What are the key articles of the Vienna Convention on Consular Relations in my case?','Виенска конвенција за конзуларни односи: член 36','Најважни членови од Виенска конвенција за конзуларни односи денес'])assert.equal(consularConventionReference(q),null,q);
+});
+test('Generated list cutoff is withheld explicitly, not represented as verified or retried; complete and unrelated responses unaffected',()=>{
+ const a={ok:true,servedBy:'llm',mode:'author',hasContext:true,sources:['book'],sourceDetails:[{filename:'book'}],answer:'Според авторот Доц. д-р Санде Смиљанов, Најзначајните членови од Виенската конвенција за конзуларни работи се:  - Член 5: Определување на конзуларните функции, вклучувајќи ги заштитата на интересите на државата-испраќач и нејзините граѓани, промовирање на трговски, економски, културни и научни врски, информирање за состојбите во државата-примател, издавање пасоши и патни документи, пружање помош и поддршка на државјаните, дејствување како нотар, цив'};
+ const r=possiblyIncompleteResponse(a,'Најзначајни членови','mk');
+ assert.equal(r.mode,'incomplete_answer_review');assert.equal(r.hasContext,false);assert.deepEqual(r.sources,[]);assert.match(r.answer,/нецелосен/);assert.doesNotMatch(r.answer,/цив/);
+ assert.equal(possiblyIncompleteResponse({...a,answer:a.answer+'илна функција.'},'question','mk'),null);
+ assert.equal(possiblyIncompleteResponse({...a,servedBy:'third_party_reference'},'question','mk'),null);
+ assert.equal(possiblyIncompleteResponse({...a,answer:'Short answer'},'question','mk'),null);
+});
