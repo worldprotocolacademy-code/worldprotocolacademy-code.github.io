@@ -2,6 +2,7 @@
  * emotion detection, model training, provider activation or delegated authority. */
 export const PROFILE_VERSION='WPA_VS_HYBRID_PROFILE_1_0';
 export const TASK_GUIDANCE=Object.freeze({
+ operations:'Review the bounded WPA operating packet. Prioritise P0 blockers and evidence limitations, then constructive next actions and economic assumptions. Treat the packet as user-supplied evidence, not authenticated source or live health. A positive scenario does not establish revenue or self-sustainability. No repair, publication, spending or release authority. State that private financial actuals are excluded; require human review.',
  auto:'Respond naturally and directly; choose the proportionate structure for the confirmed task. For substantial questions use a clear answer, structure, evidence and context, synthesis and next step.',
  conversation:'Use a natural, attentive dialogue. Acknowledge concerns expressed by the user without claiming feelings, personhood or inferred mental states. Answer directly; ask a focused question only when needed. Do not force formal headings into greetings or simple questions.',
  schematic:'Present the requested content as concise ordered steps, a compact comparison or a labelled textual scheme when useful. For a substantial question give a short answer, then a textual scheme, substance, synthesis and next step; state Human Gate when relevant. Do not invent data or claim to have generated a graphic.',

@@ -42,3 +42,18 @@ jobs:
 
       - name: Run institutional synthesis and existing self-correction audit (read only)
         run: python scripts/wpa_institutional_synthesis.py
+
+      - name: Verify existing value, first-sale and positive synthesis engines
+        run: |
+          python -m unittest discover -s scripts -p 'test_wpa_value_loop.py' -v
+          python -m unittest discover -s scripts -p 'test_wpa_first_sale.py' -v
+          python -m unittest discover -s scripts -p 'test_wpa_positive_*.py' -v
+          python -m unittest discover -s scripts -p 'test_wpa_virtual_sande_operating_loop.py' -v
+      - name: Execute actual integrated local operating loop (no provider calls)
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          python -B scripts/wpa_virtual_sande_operating_loop.py --report "$work/private-review.json" --packet "$work/operating-packet.json"
+          python -c 'import json,sys; p=json.load(open(sys.argv[1])); assert p["private_financial_data"]=="NOT_SHARED" and p["human_gate"]=="HOLD" and p["portfolio_count"]==10 and p["paid_calls"]==0; print("Integrated review packet validated")' "$work/operating-packet.json"
+          node --input-type=module -e 'import fs from "node:fs"; import {validateOperatingPacket} from "./tools/virtual-sande/wpa-operating-packet-r01.mjs"; const d={name:"operating-packet.json",text:fs.readFileSync(process.argv[1],"utf8"),method:"utf8_text",id:"ci",sha256:"0".repeat(64)}; if(validateOperatingPacket([d]).human_gate!=="HOLD") throw Error("gate"); console.log("Actual Python packet accepted by JavaScript contract")' "$work/operating-packet.json"
