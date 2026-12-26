@@ -16,6 +16,7 @@ import generate_wpa_institute_daily as daily
 import wpa_source_registry_bridge as registry_bridge
 import wpa_r03_review as r03
 import wpa_r04_review as r04
+import wpa_protocol_talks as talks
 import generate_wpa_media_programmes as media
 from wpa_news_editorial_qc import inspect
 from wpa_news_release import validate_pack
@@ -167,7 +168,7 @@ def run(raw, now, root, output, fixture=False, weekly=False):
     week=weekly or now.astimezone(TZ).weekday()==6
     snapshot=hash_bytes(raw)
     # Exact replay is deterministic for the same timestamp, input, mode and code versions.
-    engine_paths=("scripts/wpa_r03_review.py","scripts/wpa_sublimate_daily_review.mjs","scripts/wpa_news_recording.py",
+    engine_paths=("scripts/wpa_protocol_talks.py","scripts/wpa_r03_review.py","scripts/wpa_sublimate_daily_review.mjs","scripts/wpa_news_recording.py",
                   "media/data/language-audio-policy.json","workers/wpa-sublimate-engine-v0.3.0/wpa-sublimate-engine-v0.3.0.tar.gz.b64","workers/wpa-sublimate-engine-v0.3.0/extract-bundle.mjs",
                   "scripts/wpa_daily_conductor.py","scripts/wpa_source_registry_bridge.py",registry_bridge.OVERLAY,"scripts/generate_wpa_institute_daily.py",
                   "scripts/generate_wpa_media_programmes.py","scripts/wpa_news_editorial_qc.py",
@@ -291,6 +292,19 @@ def run(raw, now, root, output, fixture=False, weekly=False):
         })
         if rows:
             states.update(r03.review(stage,root,product,now,snapshot,fixture,put))
+        # The existing R05 review queue and R04 inventory carry Protocol Talks.
+        try:
+            if not rows:
+                states["protocol_talks"]={"status":"HOLD_UPSTREAM","recording":"HOLD","provider_calls":0}
+            else:
+                plan=talks.prepare(rows,now,snapshot,fixture,
+                    strict_load((root/"media/data/programmes.json").read_bytes()),
+                    strict_load((root/"media/data/presenters.json").read_bytes()))
+                put("protocol-talks/review-plan.json",plan)
+                states["protocol_talks"]={"status":plan["status"],"candidate_count":len(plan["source_candidates"]),
+                    "guest":plan["guest_status"],"recording":"HOLD","provider_calls":0}
+        except (OSError,ValueError,TypeError,KeyError,AssertionError):
+            states["protocol_talks"]={"status":"HOLD_INVALID_INPUT","recording":"HOLD","provider_calls":0}
         states.update(r04.daily(stage,root,states,rows,fixture,put))
         put("agent-queue.json",{"tasks":[{"agent":k,"result":v,"decision_authority":"HUMAN_GATE_ONLY"} for k,v in states.items()],
               "proactive_rule":"Failed or missing evidence becomes a review task; never fabricate a product.",**AUTHORITY})

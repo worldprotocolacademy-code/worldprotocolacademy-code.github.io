@@ -201,7 +201,7 @@ def state_location(root,location,mode):
     return folder
 
 def engine_revision(root):
-    names=("scripts/wpa_autonomous_operations.py","scripts/wpa_daily_conductor.py","scripts/wpa_r03_review.py","scripts/wpa_r04_review.py",
+    names=("scripts/wpa_protocol_talks.py","media/data/programmes.json","media/data/presenters.json","scripts/wpa_autonomous_operations.py","scripts/wpa_daily_conductor.py","scripts/wpa_r03_review.py","scripts/wpa_r04_review.py",
            "scripts/wpa_self_correction.py","scripts/wpa_institutional_synthesis.py","scripts/wpa_positive_synthesis.py","scripts/wpa_proactive_observations.py","scripts/wpa_value_loop.py",
            "data/wpa-synthesis-loop-policy.json","data/wpa-self-correction-policy.json","data/wpa-module-registry.json")
     return digest(encode({n:digest(correction.checked_path(root,n).read_bytes()) for n in names}))

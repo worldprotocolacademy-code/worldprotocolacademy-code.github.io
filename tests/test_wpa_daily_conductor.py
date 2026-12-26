@@ -43,6 +43,8 @@ class Conductor(unittest.TestCase):
         self.assertEqual(sum(m["stages"]["daily_brief"]["coverage"].values()),6)
         self.assertEqual(m["stages"]["news"]["status"],"REVIEW_ONLY_REVISE")
         self.assertEqual(m["stages"]["protocol_tv"]["status"],"DRAFT_HUMAN_AUTHORIAL_EXPANSION")
+        self.assertEqual(m["stages"]["protocol_talks"]["status"],"HOLD_SOURCE_AND_AUTHORIAL_REVIEW")
+        self.assertEqual(m["stages"]["protocol_talks"]["candidate_count"],2)
         ep=self.read(path,"protocol-tv/episode-master.json")
         self.assertEqual(ep["presenters"]["female"]["public_alias"],"Дипломатка")
         self.assertEqual(ep["presenters"]["male"]["public_alias"],"Дипломат")
@@ -51,6 +53,24 @@ class Conductor(unittest.TestCase):
         self.assertEqual(self.read(path,"vatican/pilot.json")["status"],"CANDIDATE_NEEDS_VERIFICATION")
         self.assertEqual(self.read(path,"virtual-sande/evidence-handoff.json")["input_sha256"],m["input_sha256"])
         self.assertTrue(all(x["status"]=="INVENTORIED_NOT_LIVE_VERIFIED" for x in self.read(path,"source-registry-audit.json").values()))
+    def test_protocol_talks_review_queue_and_evidence(self):
+        m,path=self.execute(packet())
+        plan=self.read(path,"protocol-talks/review-plan.json")
+        self.assertEqual(plan["input_sha256"],m["input_sha256"])
+        self.assertEqual(plan["input_kind"],"SYNTHETIC_FIXTURE_NOT_NEWS")
+        self.assertEqual(plan["guest_mode"],"HOSTS_ONLY")
+        self.assertEqual({x["domain"] for x in plan["source_candidates"]},{"protocol","diplomacy"})
+        self.assertFalse(plan["automatic_recording"]);self.assertFalse(plan["automatic_publication"])
+        self.assertFalse(plan["automatic_guest_contact"]);self.assertFalse(plan["automatic_commercial_activation"])
+        self.assertEqual(plan["provider_calls"],0)
+        self.assertTrue(any(x["agent"]=="protocol_talks" for x in self.read(path,"agent-queue.json")["tasks"]))
+        self.assertTrue(any(x["stage"]=="protocol_talks" for x in self.read(path,"r04/operating-review.json")["tasks"]))
+        self.assertIn("protocol-talks/review-plan.json",m["files"])
+    def test_protocol_talks_no_matching_source(self):
+        p=packet();p["items"]=p["items"][2:]
+        m,path=self.execute(p)
+        self.assertEqual(m["stages"]["protocol_talks"]["status"],"HOLD_NO_RELEVANT_SOURCE")
+        self.assertEqual(self.read(path,"protocol-talks/review-plan.json")["rundown"],[])
     def test_duplicates(self):
         p=packet()
         dup=copy.deepcopy(p["items"][0]);dup["original_url"]+="?utm_source=x";dup["source"]="Alias"
@@ -63,6 +83,8 @@ class Conductor(unittest.TestCase):
         self.assertEqual(m["status"],"HOLD_NO_DAILY_PRODUCT")
         self.assertFalse((path/"daily-brief").exists())
         self.assertEqual(m["stages"]["news"]["status"],"HOLD_UPSTREAM")
+        self.assertEqual(m["stages"]["protocol_talks"]["status"],"HOLD_UPSTREAM")
+        self.assertFalse((path/"protocol-talks").exists())
     def test_future(self):
         p=packet();p["generated_at"]=iso(NOW+timedelta(seconds=1))
         self.assertEqual(self.execute(p)[0]["status"],"HOLD_NO_DAILY_PRODUCT")
