@@ -25,9 +25,9 @@ test('WPA route identity and private per-browser route settings',async()=>{
  assert.throws(()=>validateRoute('metricool','https://evil.example/evolution/facebookPage?blogId=1&userId=2'));
 });
 
-test('R03 six exact WPA channels and X round trip',async()=>{
+test('R04 seven exact WPA channels and X round trip',async()=>{
  const {CHANNELS}=await import('./model.mjs');
- assert.deepEqual(Object.keys(CHANNELS),['linkedin','facebook','instagram','youtube','tiktok','x']);
+ assert.deepEqual(Object.keys(CHANNELS),['linkedin','facebook','instagram','youtube','tiktok','threads','x']);
  assert.equal(CHANNELS.instagram.route,'https://www.instagram.com/world.protocol.academy/');
  assert.equal(CHANNELS.youtube.route,'https://studio.youtube.com/channel/UCf82uwq54yYdZY1X-uzqyMg');
  assert.equal(CHANNELS.youtube.publicRoute,'https://www.youtube.com/@worldprotocolacademy');
@@ -37,3 +37,5 @@ test('R03 six exact WPA channels and X round trip',async()=>{
  assert.equal(r.status,'draft');assert.equal(r.approval,null);assert.equal(r.evidence,null);
  assert.deepEqual(validateStore({schema:'wpa-social-planner/1',records:[r]}).records,[r]);
 });
+
+test('Threads manual draft requires ordinary Human Gate',()=>{const r=createDraft({...p,channel:'threads'},'threads-r04',stamp);assert.equal(r.status,'draft');assert.equal(r.approval,null);assert.equal(r.evidence,null);assert.throws(()=>recordStatus(r,'published','fixture','2026-12-06',stamp));});

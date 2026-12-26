@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 import generate_wpa_institute_daily as daily
 import wpa_source_registry_bridge as registry_bridge
 import wpa_r03_review as r03
+import wpa_r04_review as r04
 import generate_wpa_media_programmes as media
 from wpa_news_editorial_qc import inspect
 from wpa_news_release import validate_pack
@@ -174,7 +175,15 @@ def run(raw, now, root, output, fixture=False, weekly=False):
                   "media/data/audio-identity.json","tools/data/daily-protocol-minute-30-days.json",
                   "media/data/source-catalog.json","data/wpa-rss-source-registry-v1.json","data/institutional-knowledge/source-registry.json",
                   "data/wpa-institute-functional-registry.json","data/wpa-connected-vessels-system.json")
-    engine_paths+=("workers/wpa-sublimate-engine-v0.3.0/package-manifest.json",)
+    engine_paths+=("workers/wpa-sublimate-engine-v0.3.0/package-manifest.json",
+                  "scripts/wpa_r04_review.py","scripts/wpa_r04_radar.mjs","scripts/wpa_value_loop.py",
+                  "scripts/wpa_positive_synthesis.py","scripts/wpa_institutional_synthesis.py","scripts/wpa_self_correction.py",
+                  "scripts/wpa_proactive_observations.py","social-studio/planner/radar.mjs","data/wpa-value-loop-r01.json",
+                  "data/wpa-synthesis-loop-policy.json","data/wpa-human-gate-policy.json","data/wpa-end-to-end-institutional-state-machine.json",
+                  "scripts/wpa-commerce-config.js","products/wpa-protocol-briefing-kit/R01.md")
+    engine_paths+=("data/bibliography-public.json","journal/index.html","wpa-protocol-stress-test.html",
+                  "media/news/index.html","virtual-sande-ai.html","audio-media-engine.html","protocolometry-center.html",
+                  "opc2027/index.html","tools/product-factory.html","tools/eu-application-factory.html")
     engine_paths+=tuple(str(p.relative_to(root)) for p in sorted((root/"workers/wpa-sublimate-engine-v0.3.0/extracted/wpa-sublimate-engine").rglob("*")) if p.is_file())
     engines={p:hash_bytes((root/p).read_bytes()) if (root/p).is_file() else None for p in engine_paths}
     identity=hash_bytes(bytes_json([snapshot, now.isoformat(), fixture, week, engines]))
@@ -282,6 +291,7 @@ def run(raw, now, root, output, fixture=False, weekly=False):
         })
         if rows:
             states.update(r03.review(stage,root,product,now,snapshot,fixture,put))
+        states.update(r04.daily(stage,root,states,rows,fixture,put))
         put("agent-queue.json",{"tasks":[{"agent":k,"result":v,"decision_authority":"HUMAN_GATE_ONLY"} for k,v in states.items()],
               "proactive_rule":"Failed or missing evidence becomes a review task; never fabricate a product.",**AUTHORITY})
         manifest={"schema":"wpa-ai-native-conductor/1.1","run_id":identity,"date":day,"generated_at":now.isoformat(),
