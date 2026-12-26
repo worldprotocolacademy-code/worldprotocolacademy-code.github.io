@@ -131,9 +131,9 @@ jobs:
               if sys.argv[1:] != [expected_base, expected_base]:
                   raise SystemExit('Research quality candidate requires exact R05 base; recertify any rebase.')
               expected_blobs = {
-                  "tools/virtual-sande/wpa-research-answer-quality-r01.mjs": "f0a09ee484ee9bac8e22fffb5d2081fa96e12bd2",
-                  "tools/virtual-sande/wpa-protocol-bot-v35.1-safe-entrypoint.mjs": "3ec94dff2550f7daa24b41ec79d3be1edba87b4c",
-                  "tests/virtual-sande-r03-worker.test.mjs": "ddf5fd7734023cec91ae720d4480b049f8201b23",
+                  "tools/virtual-sande/wpa-research-answer-quality-r01.mjs": "18d055a11826002346d681fb7d2d4d4f41adfd91",
+                  "tools/virtual-sande/wpa-protocol-bot-v35.1-safe-entrypoint.mjs": "933ba6e0ae21922cdbd078cc5996606171e5bad1",
+                  "tests/virtual-sande-r03-worker.test.mjs": "782f39cce021c10f33e4d0365800441bccbcd06b",
               }
               for path, expected in expected_blobs.items():
                   actual_blob = subprocess.check_output(['git', 'rev-parse', os.environ['WPA_CANDIDATE_HEAD'] + ':' + path], text=True).strip()
