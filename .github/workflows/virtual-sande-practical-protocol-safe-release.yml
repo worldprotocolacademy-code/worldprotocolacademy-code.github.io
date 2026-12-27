@@ -110,12 +110,15 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          # Stacked review branches are not approved production baselines.
+          ref: ${{ github.event.pull_request.base.ref == 'main' && github.event.pull_request.base.sha || 'refs/heads/main' }}
           path: approved-base
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
-      - name: Compare live site with approved PR base (read-only)
+      - name: Compare live site with approved main source (read-only)
         working-directory: approved-base
-        run: node ../scripts/verify-virtual-sande-practical-live.mjs
+        run: |
+          git rev-parse HEAD
+          node scripts/verify-virtual-sande-practical-live.mjs
