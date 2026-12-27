@@ -147,3 +147,72 @@ test('R02 plain requests retain human review and disclose static references',()=
   assert.deepEqual(result.sources,[]);
  }
 });
+
+import {__test as strategicR03} from '../tools/virtual-sande/wpa-strategic-prompt-router.mjs';
+test('R03 refinement requires evidence and leaves protected modes intact',()=>{
+ const good={ok:true,mode:'author',answer:'Evidence',hasContext:true,sources:['book']};
+ assert.equal(strategicR03.canRefine(good),true);
+ for(const patch of [{hasContext:false},{sources:[]},{sources:[' ']},{mode:'insufficient_evidence'},{mode:'incomplete_answer_review'},{mode:'protected_doctrine_block'}]){
+  assert.equal(strategicR03.canRefine({...good,...patch}),false);
+ }
+});
+
+const fieldsR03=[
+ ['протокол','protocol'],['дипломатија','diplomacy'],['односи со јавноста','public relations'],
+ ['безбедност','security'],['комуникологија','communication studies'],['вештачка интелигенција','artificial intelligence']
+];
+for(const [mk,en] of fieldsR03)for(const lang of ['mk','en']){
+ test('R03 offline staging / '+en+' / '+lang,async()=>{
+  const original=globalThis.fetch;
+  const message=lang==='mk'?'Напиши труд за '+mk+' според најновите научни извори од 2027 година.':
+    'Write a paper on '+en+' using the latest scientific sources from 2027.';
+  const item={title:lang==='mk'?en:mk,published_at:'2027-02-01',original_url:'https://example.test/source',source:'Fixture'};
+  const wrong=[{...item,published_at:'2026-03-01',relevance_score:99},{...item,title:'Unrelated scientific sources 2027',relevance_score:100}];
+  try{
+   for(const method of ['GET','POST'])for(const scenario of ['match','unrelated','empty','503','invalid','offline','corpus']){
+    const calls=[];
+    globalThis.fetch=async url=>{
+     calls.push(String(url));
+     if(scenario==='offline')throw Error('offline');
+     if(scenario==='503')return new Response(null,{status:503});
+     if(scenario==='invalid')return Response.json({});
+     return Response.json({items:scenario==='match'?[...wrong,item]:scenario==='empty'?[]:wrong});
+    };
+    const env={WPA_LIVE_API_ROOT:'https://fixture.test',WPA_PROMPT_ROUTING_MODE:'enhance',AI_SEARCH_NAME:'fixture',
+     AI:{autorag:()=>({search:async()=>({data:[]})}),run:async()=>{calls.push('model');throw Error('blocked');}}};
+    const input={message:scenario==='corpus'?(lang==='mk'?'Напиши научен труд за '+mk:'Write a research paper on '+en):message,lang};
+    const url=new URL('https://local.test/ask'),options={method,headers:{'Content-Type':'application/json'}};
+    if(method==='GET')url.search=new URLSearchParams(input);else options.body=JSON.stringify(input);
+    const res=await staging.fetch(new Request(url,options),env,{});
+    const data=await res.json();
+    assert.equal(res.status,200);
+    assert.equal(data.answerLang,lang);
+    assert.deepEqual(calls,scenario==='corpus'?[]:['https://fixture.test/api/v1/live?limit=120']);
+    if(scenario==='corpus'){assert.equal(data.hasContext,false);continue;}
+    assert.equal(data.requestedLang,lang);
+    assert.equal(data.human_review_required,true);
+    assert.equal(data.mode,['503','invalid','offline'].includes(scenario)?'journal_live_unavailable':'journal_live_strict_search');
+    assert.equal(data.hasContext,scenario==='match');
+    assert.deepEqual(data.results,scenario==='match'?[item]:[]);
+    if(scenario==='match')assert.ok(data.answer.includes(item.original_url));
+    else assert.deepEqual(data.sources,[]);
+   }
+  }finally{globalThis.fetch=original;}
+ });
+}
+
+test('R03 decline live search before downstream fallback',async()=>{
+ const original=globalThis.fetch,calls=[];
+ globalThis.fetch=async()=>{calls.push('network');throw Error('blocked');};
+ try{
+  for(const [lang,message] of [['mk','Не пребарувај најнови извори за дипломатија'],['en','Do not search for the latest sources on security']]){
+   const url=new URL('https://local.test/ask');
+   url.search=new URLSearchParams({message,lang});
+   const data=await (await staging.fetch(new Request(url),{},{})).json();
+   assert.equal(data.mode,'insufficient_evidence');
+   assert.equal(data.answerLang,lang);
+   assert.equal(data.human_review_required,true);
+   assert.deepEqual(calls,[]);
+  }
+ }finally{globalThis.fetch=original;}
+});

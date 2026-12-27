@@ -90,30 +90,36 @@ function validateAsk(request, env, message) {
   return null;
 }
 
-function isLiveIntent(message) {
-  const q = clean(message);
-  return (/journal live|global monitor|live monitor|жив монитор/.test(q)) ||
-    (/најнов|latest|today|денес|live|вести/.test(q) && /протокол|диплом|security|безбед|communication|комуника/.test(q));
-}
+// R03: use the same bilingual vocabulary for routing and candidate filtering.
+const disciplines = {
+  protocol: /(?:^| )(?:протокол\p{L}*|protocols?)(?= |$)/gu,
+  diplomacy: /(?:^| )(?:дипломат\p{L}*|diploma(?:cy|t\w*))(?= |$)/gu,
+  security: /(?:^| )(?:безбед\p{L}*|security)(?= |$)/gu,
+  communication: /(?:^| )(?:комуниколог\p{L}*|комуника\p{L}*|communications?(?: studies)?)(?= |$)/gu,
+  public_relations: /(?:^| )(?:односи(?:те)? со јавноста?|public relations|pr)(?= |$)/gu,
+  ai: /(?:^| )(?:вештачка(?:та)? интелигенција(?:та)?|artificial intelligence|ai)(?= |$)/gu
+};
 
 function domainKeys(query) {
   const q = clean(query);
-  const out = [];
-  if (/протокол|protocol/.test(q)) out.push('protocol');
-  if (/диплом|diplom/.test(q)) out.push('diplomacy');
-  if (/безбед|security/.test(q)) out.push('security');
-  if (/комуника|communication|public relations|\bpr\b/.test(q)) out.push('communication');
-  return [...new Set(out)];
+  return Object.keys(disciplines).filter(key => q.search(disciplines[key]) >= 0);
 }
 
-function isDomainToken(token) {
-  return /^(протокол|protocol|диплом|diplom|безбед|security|комуника|communication|public|relations|pr)/.test(token);
+function isLiveIntent(message) {
+  const q = clean(message);
+  if (/journal live|global monitor|live monitor|жив монитор/.test(q)) return true;
+  const fresh = /(?:^| )(?:најнов\p{L}*|актуелн\p{L}*|неодамнешн\p{L}*|денес|вести|новости|latest|recent|today|live|current|up to date)(?: |$)/u;
+  const newSources = /\bnew (?:official |scientific |academic )?(?:guidance|guidelines|sources|studies|research|papers)\b|нови(?:те)? (?:официјални |научни )?(?:насоки|извори|истражувања|трудови)/u;
+  return domainKeys(q).length > 0 && (fresh.test(q) || newSources.test(q));
 }
 
 function queryTerms(query) {
-  const tokens = clean(query).split(' ').filter((token) => token.length > 2);
-  const specific = [...new Set(tokens.filter((token) => !STOPWORDS.has(token) && !isDomainToken(token)))];
-  return { specific, domains: domainKeys(query) };
+  let text = clean(query);
+  const domains = domainKeys(text);
+  for (const pattern of Object.values(disciplines)) text = text.replace(pattern, ' ');
+  const generic = /^(?:напиши|труд|според|новите|научен|научна|научната|guidelines|peer|reviewed|пребарај|прикажи|истражувања|трудови|новости|please|give|search|list|articles|научни(?:те)?|извори|година|официјални|насоки|нови|актуелн\p{L}*|неодамнешн\p{L}*|најнов\p{L}*|write|paper|using|scientific|sources|new|official|guidance|current|recent|research|studies|academic|papers|journal|find|најди)$/u;
+  const tokens = text.split(' ').filter(t => t.length > 2 && !STOPWORDS.has(t) && !generic.test(t));
+  return { specific: [...new Set(tokens)], domains };
 }
 
 function rank(items, query) {
@@ -124,22 +130,26 @@ function rank(items, query) {
       record.primary_category, ...(Array.isArray(record.signals) ? record.signals : [])
     ].join(' '));
     const specificMatches = specific.filter((token) => haystack.includes(token)).length;
-    const domainMatches = domains.filter((domain) => haystack.includes(domain)).length;
+    const tags = domainKeys(haystack);
+    const domainMatches = domains.filter(domain => tags.includes(domain)).length;
+    const years = specific.filter(t => /^(19|20)\d{2}$/.test(t));
+    const terms = specific.filter(t => !years.includes(t));
+    const dated = clean(record.published_at || record.published_date || record.date || haystack);
+    const matches = (!domains.length || domainMatches > 0)
+      && years.every(y => dated.split(' ').includes(y))
+      && (!terms.length || terms.some(t => haystack.includes(t)));
     const score = Number(record.relevance_score || 0) + Number(record.source_confidence || 0) + specificMatches * 25 + domainMatches * 8;
-    return { record, score, specificMatches, domainMatches };
-  }).filter((entry) => {
-    if (specific.length) return entry.specificMatches > 0;
-    if (domains.length) return entry.domainMatches > 0;
-    return true;
-  }).sort((a, b) => b.score - a.score).slice(0, 5);
+    return { record, score, specificMatches, domainMatches, matches };
+  }).filter(entry => entry.matches).sort((a, b) => b.score - a.score).slice(0, 5);
 }
 
 async function fetchLive(query, env) {
   const root = liveRoot(env);
   const response = await fetch(`${root}/api/v1/live?limit=120`, { headers: { accept: 'application/json' } });
-  if (!response.ok) return { root, total: 0, results: [] };
+  if (!response.ok) throw new Error('Live feed unavailable');
   const data = await response.json();
-  const items = Array.isArray(data.items) ? data.items : [];
+  if (!Array.isArray(data?.items)) throw new Error('Invalid live feed');
+  const items = data.items;
   return { root, total: items.length, results: rank(items, query) };
 }
 
@@ -154,11 +164,11 @@ function liveAnswer(search, query, english) {
       ? `WPA Journal Live found no query-matching public-source candidates for “${query}”. Unrelated feed items were not shown.`
       : `WPA Journal Live не најде јавно достапни изворни кандидати што одговараат на „${query}“. Нерелевантни записи не се прикажани.`;
   }
-  const rows = search.results.map(({ record }) => `• ${record.title || 'Без наслов'} — ${record.source || 'Непознат извор'} · R ${record.relevance_score ?? '—'} / C ${record.source_confidence ?? '—'}${record.original_url ? ` · ${record.original_url}` : ''}`);
+  const rows = search.results.map(({ record }) => `• ${record.title || (english ? 'Untitled' : 'Без наслов')} — ${record.source || (english ? 'Unknown source' : 'Непознат извор')} · R ${record.relevance_score ?? '—'} / C ${record.source_confidence ?? '—'}${record.original_url ? ` · ${record.original_url}` : ''}`);
   const boundary = english
     ? 'These are not independently verified WPA findings. Check the original source and apply human review.'
     : 'Ова не се независно верификувани WPA наоди. Проверете го оригиналниот извор и применете човечка проверка.';
-  return `${english ? 'Public-source candidates' : 'Јавно достапни изворни кандидати'} за „${query}“:\n${rows.join('\n')}\n\n${boundary}`;
+  return `${english ? 'Public-source candidates' : 'Јавно достапни изворни кандидати'} ${english ? 'for “' : 'за „'}${query}${english ? '”' : '“'}:\n${rows.join('\n')}\n\n${boundary}`;
 }
 
 export const __test = {
@@ -225,6 +235,17 @@ export default {
     const ceremonial=anthemOrderReference(p.message,p.lang);
     if(ceremonial)return contractJson(ceremonial,request,env);
 
+    const searchDeclined = /(?:^| )(?:do not search|don t search|without live search|не пребарувај|без пребарување)(?: |$)/u.test(clean(p.message));
+    if (searchDeclined && isLiveIntent(p.message)) {
+      const answerLang = isEnglish(p.lang,p.message) ? 'en' : 'mk';
+      return contractJson({
+        ok:true, mode:'insufficient_evidence', servedBy:SAFE_ENTRYPOINT_VERSION,
+        answerLang, requestedLang:answerLang, hasContext:false, human_review_required:true,
+        sources:[], sourceDetails:[], results:[],
+        answer:answerLang==='en' ? 'Search was disabled by request. I cannot verify current sources.' :
+          'По Ваше барање не пребарував. Не можам да ја потврдам актуелноста на изворите.'
+      },request,env);
+    }
     if (!isLiveIntent(p.message)) {
       const treaty=consularConventionReference(p.message,p.lang);
       if(treaty)return contractJson(treaty,request,env);
@@ -241,6 +262,7 @@ export default {
       return normalizeResponse(response, request.headers);
     }
 
+    const answerLang = isEnglish(p.lang, p.message) ? 'en' : 'mk';
     try {
       const search = await fetchLive(p.message, env);
       return contractJson({
@@ -249,6 +271,7 @@ export default {
         runtime: SAFE_ENTRYPOINT_VERSION,
         base: BASE_VERSION,
         contract: RESPONSE_CONTRACT,
+        answerLang, requestedLang: answerLang,
         mode: 'journal_live_strict_search',
         servedBy: SAFE_ENTRYPOINT_VERSION,
         hasContext: search.results.length > 0,
@@ -257,7 +280,7 @@ export default {
         sources: search.results.length ? [`${search.root}/api/v1/live`] : [],
         sourceDetails: [],
         results: search.results.map(({ record }) => record),
-        answer: liveAnswer(search, p.message, isEnglish(p.lang, p.message))
+        answer: liveAnswer(search, p.message, answerLang === 'en')
       }, request, env);
     } catch {
       return contractJson({
@@ -266,6 +289,7 @@ export default {
         runtime: SAFE_ENTRYPOINT_VERSION,
         base: BASE_VERSION,
         contract: RESPONSE_CONTRACT,
+        answerLang, requestedLang: answerLang,
         mode: 'journal_live_unavailable',
         servedBy: SAFE_ENTRYPOINT_VERSION,
         hasContext: false,
@@ -273,7 +297,7 @@ export default {
         sources: [],
         sourceDetails: [],
         results: [],
-        answer: isEnglish(p.lang, p.message)
+        answer: answerLang === 'en'
           ? 'WPA Journal Live is temporarily unavailable. No substitute or unrelated items were shown.'
           : 'WPA Journal Live моментално е недостапен. Не се прикажани заменски или нерелевантни записи.'
       }, request, env);
