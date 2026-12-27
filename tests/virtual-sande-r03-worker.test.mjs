@@ -108,3 +108,42 @@ test('Generated list cutoff is withheld explicitly, not represented as verified 
  assert.equal(possiblyIncompleteResponse({...a,servedBy:'third_party_reference'},'question','mk'),null);
  assert.equal(possiblyIncompleteResponse({...a,answer:'Short answer'},'question','mk'),null);
 });
+
+const rejectedDrafts=[
+ 'Не сакам да ми напишеш труд за дипломатско облекување. Само објасни го поимот.',
+ 'Не ми треба труд за дипломатско облекување, само објасни како да напишам покана.',
+ 'Write a paper on diplomatic dress in 2027 using new official guidance.',
+ 'I don’t want you to write a paper on diplomatic dress.',
+ 'How do I write a paper on diplomatic dress?',
+ 'Напиши труд за дипломатско облекување и состави покана.',
+ 'Write a paper on diplomatic dress and explain the invitation.',
+ 'Напиши труд за дипломатско облекување според актуелни научни извори.',
+ 'Write a paper on diplomatic dress using recent peer-reviewed studies.',
+ 'Напиши труд за дипломатско облекување во 2027 година.',
+ 'Write a paper on diplomatic dress using new official guidance.',
+ 'Write a paper on diplomatic dress in 2027.',
+ 'Write a paper on diplomatic addresses.'
+];
+for(const message of rejectedDrafts){
+ test('R02 delegates: '+message,()=>assert.equal(diplomaticDressDraft(message),null));
+}
+
+for(const [mk,en] of [
+ ['протокол','protocol'],['дипломатија','diplomacy'],['односи со јавноста','public relations'],
+ ['безбедност','security'],['комуникологија','communication studies'],['вештачка интелигенција','artificial intelligence']
+]){
+ test('R02 preserves compound requests in '+en,()=>{
+  assert.equal(diplomaticDressDraft('Напиши труд за дипломатско облекување и '+mk,'mk'),null);
+  assert.equal(diplomaticDressDraft('Write a paper on diplomatic dress and '+en,'en'),null);
+ });
+}
+
+test('R02 plain requests retain human review and disclose static references',()=>{
+ for(const message of ['Напиши ми научен труд за дипломатско облекување.','Could you please draft an article about diplomatic attire?']){
+  const result=diplomaticDressDraft(message);
+  assert.equal(result.mode,'curated_research_draft');
+  assert.equal(result.human_review_required,true);
+  assert.equal(result.reference_basis,'curated_public_references_not_live_retrieval');
+  assert.deepEqual(result.sources,[]);
+ }
+});

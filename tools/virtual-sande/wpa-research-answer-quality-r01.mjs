@@ -1,10 +1,23 @@
-// WPA research answer quality R01 — bounded, curated starter + honest abstention.
+// WPA research answer quality R02 — bounded, curated starter + honest abstention.
 // No network, provider, corpus, authorship claim, final manuscript or publication.
-export const RESEARCH_QUALITY_VERSION='wpa-research-answer-quality-r01';
+export const RESEARCH_QUALITY_VERSION='wpa-research-answer-quality-r02';
 const clean=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const isEnglish=(lang,message)=>lang==='en'||(lang!=='mk'&&!/[а-шѓќѕџјљњ]/iu.test(message));
-const isWritingRequest=q=>/(?:^|\s)(?:труд\p{L}*|статиј\p{L}*|paper|article|manuscript)(?:\s|$)/u.test(q)&&/(нап[ртаи]\p{L}*|подготв\p{L}*|изработ\p{L}*|состав\p{L}*|дај|write|draft|prepare|develop|compose)/u.test(q)&&!/(не\s+(?:ми\s+)?(?:пишувај|пишув|подготвувај|напиши)|do not (?:write|draft|prepare)|don t (?:write|draft|prepare))/u.test(q);
-const dressTopic=q=>/(облекув\p{L}*|дрес\s*код|attire|dress(?:\s+code)?|clothing)/u.test(q)&&/(дипломат\p{L}*|diplomat\p{L}*|амбасад\p{L}*|ambassador\p{L}*)/u.test(q);
+// Match an affirmative action and its object together. Keep the remaining
+// scope intact so dates, source requirements and second tasks go downstream.
+const mkWriting=/^(?:(?:те молам|ве молам|да те замолам|може ли|можеш ли|сакам) )?(?:да )?(?:ми )?(?:напиши|напишеш|направи|направиш|наптавиш|подготви|подготвиш|изработи|изработиш|состави|составиш|дај) (?:ми )?(?:еден |една )?(?:научен |научна |истражувачки |академски )?(?:труд|статија|ракопис)(?: |$)/u;
+const enWriting=/^(?:(?:can|could|would) you )?(?:please )?(?:write|draft|prepare|develop|compose) (?:me )?(?:a |an )?(?:research |scientific |academic )?(?:paper|article|manuscript)(?: |$)/u;
+const isWritingRequest=q=>mkWriting.test(q)||enWriting.test(q);
+
+// Only these complete topics fit the fixed bibliography. Preserve the
+// reported MK typo and the original English "dress code and attire" case.
+function matchesCuratedScope(q){
+ const request=q.match(mkWriting)||q.match(enWriting);
+ if(!request)return false;
+ const topic=q.slice(request[0].length);
+ return /^(?:за|на тема) (?:начинот на |начинот за )?(?:дипломатско(?:то)? облекување|дипломатска(?:та)? облека|дипломатски(?:от)? дрес ?код|облекување(?:то)? (?:во дипломатскиот свет|во дипломатијата|на дипломатите))$/u.test(topic)
+  || /^(?:on|about|regarding) (?:the )?(?:diplomatic (?:dress(?: code)?(?: and attire)?|attire|clothing)|(?:dress code|attire|clothing) for diplomats)$/u.test(topic);
+}
 const REFERENCES=[
  'UN Protocol and Liaison Service, Manual of Protocol, presentation of credentials (official indexed passage; direct PDF not retrieved in this review): https://www.un.org/dgacm/en/content/protocol/manual-of-protocol',
  'US Department of State, Overseas Briefing Center, Protocol for the Modern Diplomat (1998), section V, Dress (archived guidance, not a universal current rule): https://1997-2001.state.gov/obc/pubs/protocol.html',
@@ -44,8 +57,7 @@ const EN=[
  'This curated educational draft is not live WPA corpus retrieval or a new web search. Further research and author approval are required before submission.'
 ].join('\n\n');
 export function diplomaticDressDraft(message='',lang=''){
- const q=clean(message); if(!isWritingRequest(q)||!dressTopic(q)||!['','mk','en'].includes(lang))return null;
- if(/(најнов|денес|latest|today|current law|нов закон|направи.*без извори|no sources)/u.test(q))return null;
+ if(!['','mk','en'].includes(lang)||!matchesCuratedScope(clean(message)))return null;
  const en=isEnglish(lang,message);
  return {ok:true,mode:'curated_research_draft',servedBy:RESEARCH_QUALITY_VERSION,hasContext:false,sources:[],sourceDetails:[],human_review_required:true,reference_basis:'curated_public_references_not_live_retrieval',requestedLang:en?'en':'mk',answerLang:en?'en':'mk',answer:en?EN:MK};
 }
