@@ -65,7 +65,7 @@ jobs:
           merge_base="$(git merge-base "$base" "$head")"
           git diff --name-only "$merge_base" "$head" | sort > /tmp/changed.txt
           cat /tmp/changed.txt
-          python3 - "$merge_base" "$base" <<'PY'
+          WPA_CANDIDATE_HEAD="$head" python3 - "$merge_base" "$base" <<'PY'
           from pathlib import Path
           allowed = {
               '.github/workflows/virtual-sande-v35-1-1-consistency-audit.yml',
@@ -117,7 +117,32 @@ jobs:
               "workers/wpa-sublimate-engine-v0.3.0/wpa-sublimate-engine-v0.3.0.tar.gz.b64",
               "wpa-sublimate-engine.html",
           }
-          if actual == ai_native_r03:
+          # This separate source proposal is bound to the exact reviewed R05 parent
+          # and four locally tested blobs. Never accepts arbitrary new files.
+          research_quality_r03 = {
+              ".github/workflows/virtual-sande-v35-1-1-consistency-audit.yml",
+              "tools/virtual-sande/wpa-research-answer-quality-r01.mjs",
+              "tools/virtual-sande/wpa-protocol-bot-v35.1-safe-entrypoint.mjs",
+              "tools/virtual-sande/wpa-strategic-prompt-router.mjs",
+              "tests/virtual-sande-r03-worker.test.mjs",
+          }
+          if actual == research_quality_r03:
+              import os, subprocess, sys
+              expected_base = 'f8ea009e786a7759d650a9940d6cd2ad9f2f87f4'
+              if sys.argv[1:] != [expected_base, expected_base]:
+                  raise SystemExit('Research quality candidate requires exact R05 base; recertify any rebase.')
+              expected_blobs = {
+                  "tools/virtual-sande/wpa-strategic-prompt-router.mjs": "c86cde768339fd3f957a9139f325618630e69f48",
+                  "tools/virtual-sande/wpa-research-answer-quality-r01.mjs": "089769433de60fcb53ec0e5fdf6f162d25902293",
+                  "tools/virtual-sande/wpa-protocol-bot-v35.1-safe-entrypoint.mjs": "6cc5f4a27017063e9360c2b3c03967cd0b16e898",
+                  "tests/virtual-sande-r03-worker.test.mjs": "da7eafdd36eeabaa9a631b3eca3e33340fb5faa6",
+              }
+              for path, expected in expected_blobs.items():
+                  actual_blob = subprocess.check_output(['git', 'rev-parse', os.environ['WPA_CANDIDATE_HEAD'] + ':' + path], text=True).strip()
+                  if actual_blob != expected:
+                      raise SystemExit('Research quality candidate blob changed; recertify: ' + path)
+              print('Exact research quality source candidate; same-commit staging recertification and Human Gate HOLD.')
+          elif actual == ai_native_r03:
               import sys
               if sys.argv[1:] != ['a8a4e2f3bbfb65835e7d4cb92108f61ab5eebd7e', 'a8a4e2f3bbfb65835e7d4cb92108f61ab5eebd7e']:
                   raise SystemExit('R03 must be reviewed against the exact R02 base; recertify any rebase.')
