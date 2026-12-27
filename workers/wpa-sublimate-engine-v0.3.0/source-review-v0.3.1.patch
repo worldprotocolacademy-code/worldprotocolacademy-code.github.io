@@ -1,0 +1,298 @@
+--- a/openapi/sublimate-v1.yaml
++++ b/openapi/sublimate-v1.yaml
+@@ -25 +25 @@
+-                template: { type: string, enum: [protocol, diplomacy, pr, security, communication] }
++                template: { type: string, enum: [protocol, diplomacy, pr, security, communication, artificial_intelligence] }
+@@ -28 +28 @@
+-                lens: { type: string, enum: [all, protocol, diplomacy, pr, security, communication], default: all }
++                lens: { type: string, enum: [all, protocol, diplomacy, pr, security, communication, artificial_intelligence], default: all }
+@@ -40,0 +41 @@
++        '502': { description: Journal Live unavailable or freshness check failed }
+--- a/package.json
++++ b/package.json
+@@ -3 +3 @@
+-  "version": "0.3.0",
++  "version": "0.3.1",
+@@ -8 +8 @@
+-    "check": "node --check src/index.js && node --check src/filter.js && node --check src/output.js && node --check src/scoring.js && node --check src/security.js && node --check src/snapshot.js && node --check src/templates.js"
++    "check": "node --check src/index.js && node --check src/intake.js && node --check src/filter.js && node --check src/output.js && node --check src/scoring.js && node --check src/security.js && node --check src/snapshot.js && node --check src/templates.js"
+--- a/src/filter.js
++++ b/src/filter.js
+@@ -8 +8 @@
+-  'lens_security_score','lens_communication_score'
++  'lens_security_score','lens_communication_score','lens_artificial_intelligence_score'
+--- a/src/index.js
++++ b/src/index.js
+@@ -5,0 +6 @@
++import { prepareLiveRecords, validateLiveEnvelope } from './intake.js';
+@@ -9 +10 @@
+-const ENGINE_VERSION = '0.3.0';
++const ENGINE_VERSION = '0.3.1';
+@@ -13 +14 @@
+-const LENSES = new Set(['all','protocol','diplomacy','pr','security','communication']);
++const LENSES = new Set(['all','protocol','diplomacy','pr','security','communication','artificial_intelligence']);
+@@ -37 +38,6 @@
+-  const response = await fetch(`${base}/api/v1/live?limit=${limit}`, {headers:{Accept:'application/json'}});
++  let response;
++  try {
++    response = await fetch(`${base}/api/v1/live?limit=${limit}`, {headers:{Accept:'application/json'}});
++  } catch {
++    throw new SublimateError(ErrorCodes.UPSTREAM_ERROR, 'Upstream live API is unreachable.', 502);
++  }
+@@ -39,2 +45,3 @@
+-  const payload = await response.json();
+-  if (!Array.isArray(payload?.items)) throw new SublimateError(ErrorCodes.UPSTREAM_ERROR, 'Upstream payload has no items array.', 502);
++  let payload;
++  try { payload = await response.json(); } catch { throw new SublimateError(ErrorCodes.UPSTREAM_ERROR, 'Upstream live API did not return JSON.', 502); }
++  validateLiveEnvelope(payload);
+@@ -54,6 +61,3 @@
+-  const scored = payload.items.map((x)=>enrichAndScore(x,asOf));
+-  const asOfMs = new Date(asOf).getTime();
+-  const matched = scored.filter((x)=>{
+-    const t = new Date(x.published_at || x.fetched_at || '').getTime();
+-    return (!Number.isFinite(t) || t <= asOfMs) && evaluateFilter(ast,x);
+-  });
++  const { intake, records } = prepareLiveRecords(payload.items, asOf);
++  const scored = records.map((x)=>enrichAndScore(x,asOf));
++  const matched = scored.filter((x)=>evaluateFilter(ast,x));
+@@ -71 +75,2 @@
+-    generated_at: generatedAt, as_of: asOf, snapshot, filter_hash: filterHash,
++    generated_at: generatedAt, as_of: asOf, snapshot, filter_hash: filterHash, intake,
++    human_gate: { state: 'PENDING', independently_verified: false, automatic_external_publication: false },
+--- /dev/null
++++ b/src/intake.js
+@@ -0,0 +1,80 @@
++import { ErrorCodes, SublimateError } from './errors.js';
++
++export const INTAKE_MAX_AGE_HOURS = 8;
++const HOUR_MS = 3_600_000;
++const MAX_FUTURE_SKEW_MS = HOUR_MS / 2;
++const TRACKING_KEY = /^(?:utm_|fbclid$|gclid$|mc_)/i;
++const DW_HOSTS = new Set(['dw.com', 'www.dw.com']);
++
++// For equality only. Preserve the supplied original_url in results and evidence.
++export function articleKey(value) {
++  const text = typeof value === 'string' ? value.trim() : '';
++  if (!/^https?:\/\//i.test(text) || /[\s\\]/.test(text)) return '';
++  try {
++    const u = new URL(text);
++    if (!u.hostname || u.username || u.password) return '';
++    if (u.pathname.length > 1) u.pathname = u.pathname.replace(/\/+$/, '') || '/';
++    const ignored = Array.from(u.searchParams.keys()).filter(k =>
++      TRACKING_KEY.test(k) || (DW_HOSTS.has(u.hostname) && k.toLowerCase() === 'maca'));
++    ignored.forEach(k => u.searchParams.delete(k));
++    u.hash = '';
++    return u.href;
++  } catch {
++    return '';
++  }
++}
++
++function timestamp(value) {
++  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/i.test(value)) return NaN;
++  return Date.parse(value);
++}
++
++export function validateLiveEnvelope(payload, nowMs = Date.now()) {
++  if (!Array.isArray(payload?.items)) throw new SublimateError(ErrorCodes.UPSTREAM_ERROR, 'Upstream payload has no items array.', 502);
++  const generated = timestamp(payload.generated_at);
++  if (!Number.isFinite(generated)) {
++    throw new SublimateError(ErrorCodes.UPSTREAM_ERROR, 'Upstream generated_at is missing or invalid.', 502);
++  }
++  const age = nowMs - generated;
++  if (age < -MAX_FUTURE_SKEW_MS || age > INTAKE_MAX_AGE_HOURS * HOUR_MS) {
++    throw new SublimateError(ErrorCodes.UPSTREAM_ERROR, 'Upstream live snapshot falls outside the freshness window.', 502,
++      { max_age_hours: INTAKE_MAX_AGE_HOURS });
++  }
++}
++
++const quality = item => ['source_confidence', 'relevance_score']
++  .reduce((sum, field) => sum + (Number.isFinite(Number(item[field])) ? Math.max(0, Math.min(100, Number(item[field]))) : 0), 0);
++const asText = x => typeof x === 'string' ? x.trim() : '';
++
++export function prepareLiveRecords(items, asOf) {
++  const byKey = new Map();
++  const asOfMs = timestamp(asOf);
++  const intake = { records_received: items.length, missing_source_link: 0, missing_publication_date: 0,
++    published_after_cutoff: 0, technical_duplicates_merged: 0, unique_records: 0 };
++  for (const row of items) {
++    const key = articleKey(row?.original_url);
++    if (!key) { intake.missing_source_link++; continue; }
++    const published = timestamp(row.published_at);
++    if (!Number.isFinite(published)) { intake.missing_publication_date++; continue; }
++    if (published > asOfMs) { intake.published_after_cutoff++; continue; }
++    const old = byKey.get(key);
++    if (!old) {
++      byKey.set(key, { row, names: new Set([asText(row.source)].filter(Boolean)), count: 1 });
++    } else {
++      intake.technical_duplicates_merged++;
++      old.count++;
++      if (asText(row.source)) old.names.add(asText(row.source));
++      const oldKey = asText(old.row.original_url) + '|' + asText(old.row.id);
++      const newKey = asText(row.original_url) + '|' + asText(row.id);
++      if (quality(row) > quality(old.row) || (quality(row) === quality(old.row) && newKey < oldKey)) old.row = row;
++    }
++  }
++  const records = [...byKey.entries()].map(([key, { row, names, count }]) => ({
++    ...row,
++    source_aliases: [...new Set([...(Array.isArray(row.source_aliases) ? row.source_aliases.map(asText).filter(Boolean) : []), ...names])].sort(),
++    sublimate_identity: key,
++    sublimate_duplicate_count: count
++  }));
++  intake.unique_records = records.length;
++  return { intake, records };
++}
+--- a/src/output.js
++++ b/src/output.js
+@@ -47 +47,2 @@
+-    communication:mk(meta.lang,'Комуникациски и PR сигнали','Communication and PR signals')
++    communication:mk(meta.lang,'Комуникациски и PR сигнали','Communication and PR signals'),
++    artificial_intelligence:mk(meta.lang,'Сигнали за вештачка интелигенција','Artificial intelligence signals')
+@@ -63,0 +65 @@
++    artificial_intelligence:['Кои способности и ограничувања се документирани во оригиналниот извор?','Кои тврдења на давателот бараат независна проверка?'],
+@@ -71 +73 @@
+-  return `## 8. ${mk(meta.lang,'Методолошка белешка','Methodological note')}\n\n- **Engine:** ${meta.engine_version}\n- **Template:** ${meta.template_version}\n- **Scoring:** ${meta.scoring_version}\n- **Snapshot:** ${meta.snapshot.id}\n- **Snapshot type:** ${meta.snapshot.type}\n- **Completeness:** ${meta.snapshot.completeness}\n- **Filter hash:** ${meta.filter_hash}\n- **AI calls:** 0\n- **${mk(meta.lang,'Ограничување','Limitation')}:** ${mk(meta.lang,'Автоматизирана јавна-изворна синтеза; не е peer-reviewed и не е независна потврда.','Automated public-source synthesis; not peer-reviewed and not independent verification.')}`;
++  return `## 8. ${mk(meta.lang,'Методолошка белешка','Methodological note')}\n\n- **Engine:** ${meta.engine_version}\n- **Template:** ${meta.template_version}\n- **Scoring:** ${meta.scoring_version}\n- **Snapshot:** ${meta.snapshot.id}\n- **Snapshot type:** ${meta.snapshot.type}\n- **Completeness:** ${meta.snapshot.completeness}\n- **Filter hash:** ${meta.filter_hash}\n- **AI calls:** 0\n- **Human Gate:** PENDING · ${mk(meta.lang,'Изработено за човечки преглед, не за автоматска објава.','Prepared for human review, not for automatic publication.')}\n- **${mk(meta.lang,'Ограничување','Limitation')}:** ${mk(meta.lang,'Автоматизирана јавна-изворна синтеза; не е peer-reviewed и не е независна потврда.','Automated public-source synthesis; not peer-reviewed and not independent verification.')}`;
+--- a/src/scoring.js
++++ b/src/scoring.js
+@@ -1 +1 @@
+-export const SCORING_VERSION = 'P1.0-X11.7-compatible';
++export const SCORING_VERSION = 'P1.1-X11.7-compatible';
+@@ -45 +45 @@
+-  const categoryMap = {diplomacy:['diplomacy'],pr:['communication','pr','public relations'],security:['security'],communication:['communication','communicology']};
++  const categoryMap = {diplomacy:['diplomacy'],pr:['communication','pr','public relations'],security:['security'],communication:['communication','communicology'],artificial_intelligence:['artificial intelligence','вештачка интелигенција','ai','ви']};
+@@ -49,0 +50 @@
++    artificial_intelligence:/(?:^|[^a-z0-9\u0400-\u04ff])(?:artificial intelligence|generative ai|machine learning|foundation model|large language model|ai|llm|вештачк[аеи] интелигенци[јаеи]+|машинско учење)(?:$|[^a-z0-9\u0400-\u04ff])/i,
+@@ -69 +70 @@
+-  for (const lens of ['all','protocol','diplomacy','pr','security','communication']) {
++  for (const lens of ['all','protocol','diplomacy','pr','security','communication','artificial_intelligence']) {
+--- a/src/templates.js
++++ b/src/templates.js
+@@ -3 +3 @@
+-export const TEMPLATE_VERSION = '1.1.0';
++export const TEMPLATE_VERSION = '1.2.0';
+@@ -9 +9,2 @@
+-  communication: ['overview','chronology','actors','evidence','communication','risks','research','methodology']
++  communication: ['overview','chronology','actors','evidence','communication','risks','research','methodology'],
++  artificial_intelligence: ['overview','chronology','actors','evidence','artificial_intelligence','risks','research','methodology']
+@@ -13 +14 @@
+-  if (!TEMPLATES[name]) throw new SublimateError(ErrorCodes.INVALID_TEMPLATE, `Unsupported template: ${name}`, 400);
++  if (typeof name !== 'string' || !Object.hasOwn(TEMPLATES, name)) throw new SublimateError(ErrorCodes.INVALID_TEMPLATE, `Unsupported template: ${name}`, 400);
+--- /dev/null
++++ b/test/intake.test.js
+@@ -0,0 +1,110 @@
++import assert from 'node:assert/strict';
++import test from 'node:test';
++import worker from '../src/index.js';
++import { articleKey, prepareLiveRecords, validateLiveEnvelope } from '../src/intake.js';
++
++const ENDPOINT = 'https://sublimate.example/api/v1/sublimate';
++const ORIGIN = 'https://worldprotocolacademy.mk';
++const env = { SUBLIMATE_API_TOKEN: 'fixture-only', ALLOWED_ORIGINS: ORIGIN,
++  UPSTREAM_LIVE_API: 'https://journal.example' };
++const HOUR = 3_600_000;
++const DW = 'https://www.dw.com/en/case-sensitive/A-12345';
++const old = hours => new Date(Date.now() - hours * HOUR).toISOString();
++const record = (id, original_url, overrides={}) => ({
++  id, title: 'Policy for artificial intelligence', primary_category: 'artificial_intelligence',
++  published_at: old(1), fetched_at: old(0.1),
++  original_url, source: 'Publisher', source_confidence: 75, relevance_score: 80,
++  verification_status: 'candidate', ...overrides
++});
++const wrapped = (items, generated_at=old(0.1)) => ({ generated_at, items });
++const ask = (body={}, auth=true) => worker.fetch(new Request(ENDPOINT, {
++  method: 'POST', headers: { 'content-type': 'application/json', Origin: ORIGIN,
++    ...(auth ? { Authorization: 'Bearer fixture-only' } : {}) },
++  body: JSON.stringify({ template: 'protocol', format: 'json', ...body })
++}), env);
++const fixtureFetch = (mock, payload) => mock.method(globalThis, 'fetch', async url => {
++  assert.match(url, /^https:\/\/journal\.example\/api\/v1\/live\?limit=\d+$/);
++  return Response.json(payload);
++});
++
++test('same DW article aliases collapse without rewriting the source link', () => {
++  const rows = [
++    record('a', DW+'?maca=all', {source:'DW', source_confidence:74}),
++    record('b', DW+'?maca=top', {source:'Deutsche Welle - Top Stories', source_confidence:75})
++  ];
++  const now = new Date().toISOString();
++  const result = prepareLiveRecords(rows, now);
++  assert.equal(result.intake.technical_duplicates_merged, 1);
++  assert.equal(result.records.length, 1);
++  assert.equal(result.records[0].original_url, DW+'?maca=top');
++  assert.equal(result.records[0].sublimate_duplicate_count, 2);
++  assert.equal(result.records[0].verification_status, 'candidate');
++  assert.deepEqual(result.records[0].source_aliases, ['DW','Deutsche Welle - Top Stories']);
++  assert.deepEqual(prepareLiveRecords([...rows].reverse(), now).records, result.records);
++});
++
++test('distinguishes meaningful URL parameters, case and other publishers', () => {
++  assert.notEqual(articleKey(DW+'?language=en&maca=top'), articleKey(DW+'?language=de&maca=top'));
++  assert.notEqual(articleKey(DW.toLowerCase()), articleKey(DW));
++  assert.notEqual(articleKey('https://www.dw.com.evidence.example/a?maca=1'), articleKey('https://www.dw.com.evidence.example/a?maca=2'));
++  assert.notEqual(articleKey('https://separate.example/a'), articleKey(DW));
++  assert.equal(articleKey(DW+'/?utm_source=x#paragraph'), DW);
++  assert.equal(articleKey('https://user@dw.com/article'), '');
++});
++
++test('stale, undated, and future envelopes are refused independently of as_of', () => {
++  assert.doesNotThrow(() => validateLiveEnvelope(wrapped([])));
++  for (const date of [old(8.1), old(-0.6), '', '2026-12-18']) {
++    assert.throws(() => validateLiveEnvelope(wrapped([], date)), { code: 'UPSTREAM_ERROR', status: 502 });
++  }
++});
++
++test('authenticated endpoint returns six-discipline AI draft, source and Human Gate', async ({mock}) => {
++  const rows = [
++    record('a', DW+'?maca=all', {source:'DW'}),
++    record('b', DW+'?maca=top', {source:'Deutsche Welle - Top Stories'}),
++    record('c', 'https://separate.example/ai', { title:'Вештачка интелигенција и јавна одговорност', primary_category:'Вештачка интелигенција'}),
++    record('d', 'https://other.example/undated', {published_at:null}),
++    record('e', 'https://other.example/future', {published_at:old(-1)}),
++    record('f', null)
++  ];
++  fixtureFetch(mock, wrapped(rows));
++  for (const lang of ['mk','en']) {
++    const response = await ask({ template:'artificial_intelligence', lens:'artificial_intelligence',
++      lang, filter:'lens_artificial_intelligence_score >= 50' });
++    assert.equal(response.status, 200);
++    assert.equal(response.headers.get('access-control-allow-origin'), ORIGIN);
++    assert.equal(response.headers.get('x-wpa-engine-version'), '0.3.1');
++    const { meta, records, content } = await response.json();
++    assert.equal(meta.snapshot.type, 'upstream_live_window');
++    assert.equal(meta.snapshot.records_received, 6);
++    assert.equal(meta.records_matched, 2);
++    assert.equal(meta.intake.technical_duplicates_merged, 1);
++    assert.equal(meta.intake.missing_publication_date, 1);
++    assert.equal(meta.intake.published_after_cutoff, 1);
++    assert.equal(meta.intake.missing_source_link, 1);
++    assert.deepEqual(meta.human_gate, {state:'PENDING', independently_verified:false, automatic_external_publication:false});
++    assert.ok(records.every(x => x.original_url && x.published_at));
++    assert.match(content, lang === 'mk' ? /Сигнали за вештачка интелигенција/ : /Artificial intelligence signals/);
++    assert.match(content, /Human Gate.*PENDING/);
++  }
++});
++
++test('authenticated endpoint fails closed for stale data and simulated outage', async ({mock}) => {
++  const endpoint = fixtureFetch(mock, wrapped([record('a', DW)], old(9)));
++  const stale = await ask({as_of:old(9)});
++  assert.equal(stale.status, 502);
++  assert.equal((await stale.json()).code, 'UPSTREAM_ERROR');
++  endpoint.mock.mockImplementation(async () => { throw new Error('fixture outage'); });
++  const outage = await ask();
++  assert.equal(outage.status, 502);
++  assert.equal((await outage.json()).code, 'UPSTREAM_ERROR');
++});
++
++test('authentication, invalid template and unconfigured PDF remain closed', async ({mock}) => {
++  const upstream = fixtureFetch(mock, wrapped([record('a', DW)]));
++  assert.equal((await ask({}, false)).status, 401);
++  assert.equal((await ask({ template:'missing' })).status, 400);
++  assert.equal((await ask({ format:'pdf' })).status, 501);
++  assert.equal(upstream.mock.callCount(), 0);
++});
+--- a/wrangler.toml.example
++++ b/wrangler.toml.example
+@@ -8 +8 @@
+-ALLOWED_ORIGINS = "https://worldprotocolacademy-code.github.io"
++ALLOWED_ORIGINS = "https://worldprotocolacademy.mk,https://worldprotocolacademy-code.github.io"

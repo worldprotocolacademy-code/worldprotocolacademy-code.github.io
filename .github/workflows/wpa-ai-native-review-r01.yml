@@ -1,8 +1,16 @@
-name: WPA AI-Native R02 (review only)
+name: WPA AI-Native R03 (review only)
 on:
   pull_request:
     paths:
       - 'scripts/wpa_daily_conductor.py'
+      - 'scripts/wpa_r03_review.py'
+      - 'scripts/wpa_sublimate_daily_review.mjs'
+      - 'tests/test_wpa_r03_review.py'
+      - 'workers/wpa-sublimate-engine-v0.3.0/**'
+      - 'scripts/virtual-sande-public-widget.js'
+      - 'tests/virtual-sande-public-transport.test.mjs'
+      - 'tests/virtual-sande-r03-worker.test.mjs'
+      - 'tools/virtual-sande/wpa-media-scope-r01.mjs'
       - 'tests/test_wpa_daily_conductor.py'
       - 'scripts/wpa_source_registry_bridge.py'
       - 'tests/test_wpa_source_registry_bridge.py'
@@ -33,10 +41,23 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify and extract Sublimate source
+        run: |
+          cd workers/wpa-sublimate-engine-v0.3.0
+          node extract-bundle.mjs
+          cd extracted/wpa-sublimate-engine
+          npm test
+          npm run check
       - name: Local deterministic tests, no network data
         run: |
           python -m py_compile scripts/wpa_daily_conductor.py scripts/wpa_source_registry_bridge.py
           python -m unittest discover -s tests -p test_wpa_daily_conductor.py -v
+          python -m unittest discover -s tests -p test_wpa_r03_review.py -v
+          python -m unittest discover -s tests -p test_wpa_news_recording.py -v
+          node --test tests/virtual-sande-public-transport.test.mjs tests/virtual-sande-r03-worker.test.mjs
           python -m unittest discover -s tests -p test_wpa_source_registry_bridge.py -v
           python -m unittest discover -s tests -p test_wpa_institute_start.py -v
           python scripts/generate_wpa_institute_daily.py --self-test
@@ -55,6 +76,11 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify and extract Sublimate source
+        run: node workers/wpa-sublimate-engine-v0.3.0/extract-bundle.mjs
       - name: Prepare current public-source review pack
         run: python scripts/wpa_daily_conductor.py
       - name: Archive review or hold receipt

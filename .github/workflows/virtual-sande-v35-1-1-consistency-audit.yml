@@ -65,7 +65,7 @@ jobs:
           merge_base="$(git merge-base "$base" "$head")"
           git diff --name-only "$merge_base" "$head" | sort > /tmp/changed.txt
           cat /tmp/changed.txt
-          python3 - <<'PY'
+          python3 - "$merge_base" "$base" <<'PY'
           from pathlib import Path
           allowed = {
               '.github/workflows/virtual-sande-v35-1-1-consistency-audit.yml',
@@ -91,7 +91,44 @@ jobs:
               'tools/virtual-sande/wpa-symbols-procedure-routing-r01.mjs',
               'tools/virtual-sande/wpa-symbols-procedure-routing-r01.test.mjs',
           }
-          if actual == procedure_r01:
+          # R03 spans the conductor, Sublimate and Virtual Sande. Permit only the
+          # exact stacked source candidate, never a general prefix or wildcard.
+          ai_native_r03 = {
+              ".github/workflows/virtual-sande-practical-protocol-safe-release.yml",
+              ".github/workflows/virtual-sande-v35-1-1-consistency-audit.yml",
+              ".github/workflows/wpa-ai-native-review-r01.yml",
+              "docs/WPA_AI_NATIVE_2027_R03.md",
+              "scripts/virtual-sande-public-widget.js",
+              "scripts/wpa_daily_conductor.py",
+              "scripts/wpa_r03_review.py",
+              "scripts/wpa_sublimate_daily_review.mjs",
+              "tests/test_wpa_daily_conductor.py",
+              "tests/test_wpa_r03_review.py",
+              "tests/virtual-sande-public-phase1-browser.mjs",
+              "tests/virtual-sande-public-transport.test.mjs",
+              "tests/virtual-sande-r03-worker.test.mjs",
+              "tools/virtual-sande/wpa-media-scope-r01.mjs",
+              "tools/virtual-sande/wpa-protocol-bot-v35.1-safe-entrypoint.mjs",
+              "tools/virtual-sande/wpa-strategic-prompt-router.mjs",
+              "tools/virtual-sande/wpa-symbols-active-router-v1.mjs",
+              "workers/wpa-sublimate-engine-v0.3.0/README.md",
+              "workers/wpa-sublimate-engine-v0.3.0/extract-bundle.mjs",
+              "workers/wpa-sublimate-engine-v0.3.0/package-manifest.json",
+              "workers/wpa-sublimate-engine-v0.3.0/source-review-v0.3.1.patch",
+              "workers/wpa-sublimate-engine-v0.3.0/wpa-sublimate-engine-v0.3.0.tar.gz.b64",
+              "wpa-sublimate-engine.html",
+          }
+          if actual == ai_native_r03:
+              import sys
+              if sys.argv[1:] != ['a8a4e2f3bbfb65835e7d4cb92108f61ab5eebd7e', 'a8a4e2f3bbfb65835e7d4cb92108f61ab5eebd7e']:
+                  raise SystemExit('R03 must be reviewed against the exact R02 base; recertify any rebase.')
+              # Exact hash-baseline correction; any further CI logic edit requires recertification.
+              import hashlib
+              safe_workflow = Path('.github/workflows/virtual-sande-practical-protocol-safe-release.yml').read_bytes()
+              if hashlib.sha256(safe_workflow).hexdigest() != 'bf1a9611452758df4f8f4ad3b96512ed53fe1191289d914daf7524eaed5150af':
+                  raise SystemExit('R03 SAFE workflow differs from the reviewed hash-baseline correction.')
+              print('Exact AI-Native R03 source candidate; staging recertification and Human Gate HOLD.')
+          elif actual == procedure_r01:
               print('Exact procedural-routing R01 source candidate; staging recertification and Human Gate HOLD.')
           else:
               extra = actual - allowed
@@ -102,6 +139,9 @@ jobs:
               if missing:
                   raise SystemExit(f'Missing required consistency file: {sorted(missing)}')
           PY
+          if grep -Fxq 'tests/virtual-sande-r03-worker.test.mjs' /tmp/changed.txt; then
+            node --test tests/virtual-sande-public-transport.test.mjs tests/virtual-sande-r03-worker.test.mjs
+          fi
 
       - name: Consistency boundary
         run: |
@@ -111,7 +151,11 @@ jobs:
             echo '- Greeting fast-path: **Passed**'
             echo '- no-context metadata: **Passed**'
             echo '- Existing security tests: **Passed**'
-            echo '- Public consumers changed: **No**'
+            if grep -Fxq 'scripts/virtual-sande-public-widget.js' /tmp/changed.txt; then
+              echo '- Public consumers changed: **Yes — bounded R03 review candidate**'
+            else
+              echo '- Public consumers changed: **No**'
+            fi
             echo '- Production deployment performed: **No**'
             echo '- Next gate: same-commit staging recertification'
           } >> "$GITHUB_STEP_SUMMARY"

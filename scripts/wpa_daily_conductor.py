@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 
 import generate_wpa_institute_daily as daily
 import wpa_source_registry_bridge as registry_bridge
+import wpa_r03_review as r03
 import generate_wpa_media_programmes as media
 from wpa_news_editorial_qc import inspect
 from wpa_news_release import validate_pack
@@ -165,12 +166,16 @@ def run(raw, now, root, output, fixture=False, weekly=False):
     week=weekly or now.astimezone(TZ).weekday()==6
     snapshot=hash_bytes(raw)
     # Exact replay is deterministic for the same timestamp, input, mode and code versions.
-    engine_paths=("scripts/wpa_daily_conductor.py","scripts/wpa_source_registry_bridge.py",registry_bridge.OVERLAY,"scripts/generate_wpa_institute_daily.py",
+    engine_paths=("scripts/wpa_r03_review.py","scripts/wpa_sublimate_daily_review.mjs","scripts/wpa_news_recording.py",
+                  "media/data/language-audio-policy.json","workers/wpa-sublimate-engine-v0.3.0/wpa-sublimate-engine-v0.3.0.tar.gz.b64","workers/wpa-sublimate-engine-v0.3.0/extract-bundle.mjs",
+                  "scripts/wpa_daily_conductor.py","scripts/wpa_source_registry_bridge.py",registry_bridge.OVERLAY,"scripts/generate_wpa_institute_daily.py",
                   "scripts/generate_wpa_media_programmes.py","scripts/wpa_news_editorial_qc.py",
                   "scripts/wpa_news_release.py","media/data/programmes.json","media/data/presenters.json",
                   "media/data/audio-identity.json","tools/data/daily-protocol-minute-30-days.json",
                   "media/data/source-catalog.json","data/wpa-rss-source-registry-v1.json","data/institutional-knowledge/source-registry.json",
                   "data/wpa-institute-functional-registry.json","data/wpa-connected-vessels-system.json")
+    engine_paths+=("workers/wpa-sublimate-engine-v0.3.0/package-manifest.json",)
+    engine_paths+=tuple(str(p.relative_to(root)) for p in sorted((root/"workers/wpa-sublimate-engine-v0.3.0/extracted/wpa-sublimate-engine").rglob("*")) if p.is_file())
     engines={p:hash_bytes((root/p).read_bytes()) if (root/p).is_file() else None for p in engine_paths}
     identity=hash_bytes(bytes_json([snapshot, now.isoformat(), fixture, week, engines]))
     output.mkdir(parents=True,exist_ok=True)
@@ -275,6 +280,8 @@ def run(raw, now, root, output, fixture=False, weekly=False):
             "value_loop":{"status":"HOLD_NO_VERIFIED_COST_OR_REVENUE","paid_provider_requests":0,
                           "note":"No invented income; compute/hosting and operator time costs not measured."}
         })
+        if rows:
+            states.update(r03.review(stage,root,product,now,snapshot,fixture,put))
         put("agent-queue.json",{"tasks":[{"agent":k,"result":v,"decision_authority":"HUMAN_GATE_ONLY"} for k,v in states.items()],
               "proactive_rule":"Failed or missing evidence becomes a review task; never fabricate a product.",**AUTHORITY})
         manifest={"schema":"wpa-ai-native-conductor/1.1","run_id":identity,"date":day,"generated_at":now.isoformat(),
