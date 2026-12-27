@@ -94,6 +94,7 @@ jobs:
           # R03 spans the conductor, Sublimate and Virtual Sande. Permit only the
           # exact stacked source candidate, never a general prefix or wildcard.
           ai_native_r03 = {
+              ".github/workflows/virtual-sande-practical-protocol-safe-release.yml",
               ".github/workflows/virtual-sande-v35-1-1-consistency-audit.yml",
               ".github/workflows/wpa-ai-native-review-r01.yml",
               "docs/WPA_AI_NATIVE_2027_R03.md",
@@ -121,6 +122,11 @@ jobs:
               import sys
               if sys.argv[1:] != ['a8a4e2f3bbfb65835e7d4cb92108f61ab5eebd7e', 'a8a4e2f3bbfb65835e7d4cb92108f61ab5eebd7e']:
                   raise SystemExit('R03 must be reviewed against the exact R02 base; recertify any rebase.')
+              # Exact hash-baseline correction; any further CI logic edit requires recertification.
+              import hashlib
+              safe_workflow = Path('.github/workflows/virtual-sande-practical-protocol-safe-release.yml').read_bytes()
+              if hashlib.sha256(safe_workflow).hexdigest() != 'bf1a9611452758df4f8f4ad3b96512ed53fe1191289d914daf7524eaed5150af':
+                  raise SystemExit('R03 SAFE workflow differs from the reviewed hash-baseline correction.')
               print('Exact AI-Native R03 source candidate; staging recertification and Human Gate HOLD.')
           elif actual == procedure_r01:
               print('Exact procedural-routing R01 source candidate; staging recertification and Human Gate HOLD.')
