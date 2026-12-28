@@ -9,6 +9,7 @@ export function validPublic(link,platform,format){
   const u=new URL(link);
   const hosts={instagram:['instagram.com','www.instagram.com'],facebook:['facebook.com','www.facebook.com'],tiktok:['tiktok.com','www.tiktok.com'],linkedin:['linkedin.com','www.linkedin.com'],x:['x.com','www.x.com']};
   if(u.protocol!=='https:'||u.username||u.password||u.port)return false;
+  if(platform==='threads')return ['threads.net','www.threads.net','threads.com','www.threads.com'].includes(u.hostname)&&/^\/@[A-Za-z0-9_.]+\/post\/[A-Za-z0-9_-]+\/?$/.test(u.pathname);
   if(platform==='youtube'){
    const id=u.hostname==='youtu.be'?u.pathname.slice(1):['youtube.com','www.youtube.com','m.youtube.com'].includes(u.hostname)?(format==='short'?/^\/shorts\/([A-Za-z0-9_-]{11})\/?$/.exec(u.pathname)?.[1]:u.pathname==='/watch'?u.searchParams.get('v'):null):null;
    return /^[\w-]{11}$/.test(id??'');

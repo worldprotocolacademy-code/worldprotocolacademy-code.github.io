@@ -1,9 +1,19 @@
-name: WPA AI-Native R03 (review only)
+name: WPA AI-Native R04 (review only)
 on:
   pull_request:
     paths:
       - 'scripts/wpa_daily_conductor.py'
       - 'scripts/wpa_r03_review.py'
+      - 'scripts/wpa_r04_review.py'
+      - 'scripts/wpa_r04_radar.mjs'
+      - 'scripts/wpa_value_loop.py'
+      - 'scripts/wpa_positive_synthesis.py'
+      - 'scripts/test_wpa_value_loop.py'
+      - 'scripts/test_wpa_positive_synthesis.py'
+      - 'tests/test_wpa_r04_review.py'
+      - 'data/wpa-value-loop-r01.json'
+      - 'products/wpa-protocol-briefing-kit/**'
+      - 'social-studio/planner/**'
       - 'scripts/wpa_sublimate_daily_review.mjs'
       - 'tests/test_wpa_r03_review.py'
       - 'workers/wpa-sublimate-engine-v0.3.0/**'
@@ -56,6 +66,10 @@ jobs:
           python -m py_compile scripts/wpa_daily_conductor.py scripts/wpa_source_registry_bridge.py
           python -m unittest discover -s tests -p test_wpa_daily_conductor.py -v
           python -m unittest discover -s tests -p test_wpa_r03_review.py -v
+          python -m unittest discover -s tests -p test_wpa_r04_review.py -v
+          python -m unittest discover -s scripts -p test_wpa_value_loop.py -v
+          python -m unittest discover -s scripts -p test_wpa_positive_synthesis.py -v
+          node --test social-studio/planner/model.test.mjs social-studio/planner/radar.test.mjs
           python -m unittest discover -s tests -p test_wpa_news_recording.py -v
           node --test tests/virtual-sande-public-transport.test.mjs tests/virtual-sande-r03-worker.test.mjs
           python -m unittest discover -s tests -p test_wpa_source_registry_bridge.py -v

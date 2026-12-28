@@ -1,5 +1,5 @@
 // WPA Social Planner R03 — pure model, no network or publication adapters.
-export const VERSION = '1.0.2';
+export const VERSION = '1.0.3';
 export const ROUTES_KEY = 'wpa-social-planner-r02-routes';
 export const STORAGE_KEY = 'wpa-social-planner-r01';
 export const ZONE = 'Europe/Skopje';
@@ -9,6 +9,7 @@ export const CHANNELS = Object.freeze({
   instagram: {label:'Instagram',route:'https://www.instagram.com/world.protocol.academy/',mode:'WPA · пристап блокиран; објава непотврдена'},
   youtube: {label:'YouTube',route:'https://studio.youtube.com/channel/UCf82uwq54yYdZY1X-uzqyMg',publicRoute:'https://www.youtube.com/@worldprotocolacademy',mode:'WPA · Studio; поврзување пријавено од оператор'},
   tiktok: {label:'TikTok',route:'https://www.tiktok.com/@world.protocol.academy',mode:'WPA · поврзување пријавено од оператор'},
+  threads: {label:'Threads',route:'',mode:'WPA · рачно внесен доказ; профилот и метриките бараат проверка'},
   x: {label:'X (Twitter)',route:'https://x.com/WPA_Institute',mode:'WPA · рачно објавување; интеграција непотврдена'}
 });
 // Operator-only route preferences; no account identifiers embedded in the public source.

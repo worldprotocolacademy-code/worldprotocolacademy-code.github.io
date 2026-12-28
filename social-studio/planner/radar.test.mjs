@@ -11,3 +11,5 @@ test('future, missing and stale evidence',()=>{a.equal(readRadar({...v,source:''
 test('unknown and small samples require waiting',()=>a.equal(readRadar(v,now).status,'LOW_SAMPLE'));
 test('baseline and constructive recommendation are independent',()=>{const p={...v,impressions:400,views:75,ctr:3,baseCtr:5,hold:71,baseHold:60};a.equal(readRadar(p,now).status,'BASELINE');const r=readRadar({...p,comparable:true},now);a.equal(r.status,'PACKAGING');a.ok(r.positive);a.equal(r.authority,'HUMAN_GATE_ONLY');});
 test('another app never inherits YouTube Hype or metrics',()=>{const r=readRadar({...v,channel:'instagram',url:'https://www.instagram.com/p/ABCD/'},now);a.equal(r.hype,'NOT_APPLICABLE');a.equal(r.status,'MANUAL');});
+
+test('Threads accepts explicit post only, never YouTube Hype',()=>{const post='https://www.threads.com/@wpa/post/ABCD';a.equal(validPublic(post,'threads','short'),true);a.equal(validPublic('https://threads.com.evil/@wpa/post/ABCD','threads','short'),false);a.equal(validPublic('https://threads.com/@wpa','threads','short'),false);const r=readRadar({...v,channel:'threads',url:post},now);a.equal(r.hype,'NOT_APPLICABLE');a.equal(r.status,'MANUAL');});
